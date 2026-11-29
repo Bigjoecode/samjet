@@ -5,7 +5,7 @@ import { findReferences, formatReference } from '../shared/reference-parser.js';
 import { getPassage } from '../shared/bible.js';
 import { newTimer, startPart } from '../shared/timer.js';
 
-const TYPES = { song: 'Song', scripture: 'Scripture', deck: 'Slides', part: 'Part (timer only)', note: 'Reminder (not shown)' };
+const TYPES = { song: 'Song', scripture: 'Scripture', deck: 'Slides', media: 'Picture or video', part: 'Part (timer only)', note: 'Reminder (not shown)' };
 
 export function initPlan(ctx) {
   const { api, $, esc, toast, state } = ctx;
@@ -17,6 +17,7 @@ export function initPlan(ctx) {
   const label = (it) => {
     if (it.type === 'song') return ctx.songs()?.find((s) => s.id === it.ref)?.title || 'Song (removed)';
     if (it.type === 'deck') return ctx.decks()?.find((d) => d.id === it.ref)?.title || 'Deck (removed)';
+    if (it.type === 'media') return ctx.media()?.find((m) => m.id === it.ref)?.label || 'Picture or video (removed)';
     if (it.type === 'scripture' && !it.title) {
       const ref = findReferences(it.ref || '', { mode: 'search', counts: state.counts })[0];
       if (ref) return formatReference(ref);
@@ -46,6 +47,7 @@ export function initPlan(ctx) {
     let field = '';
     if (type === 'song') field = `<select id="planRef">${(ctx.songs() || []).filter((s) => !s.draft).sort((a, b) => a.title.localeCompare(b.title)).map((s) => `<option value="${s.id}">${esc(s.title)}</option>`).join('')}</select>`;
     else if (type === 'deck') field = `<select id="planRef">${(ctx.decks() || []).map((d) => `<option value="${d.id}">${esc(d.title)}</option>`).join('')}</select>`;
+    else if (type === 'media') field = `<select id="planRef">${(ctx.media() || []).map((m) => `<option value="${m.id}">${esc(m.label)}</option>`).join('')}</select>`;
     else if (type === 'scripture') field = '<input id="planRef" placeholder="John 3:16, ps 23" />';
     else field = `<input id="planRef" placeholder="${type === 'note' ? 'e.g. Call ushers forward' : 'e.g. Offering, Announcements'}" />`;
     $('planRefBox').innerHTML = field;
@@ -56,11 +58,11 @@ export function initPlan(ctx) {
   $('planAdd').onclick = () => {
     const type = $('planType').value;
     const value = $('planRef')?.value.trim();
-    if (!value) return toast(type === 'song' ? 'Add songs to the library first' : type === 'deck' ? 'Make a deck first' : 'Type what this item is');
+    if (!value) return toast(type === 'song' ? 'Add songs to the library first' : type === 'deck' ? 'Make a deck first' : type === 'media' ? 'Add pictures or videos in the Media tab first' : 'Type what this item is');
     if (type === 'scripture' && !findReferences(value, { mode: 'search', counts: state.counts })[0]) return toast('That is not a reference SAM Jet recognises, e.g. John 3:16');
     const minutes = Math.max(0, Math.round(+$('planMinutes').value || 0));
     const it = { id: newId(), type, minutes };
-    if (type === 'song' || type === 'deck') it.ref = value;
+    if (type === 'song' || type === 'deck' || type === 'media') it.ref = value;
     else if (type === 'scripture') { it.ref = value; it.title = formatReference(findReferences(value, { mode: 'search', counts: state.counts })[0]); }
     else it.title = value;
     plan.push(it);
@@ -76,6 +78,7 @@ export function initPlan(ctx) {
     if (it.minutes) ctx.setTimer(startPart(newTimer([{ name: label(it), seconds: it.minutes * 60 }]), 0, Date.now()));
     if (it.type === 'song') { ctx.showTab('songs'); ctx.presentSong(it.ref); }
     else if (it.type === 'deck') { ctx.showTab('slides'); ctx.presentDeck(it.ref); }
+    else if (it.type === 'media') { ctx.showTab('media'); ctx.presentMedia(it.ref); }
     else if (it.type === 'scripture') {
       const ref = findReferences(it.ref, { mode: 'search', counts: state.counts })[0];
       const p = ref && getPassage(state.bible, ref.verseStart ? ref : { ...ref, verseStart: 1, verseEnd: 1 });

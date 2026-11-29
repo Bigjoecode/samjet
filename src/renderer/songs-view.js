@@ -1,5 +1,5 @@
 // The Songs tab: library, slides, setlist, importing, and following the singers.
-import { parseLyrics, songSlides, slideForKey, songToText, searchSongs, newSongId } from '../shared/songs.js';
+import { parseLyrics, songSlides, slideForKey, songToText, searchSongs, newSongId, songKey } from '../shared/songs.js';
 import { buildSongIndex, recogniseSong, followSlide } from '../shared/song-follow.js';
 import { renderSlide } from './slide.js';
 
@@ -94,6 +94,9 @@ export async function initSongs(ctx) {
     $('songTitle').textContent = song ? song.title : 'No song selected';
     $('songMeta').textContent = song ? [song.author, song.ccli && `CCLI ${song.ccli}`, song.source && `from ${song.source}`].filter(Boolean).join(' · ') : '';
     $('setlistAdd').textContent = song && S.setlist.includes(song.id) ? 'In setlist ✓' : '+ Setlist';
+    const key = song && songKey(song, +song.transpose || 0);
+    $('songKey').hidden = !key;
+    if (key) $('keyName').textContent = song.transpose ? `${key} (${songKey(song)} ${song.transpose > 0 ? '+' : ''}${song.transpose})` : key;
     const ol = $('songSlides');
     ol.classList.toggle('grid', S.grid);
     if (!song) { ol.innerHTML = ''; return; }
@@ -384,6 +387,24 @@ export async function initSongs(ctx) {
   };
   $('addSongBtn').onclick = () => { S.showImport = !S.showImport; renderLibrary(); };
 
+  // Transposing changes the chords musicians see, not the words.
+  function transpose(delta) {
+    const song = byId(S.selectedId);
+    if (!song) return;
+    let t = ((+song.transpose || 0) + delta) % 12;
+    if (t > 6) t -= 12;
+    if (t < -5) t += 12;
+    song.transpose = t || undefined;
+    save();
+    select(song.id);
+    if (S.live?.songId === song.id) {
+      S.live.slides = S.slides;
+      ctx.goLive(S.slides[S.live.index] || S.slides[0], { quiet: true });
+    }
+  }
+  $('keyDown').onclick = () => transpose(-1);
+  $('keyUp').onclick = () => transpose(1);
+
   // ---------- editor ----------
 
   let editing = null;
@@ -584,7 +605,7 @@ export async function initSongs(ctx) {
     refresh: () => { S.slides = byId(S.selectedId) ? slidesFor(byId(S.selectedId)) : []; if (S.live) S.live.slides = slidesFor(byId(S.live.songId)); renderSlides(); },
     get liveSong() { return S.live; },
     list: () => S.songs,
-    peekNext: () => { const n = S.live?.slides[S.live.index + 1]; return n ? { label: `${n.title} · ${n.label}`, text: n.lines.join('\n') } : null; },
+    peekNext: () => { const n = S.live?.slides[S.live.index + 1]; return n ? { label: `${n.title} · ${n.label}`, text: n.lines.join('\n'), lines: n.lines, chords: n.chords } : null; },
     presentSong: (id) => { if (byId(id)) { select(id); present(0); } },
   };
 }

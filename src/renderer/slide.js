@@ -43,6 +43,8 @@ export function renderSlide(container, slide, settings = {}) {
   applyTheme(container, look);
   // A background video keeps playing from slide to slide instead of restarting.
   const video = container.querySelector(':scope > video.bg-video');
+  // A video from the Media tab keeps playing while the slide is drawn again.
+  const media = container.querySelector(':scope > .media-layer');
   container.innerHTML = '';
   if (look.background.type === 'video' && look.background.video && slide?.kind !== 'black' && !settings.noVideo) {
     const src = mediaUrl(look.background.video);
@@ -61,6 +63,11 @@ export function renderSlide(container, slide, settings = {}) {
 
   if (slide.kind === 'page') {
     renderPage(container, slide, settings, look);
+    return;
+  }
+
+  if (slide.kind === 'media') {
+    container.append(mediaLayer(slide, settings, media));
     return;
   }
 
@@ -121,6 +128,55 @@ export function renderSlide(container, slide, settings = {}) {
   box.append(body, ref);
   container.append(box);
   fit(container, body, settings.fontScale || 1);
+}
+
+// ---------- pictures and videos (Media tab) ----------
+
+function mediaLayer(slide, settings, existing) {
+  const id = `${slide.playId || 0}:${slide.file}`;
+  let layer = existing?.dataset.play === id ? existing : null;
+  if (!layer) {
+    layer = el('div', 'media-layer');
+    layer.dataset.play = id;
+    if (slide.mediaType === 'video') {
+      // A paused preview shows a frame from the start; on screen it plays straight away.
+      const v = Object.assign(document.createElement('video'), { playsInline: true, preload: settings.mediaPaused ? 'metadata' : 'auto' });
+      v.src = mediaUrl(slide.file) + (settings.mediaPaused ? '#t=0.5' : '');
+      if (!settings.mediaPaused) v.autoplay = true;
+      layer.append(v);
+    } else {
+      layer.append(Object.assign(document.createElement('img'), { src: mediaUrl(slide.file), alt: '' }));
+    }
+  }
+  layer.classList.toggle('cover', slide.fit === 'cover');
+  const v = layer.querySelector('video');
+  if (v) {
+    v.loop = !!slide.loop;
+    v.muted = !settings.mediaSound;
+  }
+  return layer;
+}
+
+/**
+ * Plays, pauses or moves a video to where the operator has it:
+ * ctl = { playId, file, playing, time, at } (time in seconds at the moment `at`).
+ */
+export function applyMedia(container, ctl, { sound = false } = {}) {
+  const layer = container.querySelector(':scope > .media-layer');
+  const v = layer?.querySelector('video');
+  if (!v || !ctl || layer.dataset.play !== `${ctl.playId || 0}:${ctl.file}`) return;
+  v.muted = !sound;
+  const sync = () => {
+    const dur = v.duration;
+    let t = ctl.playing ? ctl.time + Math.max(0, Date.now() - ctl.at) / 1000 : ctl.time;
+    const ended = Number.isFinite(dur) && !v.loop && t >= dur - 0.05;
+    if (Number.isFinite(dur) && dur > 0) t = v.loop ? t % dur : Math.min(t, dur);
+    if (Math.abs(v.currentTime - t) > 0.6) v.currentTime = t;
+    if (ctl.playing && !ended) v.play().catch(() => { v.muted = true; v.play().catch(() => {}); });
+    else v.pause();
+  };
+  if (v.readyState >= 1) sync();
+  else v.addEventListener('loadedmetadata', sync, { once: true });
 }
 
 function el(tag, cls, text) {

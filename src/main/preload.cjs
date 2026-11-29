@@ -1,5 +1,5 @@
 // Bridge between the windows and the main process. Keep this small.
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 contextBridge.exposeInMainWorld('samjet', {
   listBibles: () => ipcRenderer.invoke('bibles:list'),
@@ -28,6 +28,14 @@ contextBridge.exposeInMainWorld('samjet', {
   printReady: () => ipcRenderer.send('print:ready'),
   makeQr: (text) => ipcRenderer.invoke('qr:make', text),
   pickMedia: () => ipcRenderer.invoke('media:pick'),
+  media: {
+    load: () => ipcRenderer.invoke('media:load'),
+    save: (data) => ipcRenderer.invoke('media:save', data),
+    import: (paths) => ipcRenderer.invoke('media:import', paths),
+    forget: (name) => ipcRenderer.invoke('media:forget', name),
+    control: (ctl) => ipcRenderer.send('output:media', ctl),
+    pathFor: (file) => webUtils.getPathForFile(file),
+  },
   loadLexicon: () => ipcRenderer.invoke('lexicon:load'),
   loadInterlinear: (book) => ipcRenderer.invoke('interlinear:load', book),
   calendar: {
@@ -71,7 +79,7 @@ contextBridge.exposeInMainWorld('samjet', {
     exportUsage: (csv) => ipcRenderer.invoke('songs:exportUsage', csv),
   },
   on: (channel, fn) => {
-    const allowed = ['output:next', 'output:stagemsg', 'requests:new', 'studio:chunk', 'print:deck', 'remote:command', 'output:alert', 'output:show', 'output:settings', 'output:timer', 'output:state', 'stage:state', 'displays:changed'];
+    const allowed = ['output:media', 'output:next', 'output:stagemsg', 'requests:new', 'studio:chunk', 'print:deck', 'remote:command', 'output:alert', 'output:show', 'output:settings', 'output:timer', 'output:state', 'stage:state', 'displays:changed'];
     if (!allowed.includes(channel)) return;
     ipcRenderer.on(channel, (_e, data) => fn(data));
   },

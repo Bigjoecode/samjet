@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; media-src 'self' samjet-media: blob: mediastream:; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; connect-src 'self' wss://api.deepgram.com;" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; media-src 'self' samjet-media: blob: mediastream:; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; img-src 'self' blob: data: samjet-media:; style-src 'self' 'unsafe-inline'; connect-src 'self' wss://api.deepgram.com;" />
   <title>SAM Jet</title>
   <link rel="stylesheet" href="slide.css" />
   <link rel="stylesheet" href="operator.css" />
@@ -14,6 +14,7 @@
       <button class="tab active" data-view="scriptures" role="tab">Scriptures</button>
       <button class="tab" data-view="slides" role="tab">Slides</button>
       <button class="tab" data-view="songs" role="tab">Songs</button>
+      <button class="tab" data-view="media" role="tab">Media</button>
     </nav>
     <div class="spacer"></div>
     <div class="screen-controls">
@@ -206,6 +207,37 @@
     </section>
   </main>
 
+  <!-- ===================== Media ===================== -->
+  <main class="view media" id="view-media" hidden>
+    <section class="panel m-library">
+      <div class="panel-head">
+        <h2>Pictures and videos</h2>
+        <input id="mediaSearch" type="search" placeholder="Search" autocomplete="off" spellcheck="false" />
+        <button id="mediaAdd" class="btn gold small">+ Add</button>
+      </div>
+      <p class="hint">Click to see it, double-click (or <kbd>Enter</kbd>) to put it on screen. Drop files here to add them. Videos play on every screen together; <kbd>Space</kbd> pauses.</p>
+      <ol id="mediaGrid" class="deck-grid media-grid"></ol>
+    </section>
+    <section class="panel m-detail">
+      <div class="panel-head"><h2>Selected</h2></div>
+      <div class="monitor" id="mediaPreview"></div>
+      <div id="noMedia" class="empty-state"><p><b>Nothing selected</b></p><p class="hint">Add an announcement video, a testimony, a countdown or event photos.</p></div>
+      <div id="mediaDetail" class="page-form" hidden>
+        <p id="mdInfo" class="hint"></p>
+        <label>Name <input id="mdLabel" maxlength="80" /></label>
+        <label>On screen
+          <select id="mdFit"><option value="contain">Whole picture (black bars if needed)</option><option value="cover">Fill the screen (edges may be cut)</option></select>
+        </label>
+        <label id="mdLoopRow" class="toggle"><input type="checkbox" id="mdLoop" /> <span>Play on a loop</span></label>
+        <div class="btnrow">
+          <button id="mdLive" class="btn gold">&#9654; Show on screen</button>
+          <button id="mdRemove" class="btn ghost small danger-text">Remove</button>
+        </div>
+        <p class="hint">The sound plays from the screens ticked for <b>Sound</b> in Outputs (the first screen and OBS outputs at first).</p>
+      </div>
+    </section>
+  </main>
+
   <main class="view songs" id="view-songs" hidden>
     <section class="panel s-library">
       <div class="panel-head">
@@ -246,6 +278,9 @@
     <section class="panel s-slides">
       <div class="panel-head">
         <div class="song-title"><h2 id="songTitle">No song selected</h2><span id="songMeta" class="hint-inline"></span></div>
+        <div id="songKey" class="song-key" hidden title="Transpose the chords musicians see (the words don't change)">
+          <button type="button" id="keyDown" class="icon-btn" aria-label="Down a semitone">&minus;</button><span>Key <b id="keyName"></b></span><button type="button" id="keyUp" class="icon-btn" aria-label="Up a semitone">+</button>
+        </div>
         <label class="toggle small" title="Turn the slides as the worship team sings"><input type="checkbox" id="followToggle" checked /> <span>Follow singers</span></label>
         <div class="mode" role="group">
           <button id="slidesList" class="mode-btn active" title="See the words">List</button>
@@ -312,6 +347,15 @@
         <form id="captionForm" class="btnrow"><input id="capName" placeholder="Name, e.g. Pastor John Doe" maxlength="60" /><input id="capRole" placeholder="Role, e.g. Senior Pastor" maxlength="60" /><button class="btn gold small">Add</button></form>
         <p class="hint">Captions show on outputs set to Everything or Scripture only. Press <b>Clear</b> to take one off.</p>
       </div>
+      <div id="mediaBar" class="timerbar mediabar" hidden>
+        <div class="tb-info"><span id="mbName" class="tb-name"></span><span id="mbTime" class="tb-next"></span></div>
+        <input id="mbSeek" type="range" min="0" max="1000" value="0" title="Move through the video" />
+        <div class="btnrow">
+          <button id="mbPlay" class="btn gold">Pause</button>
+          <button id="mbRestart" class="btn ghost" title="From the start (R)">&#8634; Start</button>
+          <button id="mbLoop" class="btn ghost" title="Play on a loop">&#10227; Loop</button>
+        </div>
+      </div>
       <button id="planNextBtn" class="btn gold plan-next" hidden title="Start the next item in the service plan (N)">Next ›</button>
       <div id="timerBar" class="timerbar" hidden>
         <div class="tb-info">
@@ -347,7 +391,7 @@
       <div class="dialog-head"><h2>Outputs</h2><button value="close" class="icon-btn" title="Close">&times;</button></div>
       <p class="hint">Each output is a screen or a livestream feed. Choose where it appears, what it shows and how it looks. Every output also has a web address for OBS: add a <b>Browser Source</b> with that address (1920 &times; 1080). A transparent theme lets the video behind show through.</p>
       <table class="outputs-table">
-        <thead><tr><th>Name</th><th>Screen</th><th>Shows</th><th>Theme</th><th>For OBS</th><th></th></tr></thead>
+        <thead><tr><th>Name</th><th>Screen</th><th>Shows</th><th>Theme</th><th>Options</th><th>For OBS</th><th></th></tr></thead>
         <tbody id="outputRows"></tbody>
       </table>
       <div class="btnrow"><button type="button" id="addOutput" class="btn ghost">+ Add output</button></div>
@@ -441,7 +485,7 @@
       <p class="hint">List Sunday’s order once. On Sunday, the <b>Next</b> button under On screen (or the <kbd>N</kbd> key) starts each item: it goes on screen and the Timer starts for its length.</p>
       <ol id="planList" class="list setlist plan-list"></ol>
       <div class="plan-add">
-        <select id="planType"><option value="song">Song</option><option value="scripture">Scripture</option><option value="deck">Slides</option><option value="part">Part (timer only)</option><option value="note">Reminder (not shown)</option></select>
+        <select id="planType"><option value="song">Song</option><option value="scripture">Scripture</option><option value="deck">Slides</option><option value="media">Picture or video</option><option value="part">Part (timer only)</option><option value="note">Reminder (not shown)</option></select>
         <span id="planRefBox"></span>
         <label class="inline"><input id="planMinutes" type="number" min="0" max="240" value="5" /> min</label>
         <button type="button" id="planAdd" class="btn gold small">Add</button>

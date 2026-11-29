@@ -6,6 +6,7 @@ import { renderSlide } from './slide.js';
 import { Transcriber } from './transcriber.js';
 import { initSongs } from './songs-view.js';
 import { initSlides } from './slides-view.js';
+import { initMedia } from './media-view.js';
 import { initOutputs } from './outputs-view.js';
 import { initDesigner } from './theme-designer.js';
 import { initWordStudy } from './word-study.js';
@@ -56,6 +57,7 @@ let slides = null; // the Slides tab
 let words = null; // the Word study tab
 let studio = null; // Content Studio
 let plan = null; // Service plan
+let media = null; // the Media tab
 
 // ---------- tabs ----------
 
@@ -67,6 +69,7 @@ document.querySelectorAll('.tab').forEach((tab) => tab.addEventListener('click',
 const onScriptures = () => !$('view-scriptures').hidden;
 const onSongs = () => !$('view-songs').hidden;
 const onSlides = () => !$('view-slides').hidden;
+const onMedia = () => !$('view-media').hidden;
 
 // ---------- Bible ----------
 
@@ -315,13 +318,14 @@ function goLive(slide, { quiet = false } = {}) {
   markChapter();
   renderHistory();
   const verse = slide.kind === 'verse';
-  const steps = { lyrics: 'Slide', page: 'Page' }[slide.kind];
+  const steps = { lyrics: 'Slide', page: 'Page', media: 'Item' }[slide.kind];
   $('prevBtn').disabled = $('nextBtn').disabled = !(verse || steps);
   $('prevChapterBtn').disabled = $('nextChapterBtn').disabled = !verse;
   $('prevBtn').textContent = `‹ ${steps || 'Verse'}`;
   $('nextBtn').textContent = `${steps || 'Verse'} ›`;
   songs?.onLive(slide);
   slides?.onLive(slide);
+  media?.onLive(slide);
   sendNext(slide);
   if (!$('wordPane').hidden) words?.refresh();
   $('blackBtn').classList.toggle('on', slide.kind === 'black');
@@ -362,6 +366,7 @@ $('nextChapterBtn').onclick = () => stepChapter(1);
 function step(delta) {
   if (state.live.kind === 'lyrics') return songs?.step(delta);
   if (state.live.kind === 'page') return slides?.step(delta);
+  if (state.live.kind === 'media') return media?.step(delta);
   if (state.live.kind !== 'verse') return;
   const next = stepPassage(state.bible, state.live, delta);
   if (next) goLive(next);
@@ -825,6 +830,7 @@ api.on('remote:command', (msg) => {
   else if (cmd === 'black') toggleBlack();
   else if (cmd === 'logo') goLive({ kind: 'logo' });
   else if (cmd === 'live') setLiveLink(!state.liveLink);
+  else if (cmd === 'play' || cmd === 'pause') media?.remote(cmd);
 });
 
 // ---------- settings ----------
@@ -1144,6 +1150,7 @@ document.addEventListener('keydown', (e) => {
   if (k === 'n' && !$('planNextBtn').hidden && !$('planNextBtn').disabled) return plan?.next();
   if (onSongs()) return songs?.handleKey(k, e);
   if (onSlides()) return slides?.handleKey(k, e);
+  if (onMedia()) return media?.handleKey(k, e);
   if (!onScriptures()) return;
   if (k === '/') { e.preventDefault(); $('search').focus(); $('search').select(); }
   else if (k === ' ' || k === 'enter') { e.preventDefault(); goLive(state.preview); }
@@ -1196,10 +1203,11 @@ function stopCountdown() {
   setTimer(newTimer(state.settings.runOrder || []));
 }
 slides = await initSlides({ api, $, esc, toast, state, goLive, showTab, startCountdown, stopCountdown, applySettings });
+media = await initMedia({ api, $, esc, toast, state, goLive });
 await initOutputs({ api, $, esc, toast, state, applySettings, onStageState, goLive });
 initDesigner({ api, $, esc, toast, state, applySettings });
 words = initWordStudy({ api, $, esc, toast, state, goLive, addToQueue, showPane });
-plan = initPlan({ api, $, esc, toast, state, applySettings, goLive, showTab, setTimer, songs: () => songs?.list(), decks: () => slides?.list(), presentSong: (id) => songs?.presentSong(id), presentDeck: (id) => slides?.presentDeck(id) });
+plan = initPlan({ api, $, esc, toast, state, applySettings, goLive, showTab, setTimer, songs: () => songs?.list(), decks: () => slides?.list(), media: () => media?.list(), presentMedia: (id) => media?.presentMedia(id), presentSong: (id) => songs?.presentSong(id), presentDeck: (id) => slides?.presentDeck(id) });
 studio = await initStudio({ api, $, esc, toast, state, applySettings, openSettings, makeSlides: (title, notes) => { showTab('slides'); slides?.buildFromNotes(title, notes); } });
 api.sendTimer(state.timer);
 window.addEventListener('resize', () => {

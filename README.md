@@ -100,7 +100,16 @@ SAM Jet listens to the sermon and spots Bible references as the preacher says th
 - **Songs it hears:** while listening, SAM Jet recognises a library song being sung and suggests it. Present it with one click, then **Follow singers** turns the slides as the worship team moves on, through repeated choruses too. Your team can take over with the keys at any time.
 - **Setlist** (beside the Queue): plan Sunday's songs in order. When one song ends, the next is ready, and SAM Jet listens for the next setlist song first.
 - **CCLI:** add your church's CCLI licence number in Settings and the first slide of each song shows the song details and licence. Each song used is logged; export the log as a CSV for your CCLI report from Settings. SAM Jet does not license songs; your church's own licence still applies.
-- **Not yet:** ProPresenter 7 files (export them as text or ProPresenter 6), EasyWorship 2009 databases, searching for songs online, a built-in hymnal, and showing two languages together.
+- **Chords for the band:** songs keep their chords, whether written inline in ChordPro style (`[G]Amazing [D]grace`) or on a line above the words. The words on the projector never show chords. Musicians see them on a stage display with **Chords** ticked (Outputs), or on their own phones and tablets at `http://<this computer>:4316/band` (QR code in Outputs → Phones). Use the **Key − / +** buttons beside the song title to transpose for the band; the words don't change.
+- **Not yet:** EasyWorship 2009 databases, searching for songs online, and a built-in hymnal.
+
+## The Media screen
+
+- **Pictures and videos:** press **+ Add** or drop files on the Media tab: announcement videos, testimonies, countdown videos, event photos (MP4, WebM, MOV, JPG, PNG, GIF, WebP). They are copied into SAM Jet's own folder on this computer.
+- **On screen:** double-click or press **Show on screen**. Choose **Whole picture** (black bars if needed) or **Fill the screen** for each item, and whether a video plays on a loop.
+- **Video controls** appear under *On screen*: Play/Pause, back to the start, Loop and a bar to move through the video, with the time left. Every screen and OBS output plays together. `Space` pauses, `R` restarts, `←` `→` go to the previous or next item.
+- **Sound** comes from the screens ticked for **Sound** in Outputs: the first screen and OBS outputs at first, so the sound isn't doubled. The operator's monitor is always silent.
+- Add a picture or video to the **service plan**, and play or pause videos from a Stream Deck or Companion with `/api/control/play` and `/api/control/pause`.
 
 ## Keyboard
 

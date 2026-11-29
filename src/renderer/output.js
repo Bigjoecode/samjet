@@ -7,6 +7,10 @@ import { renderTimer } from './timer-view.js';
 import { DEFAULT_LOOK, timerView } from '../shared/timer.js';
 import { renderAlert } from './alert-view.js';
 import { findTheme, outputsFrom, slideForOutput } from '../shared/themes.js';
+import { chordHtml, CHORD_CSS } from '../shared/chord-html.js';
+import { applyMedia } from './slide.js';
+
+document.head.append(Object.assign(document.createElement('style'), { textContent: CHORD_CSS }));
 
 const params = new URLSearchParams(location.search);
 const isStage = params.get('role') === 'stage';
@@ -43,6 +47,7 @@ const plainText = (s) => {
   if (s.kind === 'text') return `“${s.text}”`;
   if (s.kind === 'page') return [s.title, ...(s.lines || [])].filter(Boolean).join('\n');
   if (s.kind === 'caption') return `${s.name}${s.role ? ` · ${s.role}` : ''}`;
+  if (s.kind === 'media') return `${s.mediaType === 'video' ? 'Video' : 'Picture'}: ${s.label || ''}`;
   return '';
 };
 const plainLabel = (s) => (s ? s.reference || s.title || '' : '');
@@ -52,17 +57,21 @@ function drawStage() {
   const now = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   const esc = (t) => String(t).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
   const nowText = slide.kind === 'black' ? 'Screen is black' : slide.kind === 'blank' ? '' : plainText(slide);
+  // Musicians: chords over the words, when this screen is set to show them.
+  const withChords = (s) => output.chords && s?.chords && s.lines;
+  const nowHtml = withChords(slide) ? chordHtml(slide.lines, slide.chords) : esc(nowText);
+  const nextHtml = withChords(next) ? chordHtml(next.lines, next.chords) : esc(next?.text || '');
   stage.innerHTML = `<div class="sd-top"><span class="sd-clock">${now}</span><span class="sd-timer" id="sdTimer"></span></div>
     ${stageMsg?.text ? `<div class="sd-msg">${esc(stageMsg.text)}</div>` : ''}
-    <div class="sd-now"><div class="sd-label">Now ${esc(plainLabel(slide))}</div><div class="sd-text">${esc(nowText) || '<span class="sd-quiet">Nothing on screen</span>'}</div></div>
-    <div class="sd-next"><div class="sd-label">Next ${esc(next?.label || '')}</div><div class="sd-text">${esc(next?.text || '')}</div>${next?.plan ? `<div class="sd-plan">Then in the plan: ${esc(next.plan)}</div>` : ''}</div>`;
+    <div class="sd-now"><div class="sd-label">Now ${esc(plainLabel(slide))}</div><div class="sd-text${withChords(slide) ? ' chords' : ''}">${nowHtml || '<span class="sd-quiet">Nothing on screen</span>'}</div></div>
+    <div class="sd-next"><div class="sd-label">Next ${esc(next?.label || '')}</div><div class="sd-text${withChords(next) ? ' chords' : ''}">${nextHtml}</div>${next?.plan ? `<div class="sd-plan">Then in the plan: ${esc(next.plan)}</div>` : ''}</div>`;
   fitStage();
 }
 function fitStage() {
   for (const el of stage.querySelectorAll('.sd-text')) {
     let size = el.closest('.sd-now') ? 9 : 5;
     el.style.fontSize = `${size}vh`;
-    while ((el.scrollHeight > el.clientHeight + 2) && size > 2) { size -= 0.4; el.style.fontSize = `${size}vh`; }
+    while ((el.scrollHeight > el.clientHeight + 2 || el.scrollWidth > el.clientWidth + 2) && size > 2) { size -= 0.4; el.style.fontSize = `${size}vh`; }
   }
 }
 const isStageDisplay = () => !isStage && output.shows === 'stage';
@@ -71,7 +80,8 @@ function draw() {
   if (isStageDisplay()) { drawStage(); drawOverlays(); return; }
   const theme = look();
   const shown = timerOnly() ? { kind: 'blank' } : slideForOutput(output, slide);
-  renderSlide(stage, shown, { ...settings, look: isStage ? { ...theme, background: { ...theme.background, type: 'color', color: '#000000' } } : theme });
+  renderSlide(stage, shown, { ...settings, mediaSound: soundOn(), look: isStage ? { ...theme, background: { ...theme.background, type: 'color', color: '#000000' } } : theme });
+  if (shown.kind === 'media') applyMedia(stage, mediaCtl, { sound: soundOn() });
   // A transparent theme lets OBS see through to the video behind.
   document.documentElement.classList.toggle('see-through', theme.background.type === 'transparent' && !isStage);
   drawOverlays();
@@ -111,6 +121,10 @@ bridge.on('output:settings', (s) => {
   draw();
 });
 bridge.on('output:show', (s) => { slide = s || { kind: 'blank' }; draw(); });
+// Videos: play, pause and seek with the operator.
+let mediaCtl = null;
+const soundOn = () => !isStage && output.shows !== 'stage' && output.shows !== 'timer' && output.sound;
+bridge.on('output:media', (m) => { mediaCtl = m; applyMedia(stage, m, { sound: soundOn() }); });
 bridge.on('output:timer', (t) => { timer = t; drawOverlays(); });
 bridge.on('output:alert', (a) => { alert = a; drawOverlays(); });
 bridge.on('output:next', (n) => { next = n; if (isStageDisplay()) draw(); });

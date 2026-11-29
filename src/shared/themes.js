@@ -89,7 +89,7 @@ export const SHOWS = {
   stage: 'Stage display (now, next, clock, messages)',
 };
 
-const KIND_FOR = { verse: 'scripture', text: 'scripture', caption: 'scripture', lyrics: 'lyrics', page: 'slides' };
+const KIND_FOR = { verse: 'scripture', text: 'scripture', caption: 'scripture', lyrics: 'lyrics', page: 'slides', media: 'slides' };
 
 /** What this output should display for the live slide (blank when it doesn't show that kind). */
 export function slideForOutput(output, slide) {
@@ -110,9 +110,12 @@ export function outputsFrom(settings) {
       displayId: o.displayId ?? null,
       themeId: o.themeId || 'full',
       shows: SHOWS[o.shows] ? o.shows : 'all',
+      // Video sound plays from the first screen and from OBS outputs, unless changed.
+      sound: typeof o.sound === 'boolean' ? o.sound : i === 0 || o.displayId === 'none',
+      chords: !!o.chords, // stage display: chords over the lyrics, for musicians
     }));
   }
-  return [{ ...DEFAULT_OUTPUTS[0], displayId: settings.outputDisplayId ?? null, themeId: settings.theme || 'full' }];
+  return [{ ...DEFAULT_OUTPUTS[0], displayId: settings.outputDisplayId ?? null, themeId: settings.theme || 'full', sound: true, chords: false }];
 }
 
 // ---------- canvas themes (Theme Designer) ----------

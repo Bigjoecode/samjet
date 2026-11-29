@@ -134,3 +134,35 @@ test('songs in two languages: each slide carries the matching lines', async () =
   assert.deepEqual(slides[2].lines2, ['Kọrin sókè', 'Kọrin gaan']); // matched by name, not position
   assert.equal(songSlides({ ...s, showSecond: false })[0].lines2, null);
 });
+
+import { lineWithChords, transposeChord, songKey, withInlineChords } from '../src/shared/songs.js';
+
+test('chords are kept with the words, inline or written above', () => {
+  assert.deepEqual(lineWithChords('[G]Amazing [D/F#]grace'), { text: 'Amazing grace', chords: [[0, 'G'], [8, 'D/F#']] });
+  assert.deepEqual(lineWithChords('  That saved   a wretch', '  D         G'), { text: 'That saved a wretch', chords: [[0, 'D'], [11, 'G']] });
+  const { sections } = parseLyrics('[Verse 1]\nG        C\nAmazing grace\nNo chords here\n\n[Chorus]\nJust words');
+  assert.deepEqual(sections[0].chords, [[[0, 'G'], [9, 'C']], []]);
+  assert.equal(sections[1].chords, undefined);
+  assert.equal(withInlineChords('Amazing grace', [[0, 'G'], [8, 'C']]), '[G]Amazing [C]grace');
+});
+
+test('editing a song keeps its chords', () => {
+  const song = { title: 'T', ...parseLyrics('{key: G}\n[Verse 1]\n[G]Amazing [C]grace how [G]sweet\n\n{soc}\n[D]Chorus [G]line\n{eoc}') };
+  const again = parseLyrics(songToText(song));
+  assert.deepEqual(again.sections, song.sections);
+});
+
+test('transposing chords for the band', () => {
+  assert.equal(transposeChord('D/F#', 2), 'E/G#');
+  assert.equal(transposeChord('Bbm7', -1, true), 'Am7');
+  assert.equal(transposeChord('Cadd9', 5, true), 'Fadd9');
+  assert.equal(transposeChord('G', 12), 'G');
+  const song = { id: 's', title: 'T', ...parseLyrics('[Verse 1]\n[G]Amazing [D]grace'), transpose: 3 };
+  assert.equal(songKey(song), 'G');
+  assert.equal(songKey(song, 3), 'Bb');
+  const [slide] = songSlides(song);
+  assert.equal(slide.key, 'Bb');
+  assert.deepEqual(slide.chords, [[[0, 'Bb'], [8, 'F']]]);
+  assert.equal(songSlides({ ...song, transpose: 0 })[0].chords[0][1][1], 'D');
+  assert.equal(songKey({ sections: [{ lines: ['x'] }] }), null);
+});

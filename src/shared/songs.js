@@ -1,6 +1,8 @@
 // Songs: turning lyrics into sections and slides.
 //
-// A song is { id, title, author, ccli, copyright, sections: [{ label, lines }], order, draft }.
+// A song is { id, title, author, ccli, copyright, sections: [{ label, lines, chords? }], order, draft, transpose? }.
+// `chords`, when a song has them, holds for each line a list of [position, chord]:
+// where in the line the chord is played. Musicians see them on the stage display.
 // `order` lists section numbers in the order they are sung (a chorus can appear
 // several times). Each section becomes one or more slides of a few lines.
 
@@ -36,7 +38,8 @@ function repeatLine(line) {
   return { label: sectionLabel(m[2]), times: +(m[3] || m[4] || 1) };
 }
 
-const CHORD = /^[A-G](?:#|b)?(?:m|maj|min|dim|aug|sus|add)?\d*(?:\/[A-G](?:#|b)?)?$/;
+const CHORD_SRC = '[A-G](?:#|b)?(?:m|maj|min|dim|aug|sus|add)?\\d*(?:\\/[A-G](?:#|b)?)?';
+const CHORD = new RegExp(`^${CHORD_SRC}$`);
 const isChordLine = (line) => {
   const parts = line.trim().split(/\s+/);
   return parts.length > 0 && parts[0] !== '' && parts.every((p) => CHORD.test(p) || p === '|' || p === '-');
@@ -47,6 +50,64 @@ const clean = (line) =>
     .replace(/\[[A-G](?:#|b)?(?:m|maj|min|dim|aug|sus|add)?\d*(?:\/[A-G](?:#|b)?)?\]/g, '') // inline chords like [G] or [D/F#]
     .replace(/\s+/g, ' ')
     .trim();
+
+/**
+ * A lyric line with its chords: inline ChordPro chords ("[G]Amazing [D]grace") and/or
+ * a line of chords written above it. Returns the clean words and [position, chord] pairs.
+ */
+export function lineWithChords(raw, chordLine = '') {
+  const found = [];
+  let text = '';
+  let last = 0;
+  const re = new RegExp(`\\[(${CHORD_SRC})\\]`, 'g');
+  for (let m; (m = re.exec(raw)); last = re.lastIndex) {
+    text += raw.slice(last, m.index);
+    found.push([text.length, m[1]]);
+  }
+  text += raw.slice(last);
+  for (let r = /\S+/g, m; (m = r.exec(chordLine));) if (CHORD.test(m[0])) found.push([m.index, m[0]]);
+  // Collapse spaces the way clean() does, moving the chords with the words.
+  const map = [];
+  let out = '';
+  for (let i = 0; i < text.length; i++) {
+    map[i] = out.length;
+    if (/\s/.test(text[i])) { if (out && !out.endsWith(' ')) out += ' '; } else out += text[i];
+  }
+  out = out.replace(/ $/, '');
+  const chords = found
+    .map(([at, c]) => {
+      // A chord written above a space belongs to the next word.
+      while (at < text.length && /\s/.test(text[at]) && /\S/.test(text.slice(at))) at++;
+      return [Math.min(at < text.length ? map[at] : out.length, out.length), c];
+    })
+    .sort((a, b) => a[0] - b[0]);
+  return { text: out, chords };
+}
+
+const SHARPS = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+const FLATS = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
+const NOTE = { C: 0, 'B#': 0, 'C#': 1, Db: 1, D: 2, 'D#': 3, Eb: 3, E: 4, Fb: 4, F: 5, 'E#': 5, 'F#': 6, Gb: 6, G: 7, 'G#': 8, Ab: 8, A: 9, 'A#': 10, Bb: 10, B: 11, Cb: 11 };
+const FLAT_KEYS = new Set([1, 3, 5, 6, 8, 10]); // Db Eb F Gb Ab Bb
+
+/** A chord moved up or down by `steps` semitones ("D/F#" up 2 -> "E/G#"). */
+export function transposeChord(chord, steps, flats = false) {
+  const n = ((steps % 12) + 12) % 12;
+  if (!n) return chord;
+  return chord.replace(/[A-G](?:#|b)?/g, (note) => (note in NOTE ? (flats ? FLATS : SHARPS)[(NOTE[note] + n) % 12] : note));
+}
+
+/** The key a song starts in (its first chord), moved by `steps`; null when it has no chords. */
+export function songKey(song, steps = 0) {
+  for (const s of song.sections || []) for (const line of s.chords || []) for (const [, c] of line || []) {
+    const i = (NOTE[c.match(/^[A-G](?:#|b)?/)[0]] + (((steps % 12) + 12) % 12)) % 12;
+    const minor = /^[A-G](?:#|b)?m(?!aj)/.test(c);
+    // Minor keys spell like their relative major (Dm like F, with flats).
+    return (FLAT_KEYS.has(minor ? (i + 3) % 12 : i) ? FLATS : SHARPS)[i] + (minor ? 'm' : '');
+  }
+  return null;
+}
+/** Whether chords in this key are spelt with flats (Bb, Eb) rather than sharps. */
+const usesFlats = (key) => !!key && /b/.test(key.slice(1, 2)) || ['F', 'Dm', 'Gm', 'Cm', 'Fm'].includes(key);
 
 const stanzaKey = (lines) => lines.join(' ').toLowerCase().replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim();
 
@@ -62,6 +123,7 @@ export function parseLyrics(text) {
   const byKey = new Map();
   let current = null;
   let verseCount = 0;
+  let chordLine = ''; // a line of chords, waiting for the words under it
 
   const flush = () => {
     if (current && !current.lines.length && current.label) {
@@ -85,18 +147,22 @@ export function parseLyrics(text) {
       else if (/^Verse (\d+)$/.test(label)) verseCount = Math.max(verseCount, +label.split(' ')[1]);
       byKey.set(key, sections.length);
       order.push(sections.length);
-      sections.push({ label, lines: current.lines, auto: !current.labelled });
+      const section = { label, lines: current.lines, auto: !current.labelled };
+      if (current.chords?.some((c) => c.length)) section.chords = current.chords;
+      sections.push(section);
     }
     current = null;
   };
 
   for (const raw of String(text).replace(/\r/g, '').split('\n')) {
     if (/^\s*\{(?:title|t|artist|subtitle|st|key|tempo|time|capo|comment|c|ccli)\s*:.*\}\s*$/i.test(raw)) continue; // ChordPro meta
-    if (/^\s*\{(?:start_of_chorus|soc)\}\s*$/i.test(raw)) { flush(); current = { label: 'Chorus', labelled: true, lines: [] }; continue; }
+    if (/^\s*\{(?:start_of_chorus|soc)\}\s*$/i.test(raw)) { flush(); current = { label: 'Chorus', labelled: true, lines: [], chords: [] }; continue; }
     if (/^\s*\{(?:end_of_chorus|eoc|start_of_verse|sov|end_of_verse|eov)\}\s*$/i.test(raw)) { flush(); continue; }
     const line = clean(raw);
-    if (!line) { flush(); continue; }
-    if (isChordLine(raw)) continue;
+    if (!line) { chordLine = ''; flush(); continue; }
+    if (isChordLine(raw)) { chordLine = raw; continue; }
+    const above = chordLine;
+    chordLine = '';
     const rep = repeatLine(line);
     if (rep) {
       flush();
@@ -105,12 +171,14 @@ export function parseLyrics(text) {
       continue;
     }
     const label = sectionLabel(line);
-    if (label) { flush(); current = { label, labelled: true, lines: [] }; continue; }
+    if (label) { flush(); current = { label, labelled: true, lines: [], chords: [] }; continue; }
     // "Verse 1: Amazing grace..." on one line
     const inline = line.match(/^([A-Za-z-]+\s*\d*)\s*[:.]\s+(.+)$/);
-    if (inline && sectionLabel(inline[1])) { flush(); current = { label: sectionLabel(inline[1]), labelled: true, lines: [inline[2]] }; continue; }
-    if (!current) current = { label: null, labelled: false, lines: [] };
+    if (inline && sectionLabel(inline[1])) { flush(); current = { label: sectionLabel(inline[1]), labelled: true, lines: [inline[2]], chords: [[]] }; continue; }
+    if (!current) current = { label: null, labelled: false, lines: [], chords: [] };
+    const words = lineWithChords(raw, above);
     current.lines.push(line);
+    current.chords.push(words.text === line ? words.chords : []);
   }
   flush();
   // Number unlabelled verses again, in case one of them turned out to be the chorus.
@@ -123,6 +191,15 @@ export function parseLyrics(text) {
   return { sections, order };
 }
 
+/** "Amazing grace" + [[0, 'G'], [8, 'D']] -> "[G]Amazing [D]grace" (ChordPro). */
+export function withInlineChords(line, chords) {
+  if (!chords?.length) return line;
+  let out = '';
+  let last = 0;
+  for (const [at, c] of chords) { out += `${line.slice(last, at)}[${c}]`; last = at; }
+  return out + line.slice(last);
+}
+
 /** A song back to editable text, the same format parseLyrics reads. */
 export function songToText(song) {
   const used = new Set();
@@ -132,7 +209,7 @@ export function songToText(song) {
     if (!s) continue;
     if (used.has(i)) { blocks.push(`(${s.label})`); continue; }
     used.add(i);
-    blocks.push(`[${s.label}]\n${s.lines.join('\n')}`);
+    blocks.push(`[${s.label}]\n${s.lines.map((l, n) => withInlineChords(l, s.chords?.[n])).join('\n')}`);
   }
   return blocks.join('\n\n');
 }
@@ -161,6 +238,10 @@ export function secondSections(song) {
 /** Every slide of a song in sung order. */
 export function songSlides(song, { maxLines = 4 } = {}) {
   const second = song.showSecond === false ? null : secondSections(song);
+  // Chords for the musicians, in the key the band plays it.
+  const steps = +song.transpose || 0;
+  const key = songKey(song, steps);
+  const flats = usesFlats(key);
   const slides = [];
   const order = song.order?.length ? song.order : song.sections.map((_, i) => i);
   order.forEach((sectionIndex, orderPos) => {
@@ -169,8 +250,11 @@ export function songSlides(song, { maxLines = 4 } = {}) {
     // With two languages each slide holds fewer lines, so both fit.
     const max = second?.[sectionIndex] ? Math.max(1, Math.ceil(maxLines / 2)) : maxLines;
     const parts = chunk(section.lines, max);
+    let lineAt = 0;
     const parts2 = second?.[sectionIndex] ? chunk(second[sectionIndex], Math.ceil(second[sectionIndex].length / parts.length)) : [];
     parts.forEach((lines, part) => {
+      const chords = section.chords?.slice(lineAt, lineAt + lines.length).map((l) => (l || []).map(([at, c]) => [at, transposeChord(c, steps, flats)]));
+      lineAt += lines.length;
       slides.push({
         kind: 'lyrics',
         songId: song.id,
@@ -179,6 +263,8 @@ export function songSlides(song, { maxLines = 4 } = {}) {
         part: parts.length > 1 ? `${part + 1}/${parts.length}` : '',
         lines,
         lines2: parts2[part] || null,
+        chords: chords?.some((l) => l.length) ? chords : null,
+        key,
         sectionIndex,
         orderPos,
         index: slides.length,
