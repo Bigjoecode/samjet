@@ -29,6 +29,7 @@
       <button id="planBtn" class="tool" title="Service plan: Sunday's order, run with one button"><span class="tool-icon">&#9776;</span>Plan</button>
       <button id="inboxBtn" class="tool" title="Prayer requests and questions from members' phones"><span class="tool-icon">&#128229;<b id="inboxCount" class="count" hidden></b></span>Inbox</button>
       <button id="reportBtn" class="tool" title="Service report: what was shown, songs, scriptures and timings"><span class="tool-icon">&#128203;</span>Report</button>
+      <button id="libraryBtn" class="tool" title="Sermon library: past sermons, their words and recordings, with search"><span class="tool-icon">&#128218;</span>Sermons</button>
       <button id="studioBtn" class="tool" title="Content Studio: notes, newsletters and devotionals from the sermon"><span class="tool-icon">&#128196;</span>Studio</button>
       <button id="timerBtn" class="tool" title="Timer (T)"><span class="tool-icon">&#9201;</span>Timer</button>
       <button id="updateBtn" class="tool update-tool" hidden title="A new version of SAM Jet is ready to download"><span class="tool-icon">&#11015;</span>Update</button>
@@ -559,6 +560,19 @@
         <section><h3>Songs</h3><table class="keys-table"><tr><td><kbd>Space or PgDn</kbd></td><td>Next slide</td></tr><tr><td><kbd>PgUp</kbd></td><td>Back</td></tr><tr><td><kbd>1–9</kbd></td><td>That verse</td></tr><tr><td><kbd>P</kbd></td><td>Chorus</td></tr><tr><td><kbd>O</kbd></td><td>Bridge</td></tr></table></section>
         <section><h3>Slides</h3><table class="keys-table"><tr><td><kbd>Space or PgDn</kbd></td><td>Next page</td></tr><tr><td><kbd>PgUp</kbd></td><td>Back</td></tr></table></section>
         <section><h3>Media</h3><table class="keys-table"><tr><td><kbd>Enter</kbd></td><td>Show the selected picture or video</td></tr><tr><td><kbd>Space</kbd></td><td>Pause or play the video</td></tr><tr><td><kbd>R</kbd></td><td>Video from the start</td></tr><tr><td><kbd>F</kbd></td><td>Fade out the music</td></tr><tr><td><kbd>← →</kbd></td><td>Choose another item</td></tr></table></section>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="libraryDialog" class="library">
+    <form method="dialog" class="settings">
+      <div class="dialog-head"><h2>Sermon library</h2><span id="libCount" class="hint-inline"></span><button value="close" class="icon-btn" title="Close">&times;</button></div>
+      <div class="lib-grid">
+        <div class="lib-side">
+          <input id="libSearch" type="search" placeholder="Search every sermon, e.g. forgiveness" autocomplete="off" />
+          <ol id="libList" class="lib-list"></ol>
+        </div>
+        <div id="libDetail" class="lib-detail"></div>
       </div>
     </form>
   </dialog>

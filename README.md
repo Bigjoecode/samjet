@@ -72,6 +72,15 @@ The first time SAM Jet opens, a **Getting started** checklist shows the steps be
 - **Songs in two languages**: in the song editor, add the second-language lyrics with the same part names ([Verse 1], [Chorus]); both show on each slide.
 - Saying "read it in Yoruba / Igbo / Hausa" switches the Bible.
 
+## Sermon library
+
+**Sermons** (top bar) lists every sermon SAM Jet has listened to, newest first:
+- who preached (from the speaker caption shown), the scriptures read, how long it was and its word count;
+- the transcript, and the audio recording if *Record the sermon audio* was on (**Play the recording** opens it; **Show the file** finds it in Documents › SAM Jet recordings);
+- anything written from it in the Content Studio.
+
+Give each sermon a title. **Search every sermon** finds words across all the transcripts ("forgiveness", "waiting is not wasting"), with the place highlighted; click a result to open that sermon at that moment. **Copy the transcript**, or **Write notes or a devotional from it** in the Content Studio.
+
 ## Live words: captions and translation
 
 - **Settings → Live words:** while SAM Jet is listening, the preacher's words go to members' phones (a **Live words** tab on the members' page), so members who are deaf or hard of hearing, or far from the speakers, can read along. It is off until you turn it on.
