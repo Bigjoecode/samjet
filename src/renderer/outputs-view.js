@@ -125,6 +125,7 @@ export async function initOutputs(ctx) {
   }
   $('srvApply').onclick = async () => {
     const cfg = {
+      ...server(), // keeps the PIN
       port: Math.max(1024, Math.min(65535, Math.round(+$('srvPort').value || 4316))),
       network: $('srvNetwork').checked,
       osc: $('srvOsc').checked,
@@ -146,9 +147,39 @@ export async function initOutputs(ctx) {
     await refreshDisplays();
     renderOutputs();
     renderServer();
+    renderPhones();
     $('outputsDialog').showModal();
   };
   $('fontScale').oninput = (e) => ctx.applySettings({ fontScale: +e.target.value });
+
+  // ---------- phones: members' page and media team remote ----------
+
+  async function renderPhones() {
+    const box = $('phones');
+    const st = await api.outputStatus();
+    if (!st.server?.network) {
+      box.innerHTML = '<p class="hint">Members can follow the scripture on their phones, and the media team can use a phone as a remote. Turn on <b>Allow other computers on the church network</b> above and press <b>Apply</b>, then connect the phones to the same Wi-Fi as this computer.</p>';
+      return;
+    }
+    const host = st.addresses[0];
+    if (!host) { box.innerHTML = '<p class="warn">This computer isn’t on a network. Connect it to the church Wi-Fi or router.</p>'; return; }
+    const base = `http://${host}:${st.server.port}`;
+    const pin = String(server().pin || '');
+    const [qrLive, qrRemote] = await Promise.all([api.makeQr(`${base}/live`), api.makeQr(`${base}/remote`)]);
+    box.innerHTML = `<div class="phone-card"><img src="${qrLive}" alt="" /><div><b>Members: follow along</b><code>${esc(base)}/live</code><p class="hint">Scripture as it goes on screen, and sermon notes you publish from the Studio.</p>
+        <button type="button" class="btn small gold" id="qrOnScreen">Show this QR on screen</button></div></div>
+      <div class="phone-card"><img src="${qrRemote}" alt="" /><div><b>Media team: phone remote</b><code>${esc(base)}/remote</code><p class="hint">PIN <b class="pin">${esc(pin)}</b> <button type="button" class="btn ghost small" id="newPin">New PIN</button></p></div></div>
+      ${st.addresses.length > 1 ? `<p class="hint">If phones can’t connect, try this computer’s other address: ${st.addresses.slice(1).map(esc).join(', ')}</p>` : ''}`;
+    $('qrOnScreen').onclick = () => {
+      ctx.goLive({ kind: 'page', layout: 'image', image: qrLive, title: `Follow along on your phone: ${base}/live`, lines: [], reference: 'Follow along QR code' });
+      toast('The QR code is on screen');
+    };
+    $('newPin').onclick = async () => {
+      await ctx.applySettings({ server: { ...server(), pin: String(1000 + Math.floor(Math.random() * 9000)) } });
+      renderPhones();
+      toast('New PIN set. Phones will ask for it again.');
+    };
+  }
 
   // ---------- alerts ----------
 

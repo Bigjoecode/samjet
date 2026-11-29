@@ -11,18 +11,32 @@ import http from 'node:http';
 import dgram from 'node:dgram';
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
 import { BrowserWindow, screen } from 'electron';
 import { outputsFrom } from '../shared/themes.js';
 
-export const COMMANDS = ['next', 'prev', 'clear', 'black', 'logo', 'live'];
+export const COMMANDS = ['next', 'prev', 'clear', 'black', 'logo', 'live', 'show'];
+
+/** This computer's addresses on the local network, for phones to connect to. */
+export function lanAddresses() {
+  // Virtual adapters (VirtualBox, VMware, Hyper-V, WSL, Docker, VPNs) can't be reached by phones,
+  // so real Wi-Fi and Ethernet addresses come first.
+  const virtual = /virtual|vbox|vmware|vethernet|hyper-v|wsl|docker|loopback|tailscale|zerotier|vpn|tap|tun/i;
+  return Object.entries(os.networkInterfaces())
+    .flatMap(([name, list]) => (list || []).map((a) => ({ ...a, name })))
+    .filter((a) => a.family === 'IPv4' && !a.internal && !a.address.startsWith('169.254.'))
+    .sort((a, b) => virtual.test(a.name) - virtual.test(b.name) || /wi-?fi|wlan|wireless/i.test(b.name) - /wi-?fi|wlan|wireless/i.test(a.name))
+    .map((a) => a.address);
+}
 
 /** Only what screens need: never the Deepgram key or other private settings. */
 export function publicSettings(s) {
   return { theme: s.theme, themes: s.themes || [], outputs: outputsFrom(s), fontScale: s.fontScale, timerLook: s.timerLook || {} };
 }
 
-export function createHub({ ROOT, preload, readSettings, onCommand, onState, mediaDir }) {
-  const state = { slide: { kind: 'blank' }, timer: null, alert: null };
+export function createHub({ ROOT, preload, readSettings, onCommand, onState, mediaDir, getPublished = () => [] }) {
+  // history: what has been on screen today, for members who join late.
+  const state = { slide: { kind: 'blank' }, timer: null, alert: null, history: [] };
   const windows = new Map(); // output id -> BrowserWindow
   let stageWin = null;
   const clients = new Set(); // web outputs listening for updates
@@ -139,6 +153,17 @@ export function createHub({ ROOT, preload, readSettings, onCommand, onState, med
     fs.createReadStream(file).pipe(res);
   }
 
+  function isLocal(req) {
+    const a = req.socket.remoteAddress || '';
+    return a === '127.0.0.1' || a === '::1' || a === '::ffff:127.0.0.1';
+  }
+  function allowed(req, url) {
+    if (isLocal(req)) return true;
+    const pin = String(readSettings().server?.pin || '');
+    const given = String(req.headers['x-samjet-pin'] || url.searchParams.get('pin') || '');
+    return pin.length >= 4 && given === pin;
+  }
+
   function json(res, code, data) {
     res.writeHead(code, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
     res.end(JSON.stringify(data));
@@ -173,13 +198,25 @@ export function createHub({ ROOT, preload, readSettings, onCommand, onState, med
       req.on('close', () => { clearInterval(ping); clients.delete(res); report(); });
       return;
     }
+    // Members' page: read-only, open to anyone on the church network.
+    if (p === '/live' || p === '/live/') { res.writeHead(302, { Location: '/r/members.html' }); return res.end(); }
+    if (p === '/live/today') {
+      const s = readSettings();
+      return json(res, 200, { church: s.churchName || '', history: state.history, notes: getPublished() });
+    }
+    // Phone remote for the media team (asks for the PIN).
+    if (p === '/remote' || p === '/remote/') { res.writeHead(302, { Location: '/r/remote.html' }); return res.end(); }
+    if (p === '/api/check-pin') return json(res, allowed(req, url) ? 200 : 401, { ok: allowed(req, url) });
+
     if (p === '/api/status') {
       const s = state.slide || {};
       return json(res, 200, { live: { kind: s.kind, reference: s.reference || null, text: s.kind === 'text' ? s.text : undefined }, alert: state.alert?.text || null, outputs: outputsFrom(readSettings()).map((o) => ({ id: o.id, name: o.name, shows: o.shows, open: windows.has(o.id) })) });
     }
     const cmd = p.match(/^\/api\/control\/([a-z]+)\/?$/);
     if (cmd && COMMANDS.includes(cmd[1])) {
-      onCommand(cmd[1]);
+      // Control from another device needs the PIN; this computer (OBS, Companion) doesn't.
+      if (!allowed(req, url)) return json(res, 401, { error: 'Wrong or missing PIN' });
+      onCommand(cmd[1], { ref: (url.searchParams.get('ref') || '').slice(0, 60) });
       return json(res, 200, { ok: true, command: cmd[1] });
     }
     if (p.startsWith('/api/')) return json(res, 404, { error: 'Unknown command', commands: COMMANDS });
@@ -234,7 +271,16 @@ export function createHub({ ROOT, preload, readSettings, onCommand, onState, med
   return {
     state,
     send,
-    show(slide) { state.slide = slide; send('show', slide); },
+    show(slide) {
+      state.slide = slide;
+      if (slide && (slide.kind === 'verse' || slide.kind === 'text') && state.history[0]?.reference !== slide.reference) {
+        const today = new Date().toDateString();
+        state.history = state.history.filter((h) => new Date(h.at).toDateString() === today);
+        state.history.unshift({ kind: slide.kind, reference: slide.reference, translation: slide.translation, text: slide.kind === 'text' ? slide.text : slide.verses.map((v) => v.text).join(' '), at: Date.now() });
+        state.history = state.history.slice(0, 100);
+      }
+      send('show', slide);
+    },
     timer(t) { state.timer = t; send('timer', t); },
     alert(a) { state.alert = a; send('alert', a); },
     settingsChanged() { send('settings', publicSettings(readSettings())); },
@@ -245,7 +291,7 @@ export function createHub({ ROOT, preload, readSettings, onCommand, onState, med
     closeAll,
     startServers,
     stopServers,
-    status: () => ({ open: [...windows.keys()], stage: !!stageWin, clients: clients.size, server: address() }),
+    status: () => ({ open: [...windows.keys()], stage: !!stageWin, clients: clients.size, server: address(), addresses: lanAddresses() }),
   };
 }
 

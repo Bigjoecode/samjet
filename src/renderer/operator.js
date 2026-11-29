@@ -272,7 +272,7 @@ $('results').addEventListener('dblclick', (e) => {
 // ---------- preview / live ----------
 
 function setPreview(p, { fromSwap = false } = {}) {
-  state.preview = p || null;
+  state.preview = p ? withSecond(p) : null;
   renderSlide($('preview'), state.preview || { kind: 'blank' }, state.settings);
   $('goLiveBtn').disabled = !state.preview;
   $('queueBtn').disabled = !state.preview;
@@ -282,8 +282,19 @@ function setPreview(p, { fromSwap = false } = {}) {
 const sameSlide = (a, b) => a && b && a.kind === b.kind && (a.kind === 'text' ? a.text === b.text : a.reference === b.reference && a.translation === b.translation);
 
 let autoClearTimer;
+// A second translation shown under each verse (Settings → Second Bible).
+function withSecond(slide) {
+  const id = state.settings.secondTranslation;
+  if (!slide || slide.kind !== 'verse' || !id || id === slide.translation) return slide.second && !id ? { ...slide, second: undefined } : slide;
+  const b = state.bibles.get(id);
+  if (!b) { loadBible(id).then(() => state.live === slide && goLive(slide, { quiet: true })); return slide; }
+  const p = getPassage(b, slide);
+  return p ? { ...slide, second: { translation: id, text: p.verses.map((v) => v.text).join(' ') } } : slide;
+}
+
 function goLive(slide, { quiet = false } = {}) {
   if (!slide) return;
+  slide = withSecond(slide);
   if (slide.kind !== 'black') state.beforeBlack = null;
   state.live = slide;
   if (slide.kind === 'verse') {
@@ -674,7 +685,16 @@ $('listenBtn2').onclick = () => $('listenBtn').onclick();
 
 // ---------- remote control (Stream Deck, Companion, OSC) ----------
 
-api.on('remote:command', (cmd) => {
+api.on('remote:command', (msg) => {
+  const cmd = typeof msg === 'string' ? msg : msg.cmd;
+  if (cmd === 'show') {
+    // "John 3:16" typed on the phone remote: show it straight away.
+    const ref = findReferences(msg.ref || '', { mode: 'search', counts: state.counts })[0];
+    const p = ref && getPassage(state.bible, ref.verseStart ? ref : { ...ref, verseStart: 1, verseEnd: 1 });
+    if (p) goLive(p);
+    else toast(`The phone remote asked for "${msg.ref}", which isn't a reference SAM Jet recognises`);
+    return;
+  }
   if (cmd === 'next') step(1);
   else if (cmd === 'prev') step(-1);
   else if (cmd === 'clear') clearScreen();
@@ -699,6 +719,8 @@ async function openSettings() {
   $('dgKey').value = state.settings.deepgramKey || '';
   $('threshold').value = state.settings.autoThreshold;
   $('autoClear').value = state.settings.autoClear || 0;
+  $('secondTranslation').innerHTML = '<option value="">None</option>' + state.translations.map((t) => `<option value="${t.id}">${t.id} · ${esc(t.name)}</option>`).join('');
+  $('secondTranslation').value = state.settings.secondTranslation || '';
   $('anthropicKey').value = state.settings.anthropicKey || '';
   $('ccliLicence').value = state.settings.ccliLicence || '';
   $('lyricLines').value = state.settings.lyricLines || 4;
@@ -709,11 +731,29 @@ async function openSettings() {
 }
 $('settingsBtn').onclick = openSettings;
 $('exportUsage').onclick = () => songs?.exportUsage();
+
+// Backups. Restoring asks for a second click after showing what the file holds, then restarts SAM Jet.
+const describe = (b) => `${b.songs} songs, ${b.decks} decks, ${b.themes} themes, ${b.transcripts} transcripts and ${b.contents} studio pieces`;
+$('backupSave').onclick = async () => {
+  const b = await api.backup.save($('backupKeys').checked);
+  if (b) $('backupStatus').textContent = `Saved a backup with ${describe(b)}.`;
+};
+$('backupPick').onclick = async () => {
+  try {
+    const b = await api.backup.pick();
+    if (!b) return;
+    $('backupStatus').innerHTML = `${esc(b.file)} (${esc(new Date(b.createdAt).toLocaleString())}) holds ${esc(describe(b))}. Restoring replaces what is in SAM Jet now (a copy of it is kept). <button type="button" class="btn danger small" id="backupRestore">Restore and restart</button>`;
+    $('backupRestore').onclick = () => api.backup.restore();
+  } catch (err) {
+    $('backupStatus').textContent = String(err.message || err).replace(/^Error invoking remote method '[^']+': (?:Error: )?/, '');
+  }
+};
 $('settings').addEventListener('close', () => {
   if ($('settings').returnValue !== 'save') return;
   applySettings({
     deepgramKey: $('dgKey').value.trim(),
     anthropicKey: $('anthropicKey').value.trim(),
+    secondTranslation: $('secondTranslation').value,
     micDeviceId: $('micInput').value,
     autoThreshold: Math.max(50, Math.min(100, +$('threshold').value || 90)),
     autoClear: Math.max(0, Math.min(600, Math.round(+$('autoClear').value || 0))),
@@ -721,6 +761,8 @@ $('settings').addEventListener('close', () => {
     lyricLines: Math.max(1, Math.min(8, Math.round(+$('lyricLines').value || 4))),
   }).then(() => {
     songs?.refresh();
+    if (state.live.kind === 'verse') goLive({ ...state.live, second: undefined }, { quiet: true });
+    if (state.preview?.kind === 'verse') setPreview({ ...state.preview, second: undefined }, { fromSwap: true });
     toast('Settings saved');
   });
 });
@@ -1013,7 +1055,7 @@ await initBibles();
 setMode('ref');
 songs = await initSongs({ api, $, esc, toast, state, goLive, showTab });
 slides = await initSlides({ api, $, esc, toast, state, goLive, showTab });
-await initOutputs({ api, $, esc, toast, state, applySettings, onStageState });
+await initOutputs({ api, $, esc, toast, state, applySettings, onStageState, goLive });
 initDesigner({ api, $, esc, toast, state, applySettings });
 words = initWordStudy({ api, $, esc, toast, state, goLive, addToQueue, showPane });
 studio = await initStudio({ api, $, esc, toast, state, applySettings, openSettings, makeSlides: (title, notes) => { showTab('slides'); slides?.buildFromNotes(title, notes); } });

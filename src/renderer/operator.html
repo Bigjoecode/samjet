@@ -333,7 +333,9 @@
         <button type="button" id="srvApply" class="btn">Apply</button>
       </div>
       <p id="srvStatus" class="hint"></p>
-      <p class="hint">Remote commands (Stream Deck, Bitfocus Companion, lighting desk): <code>next</code>, <code>prev</code>, <code>clear</code>, <code>black</code>, <code>logo</code>, <code>live</code>. Over HTTP: <code id="srvExample"></code>. Over OSC: send <code>/samjet/next</code> and so on. Only turn on network access on a network you trust: anyone on it can press these.</p>
+      <h3>Phones</h3>
+      <div id="phones" class="phones"></div>
+      <p class="hint">Remote commands (Stream Deck, Bitfocus Companion, lighting desk): <code>next</code>, <code>prev</code>, <code>clear</code>, <code>black</code>, <code>logo</code>, <code>live</code>. Over HTTP: <code id="srvExample"></code>. Over OSC: send <code>/samjet/next</code> and so on. From another device these need the PIN (header <code>X-SamJet-Pin</code> or <code>?pin=</code>); from this computer they don't. OSC is not PIN-protected, so only turn it on with network access on a network you trust.</p>
     </form>
   </dialog>
 
@@ -466,6 +468,9 @@
       <label>Clear a verse from the screen automatically after
         <span class="inline"><input id="autoClear" type="number" min="0" max="600" step="5" /> seconds (0 = never)</span>
       </label>
+      <label>Second Bible shown under each verse (two languages on screen)
+        <select id="secondTranslation"><option value="">None</option></select>
+      </label>
       <label>Anthropic API key (Content Studio: writing notes, newsletters and devotionals with AI)
         <input id="anthropicKey" type="password" placeholder="sk-ant-... from console.anthropic.com" autocomplete="off" />
       </label>
@@ -477,6 +482,14 @@
         <span class="inline"><input id="lyricLines" type="number" min="1" max="8" step="1" /> lines at most</span>
       </label>
       <button type="button" id="exportUsage" class="btn ghost">Export the song usage log (CSV)</button>
+      <h3>Backup</h3>
+      <p class="hint">SAM Jet keeps a backup of your songs, decks, themes, transcripts and settings every day (the last 14 days, on this computer). Save one to a USB stick or another computer too.</p>
+      <div class="btnrow">
+        <button type="button" id="backupSave" class="btn ghost">Back up everything&hellip;</button>
+        <button type="button" id="backupPick" class="btn ghost">Restore from a backup&hellip;</button>
+      </div>
+      <label class="toggle"><input type="checkbox" id="backupKeys" /> <span>Include the Deepgram and Anthropic keys in the backup file (keep that file private)</span></label>
+      <p id="backupStatus" class="hint"></p>
       <div class="btnrow end">
         <button value="cancel" class="btn ghost">Cancel</button>
         <button id="saveSettings" value="save" class="btn gold">Save</button>
@@ -581,6 +594,12 @@
           <label>Copyright <input id="sdCopyright" maxlength="160" /></label>
           <p class="hint">Start each part with a heading such as <b>[Verse 1]</b>, <b>[Chorus]</b>, <b>[Bridge]</b>. To sing a part again, write its name on its own line, for example <b>(Chorus)</b>. Chord lines and [G] chords are removed.</p>
           <p id="sdSummary" class="hint"></p>
+          <h3>Second language (optional)</h3>
+          <label>Language <input id="sdSecondLang" maxlength="30" placeholder="Yoruba, Igbo, Hausa, Pidgin…" /></label>
+          <label>Lyrics in that language <span class="hint-inline">use the same part names, e.g. [Verse 1], [Chorus]</span>
+            <textarea id="sdSecond" rows="7" spellcheck="false"></textarea>
+          </label>
+          <label class="toggle"><input type="checkbox" id="sdShowSecond" checked /> <span>Show both languages on screen</span></label>
         </section>
       </div>
       <div class="btnrow end">

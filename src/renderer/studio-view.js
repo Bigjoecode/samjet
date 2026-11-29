@@ -70,7 +70,7 @@ export async function initStudio(ctx) {
     if (S.tab === 'contents') {
       const list = S.contents.filter((c) => !q || `${c.title} ${c.body}`.toLowerCase().includes(q));
       ol.innerHTML = list.length
-        ? `<li class="st-head"><span>Title</span><span>Date created</span></li>` + list.map((c) => `<li data-c="${c.id}" class="${S.view?.id === c.id ? 'selected' : ''}"><span><b>${esc(c.title)}</b><small>${KINDS[c.kind]?.label || ''}${c.ai ? ' · written with AI' : ''}</small></span><span>${fmtDate(c.createdAt)}</span></li>`).join('')
+        ? `<li class="st-head"><span>Title</span><span>Date created</span></li>` + list.map((c) => `<li data-c="${c.id}" class="${S.view?.id === c.id ? 'selected' : ''}"><span><b>${esc(c.title)}</b><small>${KINDS[c.kind]?.label || ''}${c.ai ? ' · written with AI' : ''}${c.published ? ' · published' : ''}</small></span><span>${fmtDate(c.createdAt)}</span></li>`).join('')
         : `<li class="empty">${S.contents.length ? 'Nothing matches.' : 'No content yet. Pick a type above to get started.'}</li>`;
     } else {
       const list = S.transcripts.filter((t) => !q || `${transcriptTitle(t)} ${t.lines.map((l) => l.text).join(' ')}`.toLowerCase().includes(q));
@@ -123,6 +123,7 @@ export async function initStudio(ctx) {
           <button type="button" class="btn ghost small" id="stTxt" ${busy ? 'disabled' : ''}>Save as text</button>
           <button type="button" class="btn ghost small" id="stPdf" ${busy ? 'disabled' : ''}>Save as PDF</button>
           ${c.kind === 'sermon-note' ? `<button type="button" class="btn ghost small" id="stSlides" ${busy ? 'disabled' : ''}>Make slides</button>` : ''}
+          <button type="button" class="btn ${c.published ? 'gold' : 'ghost'} small" id="stPublish" ${busy ? 'disabled' : ''} title="Show on the members' phone page (Outputs → Phones)">${c.published ? 'Published ✓' : 'Publish to members'}</button>
           <button type="button" class="btn ghost small" id="stAgain" ${busy ? 'disabled' : ''}>Write again</button>
           <span class="spacer"></span>
           <button type="button" class="btn ghost small danger-text" id="stDelete" ${busy ? 'disabled' : ''}>Delete</button>
@@ -141,6 +142,14 @@ export async function initStudio(ctx) {
       $('stPdf').onclick = async () => (await api.studio.exportPdf(c.title, toHtml(c))) && toast('Saved as PDF');
       if ($('stSlides')) $('stSlides').onclick = () => { ctx.makeSlides(c.title, notesForSlides(c.body)); $('studio').close(); };
       $('stAgain').onclick = () => { S.view = { type: 'create', kind: c.kind }; renderEditor(); };
+      $('stPublish').onclick = () => {
+        c.published = !c.published;
+        c.publishedAt = Date.now();
+        save(true);
+        renderList();
+        renderEditor();
+        toast(c.published ? 'Published: members can read it on their phones (Outputs → Phones)' : 'Taken off the members’ page');
+      };
       $('stDelete').onclick = () => {
         if ($('stDelete').textContent !== 'Click again to delete') { $('stDelete').textContent = 'Click again to delete'; return; }
         S.contents = S.contents.filter((x) => x !== c);

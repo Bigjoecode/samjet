@@ -1,0 +1,82 @@
+// The members' page: what is on screen now, earlier scripture from today, and
+// sermon notes the church has published. Read-only; served on the church network.
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const time = (t) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+let history = [];
+let notes = [];
+let now = null;
+
+function itemHtml(h, cls = '') {
+  return `<div class="card ${cls}">${cls === 'now' ? '<div class="label">On screen now</div>' : `<div class="time">${time(h.at)}</div>`}
+    <div class="ref">${h.kind === 'text' ? 'From the sermon' : `${esc(h.reference)} <span class="time">${esc(h.translation || '')}</span>`}</div>
+    <p class="text">${h.kind === 'text' ? `“${esc(h.text)}”` : esc(h.text)}</p>
+    ${navigator.share ? `<div class="actions"><button data-share="${esc(h.reference || '')}|${esc(h.text)}">Share</button></div>` : ''}</div>`;
+}
+
+function render() {
+  $('now').innerHTML = now ? itemHtml(now, 'now') : '';
+  const earlier = history.filter((h) => !now || h.reference !== now.reference || h.text !== now.text);
+  $('earlier').innerHTML = earlier.length
+    ? `<h3 class="time">Earlier today</h3>${earlier.map((h) => itemHtml(h, 'earlier')).join('')}`
+    : now ? '' : '<p class="empty">Scripture will appear here as it goes on screen during the service.</p>';
+  $('notes').innerHTML = notes.length
+    ? notes.map((n) => `<article class="card note"><h2>${esc(n.title)}</h2><div class="time">${new Date(n.at).toLocaleDateString()}</div><div class="body">${noteHtml(n.body)}</div>
+        <div class="actions">${navigator.share ? '<button data-sharenote>Share</button>' : ''}<button data-copy>Copy</button></div></article>`).join('')
+    : '<p class="empty">Sermon notes appear here when the church publishes them.</p>';
+}
+
+// The Content Studio's simple format: "# " title, "## " headings, "- " bullets, "> " quotes.
+function noteHtml(body) {
+  let html = '';
+  let list = false;
+  for (const line of String(body).split('\n')) {
+    const li = line.match(/^-\s+(.*)/);
+    if (li && !list) { html += '<ul>'; list = true; }
+    if (!li && list) { html += '</ul>'; list = false; }
+    if (li) html += `<li>${esc(li[1])}</li>`;
+    else if (/^# /.test(line)) continue; // the title is shown already
+    else if (/^## /.test(line)) html += `<h3>${esc(line.slice(3))}</h3>`;
+    else if (/^> /.test(line)) html += `<blockquote>${esc(line.slice(2))}</blockquote>`;
+    else if (line.trim()) html += `<p>${esc(line)}</p>`;
+  }
+  return html + (list ? '</ul>' : '');
+}
+
+async function load() {
+  try {
+    const data = await (await fetch('/live/today', { cache: 'no-store' })).json();
+    if (data.church) { $('church').textContent = data.church; document.title = data.church; }
+    history = data.history || [];
+    notes = data.notes || [];
+    render();
+  } catch { /* offline for a moment; try again shortly */ }
+}
+
+// Live updates as the media team puts scripture on screen.
+const events = new EventSource('/events');
+events.addEventListener('show', (e) => {
+  const s = JSON.parse(e.data);
+  if (s && (s.kind === 'verse' || s.kind === 'text')) {
+    now = { kind: s.kind, reference: s.reference, translation: s.translation, text: s.kind === 'text' ? s.text : s.verses.map((v) => v.text).join(' '), at: Date.now() };
+    if (history[0]?.reference !== now.reference) history.unshift(now);
+  } else {
+    now = null;
+  }
+  render();
+});
+setInterval(load, 60000); // pick up newly published notes
+
+$('tabVerses').onclick = () => { $('tabVerses').classList.add('on'); $('tabNotes').classList.remove('on'); $('verses').hidden = false; $('notes').hidden = true; };
+$('tabNotes').onclick = () => { $('tabNotes').classList.add('on'); $('tabVerses').classList.remove('on'); $('notes').hidden = false; $('verses').hidden = true; load(); };
+document.addEventListener('click', async (e) => {
+  const share = e.target.closest('[data-share]')?.dataset.share;
+  if (share) { const [ref, text] = share.split('|'); navigator.share?.({ title: ref, text: `${text} (${ref})` }).catch(() => {}); return; }
+  const article = e.target.closest('.note');
+  if (!article) return;
+  const n = notes[[...$('notes').children].indexOf(article)];
+  if (e.target.closest('[data-copy]')) { await navigator.clipboard?.writeText(n.body).catch(() => {}); e.target.textContent = 'Copied'; }
+  if (e.target.closest('[data-sharenote]')) navigator.share?.({ title: n.title, text: n.body }).catch(() => {});
+});
+load();

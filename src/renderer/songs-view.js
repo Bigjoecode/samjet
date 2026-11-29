@@ -395,6 +395,9 @@ export async function initSongs(ctx) {
     $('sdCcli').value = song?.ccli || '';
     $('sdCopyright').value = song?.copyright || '';
     $('sdLyrics').value = song ? songToText(song) : '';
+    $('sdSecondLang').value = song?.second?.lang || '';
+    $('sdSecond').value = song?.second?.text || '';
+    $('sdShowSecond').checked = song?.showSecond !== false;
     $('sdDelete').hidden = !song;
     $('sdDelete').textContent = 'Delete song';
     summarise();
@@ -417,7 +420,9 @@ export async function initSongs(ctx) {
     const { sections, order } = parseLyrics($('sdLyrics').value);
     const title = $('sdTitle').value.trim();
     if (!title || !sections.length) return toast('A song needs a title and some lyrics');
-    const fields = { title, author: $('sdAuthor').value.trim(), ccli: $('sdCcli').value.trim(), copyright: $('sdCopyright').value.trim(), sections, order, draft: false };
+    const secondText = $('sdSecond').value.trim();
+    const fields = { title, author: $('sdAuthor').value.trim(), ccli: $('sdCcli').value.trim(), copyright: $('sdCopyright').value.trim(), sections, order, draft: false,
+      second: secondText ? { lang: $('sdSecondLang').value.trim() || 'Second language', text: secondText } : null, showSecond: $('sdShowSecond').checked };
     if (editing) Object.assign(editing, fields);
     else S.songs.push((editing = { id: newSongId(), source: 'Typed', ...fields }));
     save();

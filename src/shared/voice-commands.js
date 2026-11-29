@@ -11,6 +11,9 @@ const STEP_PREV = /\b(?:previous verse|(?:go|going) back (?:a|one) verse|the ver
 // Names people say for each bundled translation, and for common ones that are not bundled.
 export const TRANSLATION_NAMES = {
   KJV: ['kjv', 'king james', 'king james version', 'authorized version', 'authorised version'],
+  YOR: ['yoruba', 'yoruba bible', 'bibeli mimo'],
+  IBO: ['igbo', 'igbo bible', 'baibulu nso'],
+  HAU: ['hausa', 'hausa bible', 'littafi mai tsarki'],
   BSB: ['bsb', 'berean', 'berean standard', 'berean study bible'],
   ASV: ['asv', 'american standard', 'american standard version'],
   BBE: ['bbe', 'basic english', 'bible in basic english'],

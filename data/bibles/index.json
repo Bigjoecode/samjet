@@ -40,5 +40,23 @@
     "name": "Webster's Bible",
     "year": 1833,
     "license": "Public domain"
+  },
+  {
+    "id": "YOR",
+    "name": "Bíbélì Mímọ́ Yorùbá Òde-Òní (Yoruba Contemporary Bible)",
+    "year": 2017,
+    "license": "CC BY-SA 4.0, Biblica, Inc."
+  },
+  {
+    "id": "IBO",
+    "name": "Baịbụlụ Nsọ nʼIgbo Ndị Ugbu a (Igbo Contemporary Bible)",
+    "year": 2020,
+    "license": "CC BY-SA 4.0, Biblica, Inc."
+  },
+  {
+    "id": "HAU",
+    "name": "Littafi Mai Tsarki, Sabon Rai Don Kowa (Hausa Contemporary Bible)",
+    "year": 2020,
+    "license": "CC BY-SA 4.0, Biblica, Inc."
   }
 ]
