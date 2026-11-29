@@ -64,7 +64,8 @@
         <label class="toggle small" title="Send strong spoken references straight to the screen"><input type="checkbox" id="auto" /> <span>Auto</span></label>
         <button id="clearDetections" class="icon-btn" title="Clear the list">&times;</button>
       </div>
-      <ol id="detections" class="list detections"></ol>
+      <p id="aiStatus" class="ai-status" hidden></p>
+        <ol id="detections" class="list detections"></ol>
       <div id="wordPane" class="excerpts" hidden>
         <div class="searchbar">
           <select id="wordLang" title="Greek, Hebrew or both"><option value="">Greek &amp; Hebrew</option><option value="G">Greek</option><option value="H">Hebrew</option></select>
@@ -338,6 +339,7 @@
     <section class="panel p-output">
       <div class="panel-head">
         <h2><span class="live-dot"></span>On screen</h2>
+        <select id="lookPick" class="look-pick" title="How the words look on the main screen: full screen, lower third, or one of your themes"></select>
         <span id="outputState" class="hint-inline">Output closed</span>
       </div>
       <div class="monitor-wrap">
@@ -674,7 +676,8 @@
       <label>Microphone or mixer input
         <select id="micInput"><option value="">Default input</option></select>
       </label>
-      <label class="toggle"><input type="checkbox" id="aiStories" /> <span>While listening, find the Bible stories and passages the preacher talks about without giving a reference (e.g. “Moses killed an Egyptian”), with AI. Needs the Anthropic key below; each minute or so of speech is one short request.</span></label>
+      <div class="btnrow"><button type="button" id="aiTest" class="btn ghost small">Test AI with a Bible story</button><span id="aiTestResult" class="hint-inline"></span></div>
+      <label class="toggle"><input type="checkbox" id="aiStories" /> <span>While listening, find the Bible stories and passages the preacher talks about without giving a reference (e.g. “Moses killed an Egyptian”), with AI. Needs the Anthropic key below; each sentence or two of speech is one short request.</span></label>
       <h3>Live words</h3>
       <label class="toggle"><input type="checkbox" id="liveWords" /> <span>While listening, share the preacher’s words with members’ phones (<b>Live words</b>) and as subtitles on outputs set to show them</span></label>
       <label>Translate the live words into <span class="hint-inline">needs the Anthropic key; each sentence or two is one short request</span>

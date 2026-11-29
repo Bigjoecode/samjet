@@ -91,7 +91,7 @@ contextBridge.exposeInMainWorld('samjet', {
     generate: (jobId, request) => ipcRenderer.invoke('studio:generate', { jobId, request }),
     findVerses: (topic) => ipcRenderer.invoke('studio:findVerses', topic),
     translateLive: (text, language) => ipcRenderer.invoke('studio:translateLive', { text, language }),
-    findAllusions: (text, recent) => ipcRenderer.invoke('studio:findAllusions', { text, recent }),
+    findAllusions: (text, recent, context) => ipcRenderer.invoke('studio:findAllusions', { text, recent, context }),
     cancel: (jobId) => ipcRenderer.invoke('studio:cancel', jobId),
     exportText: (title, text) => ipcRenderer.invoke('studio:exportText', { title, text }),
     exportPdf: (title, html) => ipcRenderer.invoke('studio:exportPdf', { title, html }),
