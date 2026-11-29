@@ -1,12 +1,12 @@
 // SAM Jet main process: windows, displays, settings and Bible files.
-import { app, BrowserWindow, dialog, ipcMain, net, protocol, screen, session, shell, systemPreferences } from 'electron';
+import { app, BrowserWindow, clipboard, dialog, ipcMain, net, protocol, screen, session, shell, systemPreferences } from 'electron';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import { Readable } from 'node:stream';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
-import { createHub } from './hub.js';
+import { createHub, publicSettings } from './hub.js';
 import { checkBackup, makeBackup, restoreBackup, writeAuto } from './backup.js';
 import { buildSite } from '../shared/site-export.js';
 import { generate as studioGenerate, cancel as studioCancel } from './studio.js';
@@ -14,6 +14,8 @@ import { deckToPptx, easyWorshipSongs, findEasyWorship, pptxPages, readBibleFile
 import { layoutBible, suggestId } from '../shared/bible-import.js';
 import { findReferences } from '../shared/reference-parser.js';
 import { isNewer } from '../shared/version.js';
+import { dayKey, normalizeAttendance } from '../shared/service-report.js';
+import { findTheme, outputsFrom } from '../shared/themes.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const BIBLE_DIR = path.join(ROOT, 'data/bibles');
@@ -73,6 +75,14 @@ const hub = createHub({
     list.unshift({ id: crypto.randomUUID(), ...r, done: false });
     saveJson(REQUESTS_FILE(), list.slice(0, 2000));
     operatorWin?.webContents.send('requests:new', r);
+  },
+  // Ushers' figures go into the day's service log (latest wins).
+  getAttendance: () => readDay(dayKey()).filter((e) => e.kind === 'attendance').at(-1) || null,
+  onAttendance: (d) => {
+    const entry = { kind: 'attendance', at: Date.now(), ...normalizeAttendance(d) };
+    appendLog(dayKey(), entry);
+    operatorWin?.webContents.send('ushers:update', entry);
+    return entry;
   },
   getPublished: () => {
     try {
@@ -548,14 +558,55 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const readDay = (day) => {
   try { return JSON.parse(fs.readFileSync(path.join(SERVICES_DIR(), `${day}.json`), 'utf8')); } catch { return []; }
 };
-ipcMain.handle('report:log', (_e, { day, entry }) => {
-  if (!DAY.test(String(day)) || !entry || typeof entry.kind !== 'string') return false;
+function appendLog(day, entry) {
   const list = readDay(day);
   if (list.length >= 5000) return false;
   list.push(entry);
-  fs.mkdirSync(SERVICES_DIR(), { recursive: true });
   saveJson(path.join(SERVICES_DIR(), `${day}.json`), list);
   return true;
+}
+ipcMain.handle('report:log', (_e, { day, entry }) => {
+  if (!DAY.test(String(day)) || !entry || typeof entry.kind !== 'string') return false;
+  return appendLog(day, entry);
+});
+ipcMain.handle('ushers:save', (_e, d) => {
+  const entry = { kind: 'attendance', at: Date.now(), ...normalizeAttendance(d) };
+  appendLog(dayKey(), entry);
+  return entry;
+});
+
+// ---------- the screen as a picture (for WhatsApp, Instagram, flyers) ----------
+// Draws the slide with the first output's look in a hidden 1920 x 1080 window.
+ipcMain.handle('capture:slide', async (_e, { slide, save }) => {
+  const settings = publicSettings(readSettings());
+  const main = outputsFrom(readSettings())[0];
+  // A see-through livestream theme would come out empty: use the full-screen look instead.
+  const theme = findTheme(settings.themes, slide?.kind === 'lyrics' && main.lyricsThemeId ? main.lyricsThemeId : main.themeId);
+  if (theme.background.type === 'transparent') settings.outputs = settings.outputs.map((o, i) => (i ? o : { ...o, themeId: 'full', lyricsThemeId: '' }));
+  settings.outputs = settings.outputs.map((o, i) => (i ? o : { ...o, shows: 'all' }));
+  const win = new BrowserWindow({ show: false, frame: false, width: 1920, height: 1080, useContentSize: true, webPreferences: { offscreen: true, zoomFactor: 1, preload, contextIsolation: true, sandbox: true } });
+  try {
+    win.setContentSize(1920, 1080);
+    await win.loadFile(path.join(ROOT, 'src/renderer/output.html'), { query: { output: main.id } });
+    win.webContents.send('output:settings', settings);
+    win.webContents.send('output:show', slide || { kind: 'blank' });
+    await new Promise((r) => setTimeout(r, 900)); // fonts, pictures and fitting the words
+    // Exactly 1920 x 1080, whatever this computer's display scaling is.
+    let image = await win.webContents.capturePage();
+    const size = image.getSize();
+    if (size.width !== 1920 || size.height !== 1080) image = image.resize({ width: 1920, height: 1080, quality: 'best' });
+    if (!save) {
+      clipboard.writeImage(image);
+      return { copied: true };
+    }
+    const name = String(slide?.reference || slide?.title || 'SAM Jet').replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 60) || 'SAM Jet';
+    const res = await dialog.showSaveDialog(operatorWin, { title: 'Save the picture', defaultPath: path.join(app.getPath('pictures'), `${name}.png`), filters: [{ name: 'PNG picture', extensions: ['png'] }] });
+    if (res.canceled || !res.filePath) return null;
+    fs.writeFileSync(res.filePath, image.toPNG());
+    return { saved: res.filePath };
+  } finally {
+    win.destroy();
+  }
 });
 ipcMain.handle('report:days', () => {
   try { return fs.readdirSync(SERVICES_DIR()).map((f) => f.replace(/\.json$/, '')).filter((d) => DAY.test(d)).sort().reverse(); } catch { return []; }

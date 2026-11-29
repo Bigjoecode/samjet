@@ -34,7 +34,7 @@ export function publicSettings(s) {
   return { theme: s.theme, themes: s.themes || [], outputs: outputsFrom(s), fontScale: s.fontScale, timerLook: s.timerLook || {} };
 }
 
-export function createHub({ ROOT, preload, readSettings, onCommand, onState, mediaDir, getPublished = () => [], onRequest = () => {} }) {
+export function createHub({ ROOT, preload, readSettings, onCommand, onState, mediaDir, getPublished = () => [], onRequest = () => {}, getAttendance = () => null, onAttendance = () => null }) {
   const recent = new Map(); // phone address -> times of its last requests (rate limit)
   // history: what has been on screen today, for members who join late.
   const state = { slide: { kind: 'blank' }, timer: null, alert: null, history: [], next: null, stageMessage: null, media: null, plan: null };
@@ -184,7 +184,7 @@ export function createHub({ ROOT, preload, readSettings, onCommand, onState, med
   function handle(req, res) {
     const url = new URL(req.url, 'http://localhost');
     const p = url.pathname;
-    if (req.method === 'OPTIONS') { res.writeHead(204, { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, POST', 'Access-Control-Allow-Headers': 'Content-Type' }); return res.end(); }
+    if (req.method === 'OPTIONS') { res.writeHead(204, { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, POST', 'Access-Control-Allow-Headers': 'Content-Type, X-SamJet-Pin' }); return res.end(); }
     if (p === '/' || p === '/index.html') { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); return res.end(indexPage()); }
     const out = p.match(/^\/output\/([a-z0-9-]{1,24})\/?$/);
     if (out) {
@@ -235,6 +235,21 @@ export function createHub({ ROOT, preload, readSettings, onCommand, onState, med
     // Phone remote for the media team (asks for the PIN).
     if (p === '/remote' || p === '/remote/') { res.writeHead(302, { Location: '/r/remote.html' }); return res.end(); }
     if (p === '/api/check-pin') return json(res, allowed(req, url) ? 200 : 401, { ok: allowed(req, url) });
+
+    // Ushers' page: today's attendance and first timers (needs the PIN, like the remote).
+    if (p === '/ushers' || p === '/ushers/') { res.writeHead(302, { Location: '/r/ushers.html' }); return res.end(); }
+    if (p === '/api/ushers') {
+      if (!allowed(req, url)) return json(res, 401, { error: 'Wrong or missing PIN' });
+      if (req.method === 'GET') return json(res, 200, getAttendance() || {});
+      if (req.method === 'POST') {
+        let body = '';
+        req.on('data', (c) => { body += c; if (body.length > 20000) req.destroy(); });
+        req.on('end', () => {
+          try { json(res, 200, onAttendance(JSON.parse(body)) || {}); } catch { json(res, 400, { error: 'That could not be read.' }); }
+        });
+        return;
+      }
+    }
 
     if (p === '/api/status') {
       const s = state.slide || {};

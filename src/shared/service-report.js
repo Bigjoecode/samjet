@@ -11,6 +11,7 @@
 //   plan    { minutes }      a service plan item was started
 //   listen  { on }           live listening started or stopped
 //   music   (a background music track started)
+//   attendance { men, women, children, total, firstTimers: [{ name, from }] }  from the ushers' phones
 import { formatReference } from './reference-parser.js';
 
 /** The local date of a time, as YYYY-MM-DD (the name of the day's log). */
@@ -29,6 +30,18 @@ export function isRepeat(log, entry) {
   if (entry.kind === 'verse') return last.label === entry.label && last.translation === entry.translation;
   if (entry.kind === 'listen') return last.on === entry.on;
   return last.label === entry.label && entry.at - last.at < 60 * 1000;
+}
+
+const count = (v) => Math.max(0, Math.min(100000, Math.round(+v || 0)));
+
+/** The ushers' figures, cleaned up: counts, and first timers' names (no phone numbers or addresses). */
+export function normalizeAttendance(d = {}) {
+  const firstTimers = (Array.isArray(d.firstTimers) ? d.firstTimers : [])
+    .map((f) => ({ name: String(f?.name || '').trim().slice(0, 60), from: String(f?.from || '').trim().slice(0, 60) }))
+    .filter((f) => f.name)
+    .slice(0, 200);
+  const a = { men: count(d.men), women: count(d.women), children: count(d.children), firstTimers };
+  return { ...a, total: a.men + a.women + a.children };
 }
 
 /** "1 prayer request", "3 questions". */
@@ -57,7 +70,10 @@ function mergeVerses(entries) {
  * The report for one day. `requests` are the Inbox items (only that day's are counted).
  */
 export function buildReport(log, { requests = [], day = null } = {}) {
-  const entries = mergeVerses([...log].sort((a, b) => a.at - b.at));
+  const sorted = [...log].sort((a, b) => a.at - b.at);
+  // The ushers' latest figures for the day.
+  const lastCount = sorted.filter((e) => e.kind === 'attendance').at(-1);
+  const entries = mergeVerses(sorted.filter((e) => e.kind !== 'attendance'));
   const shown = entries.filter((e) => e.kind !== 'listen');
   const first = entries[0]?.at ?? null;
   const last = entries.at(-1)?.at ?? null;
@@ -99,6 +115,7 @@ export function buildReport(log, { requests = [], day = null } = {}) {
     speakers: unique('caption').map((e) => ({ name: e.label, role: e.role || '', at: e.at })),
     parts,
     listeningMinutes: minutes(listening),
+    attendance: lastCount ? normalizeAttendance(lastCount) : null,
     requests: { prayer: count('prayer'), question: count('question'), testimony: count('testimony') },
     timeline: shown.map((e) => ({ at: e.at, kind: e.kind, label: e.label })),
   };
@@ -112,6 +129,11 @@ export function reportText(r, church = '') {
   const lines = [`${church ? `${church}: ` : ''}Service report, ${longDay(r.day)}`];
   if (r.start) lines.push(`${time(r.start)} to ${time(r.end)}`);
   const list = (title, items, fmt) => { if (items.length) lines.push('', `${title} (${items.length})`, ...items.map((x) => `- ${fmt(x)}`)); };
+  if (r.attendance) {
+    const a = r.attendance;
+    lines.push('', `Attendance: ${a.total} (men ${a.men}, women ${a.women}, children ${a.children})`);
+    if (a.firstTimers.length) lines.push(`First timers (${a.firstTimers.length}): ${a.firstTimers.map((f) => f.name + (f.from ? ` (${f.from})` : '')).join(', ')}`);
+  }
   list('Order of service', r.parts, (p) => `${time(p.at)} ${p.label}${p.planned ? `, planned ${p.planned} min` : ''}${p.actual != null ? `, took ${p.actual} min` : ''}`);
   list('Speakers', r.speakers, (s) => `${s.name}${s.role ? ` (${s.role})` : ''}`);
   list('Scriptures', r.scriptures, (s) => `${s.reference}${s.translation ? ` (${s.translation})` : ''}`);
@@ -144,6 +166,7 @@ ul{margin:0;padding-left:18px}li{margin:1px 0}table{border-collapse:collapse;wid
 .foot{margin-top:24px;color:#8b93ab;font-size:9pt}</style></head><body>
 <h1>${esc(church || 'Service report')}</h1><p class="sub">${church ? 'Service report · ' : ''}${esc(longDay(r.day))}${r.start ? ` · ${time(r.start)} to ${time(r.end)}` : ''}</p>
 <div class="stats"><div class="stat"><b>${r.scriptures.length}</b>scriptures</div><div class="stat"><b>${r.songs.length}</b>songs</div>${r.listeningMinutes ? `<div class="stat"><b>${r.listeningMinutes} min</b>live listening</div>` : ''}<div class="stat"><b>${q.prayer + q.question + q.testimony}</b>from phones</div></div>
+${r.attendance ? `<h2>Attendance <small>${r.attendance.total}</small></h2><p>Men ${r.attendance.men} · Women ${r.attendance.women} · Children ${r.attendance.children}</p>${r.attendance.firstTimers.length ? `<p><b>First timers (${r.attendance.firstTimers.length}):</b> ${r.attendance.firstTimers.map((f) => esc(f.name) + (f.from ? ` <i>(${esc(f.from)})</i>` : '')).join(', ')}</p>` : ''}` : ''}
 ${parts}
 ${sec('Speakers', r.speakers, (s) => `${esc(s.name)}${s.role ? ` <i>${esc(s.role)}</i>` : ''}`)}
 ${sec('Scriptures', r.scriptures, (s) => `${esc(s.reference)}${s.translation ? ` <i>(${esc(s.translation)})</i>` : ''}`)}
