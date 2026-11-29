@@ -7,8 +7,11 @@ contextBridge.exposeInMainWorld('samjet', {
   getSettings: () => ipcRenderer.invoke('settings:get'),
   setSettings: (patch) => ipcRenderer.invoke('settings:set', patch),
   listDisplays: () => ipcRenderer.invoke('displays:list'),
-  openOutput: (displayId) => ipcRenderer.invoke('output:open', displayId),
-  closeOutput: () => ipcRenderer.invoke('output:close'),
+  openOutput: (id) => ipcRenderer.invoke('output:open', id),
+  closeOutput: (id) => ipcRenderer.invoke('output:close', id),
+  outputStatus: () => ipcRenderer.invoke('output:status'),
+  restartServer: () => ipcRenderer.invoke('server:restart'),
+  sendAlert: (alert) => ipcRenderer.send('output:alert', alert),
   show: (slide) => ipcRenderer.send('output:show', slide),
   sendTimer: (timer) => ipcRenderer.send('output:timer', timer),
   openStage: (displayId) => ipcRenderer.invoke('stage:open', displayId),
@@ -32,7 +35,7 @@ contextBridge.exposeInMainWorld('samjet', {
     exportUsage: (csv) => ipcRenderer.invoke('songs:exportUsage', csv),
   },
   on: (channel, fn) => {
-    const allowed = ['print:deck', 'output:show', 'output:settings', 'output:timer', 'output:state', 'stage:state', 'displays:changed'];
+    const allowed = ['print:deck', 'remote:command', 'output:alert', 'output:show', 'output:settings', 'output:timer', 'output:state', 'stage:state', 'displays:changed'];
     if (!allowed.includes(channel)) return;
     ipcRenderer.on(channel, (_e, data) => fn(data));
   },

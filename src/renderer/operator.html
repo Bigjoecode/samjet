@@ -22,7 +22,9 @@
       <button id="clearBtn" class="btn clear" title="Clear the screen, keep the background (C or Esc)">Clear</button>
     </div>
     <div class="tools">
-      <button id="outputsBtn" class="tool" title="Screens, projector and theme"><span class="tool-icon">&#9634;</span>Outputs</button>
+      <button id="outputsBtn" class="tool" title="Screens, livestream and remote control"><span class="tool-icon">&#9634;</span>Outputs</button>
+      <button id="themesBtn" class="tool" title="How the words look on each screen"><span class="tool-icon">&#9998;</span>Themes</button>
+      <button id="alertsBtn" class="tool" title="Show a message on every screen"><span class="tool-icon">&#9888;</span>Alerts</button>
       <button id="timerBtn" class="tool" title="Timer (T)"><span class="tool-icon">&#9201;</span>Timer</button>
       <button id="settingsBtn" class="tool" title="Settings"><span class="tool-icon">&#9881;</span>Settings</button>
     </div>
@@ -261,6 +263,7 @@
       <div class="monitor-wrap">
         <div class="monitor live" id="live"></div>
         <div class="timer-layer" id="liveTimer"></div>
+        <div class="timer-layer alert-layer" id="liveAlert"></div>
       </div>
       <div class="btnrow nav">
         <button id="prevChapterBtn" class="btn ghost" title="Previous chapter (&lt;)">&laquo; Ch</button>
@@ -298,25 +301,101 @@
   </aside>
   </div>
 
-  <dialog id="outputsDialog">
+  <dialog id="outputsDialog" class="wide">
     <form method="dialog" class="settings">
       <div class="dialog-head"><h2>Outputs</h2><button value="close" class="icon-btn" title="Close">&times;</button></div>
-      <label>Projector or screen
-        <span class="inline"><select id="display"></select><button type="button" id="outputBtn" class="btn gold">Open output</button></span>
-      </label>
-      <label>Look
-        <select id="theme">
-          <option value="full">Full screen</option>
-          <option value="lower-third">Lower third</option>
-          <option value="green">Lower third on green (for OBS)</option>
-        </select>
-      </label>
-      <label>Text size on screen
+      <p class="hint">Each output is a screen or a livestream feed. Choose where it appears, what it shows and how it looks. Every output also has a web address for OBS: add a <b>Browser Source</b> with that address (1920 &times; 1080). A transparent theme lets the video behind show through.</p>
+      <table class="outputs-table">
+        <thead><tr><th>Name</th><th>Screen</th><th>Shows</th><th>Theme</th><th>For OBS</th><th></th></tr></thead>
+        <tbody id="outputRows"></tbody>
+      </table>
+      <div class="btnrow"><button type="button" id="addOutput" class="btn ghost">+ Add output</button></div>
+      <label>Text size on every screen
         <input id="fontScale" type="range" min="0.6" max="1.4" step="0.05" />
       </label>
-      <p class="hint">For OBS: choose "Lower third on green", add a Window Capture of "SAM Jet Output", then a Chroma Key filter. The stage monitor for the preacher is under Timer.</p>
+
+      <h3>Livestream and remote control</h3>
+      <div class="server-grid">
+        <label>Web port <input id="srvPort" type="number" min="1024" max="65535" /></label>
+        <label class="toggle"><input type="checkbox" id="srvNetwork" /> <span>Allow other computers on the church network (OBS on another PC, phones, Companion)</span></label>
+        <label class="toggle"><input type="checkbox" id="srvOsc" /> <span>OSC remote control on UDP port</span> <input id="srvOscPort" type="number" min="1024" max="65535" class="small-num" /></label>
+        <button type="button" id="srvApply" class="btn">Apply</button>
+      </div>
+      <p id="srvStatus" class="hint"></p>
+      <p class="hint">Remote commands (Stream Deck, Bitfocus Companion, lighting desk): <code>next</code>, <code>prev</code>, <code>clear</code>, <code>black</code>, <code>logo</code>, <code>live</code>. Over HTTP: <code id="srvExample"></code>. Over OSC: send <code>/samjet/next</code> and so on. Only turn on network access on a network you trust: anyone on it can press these.</p>
     </form>
   </dialog>
+
+  <dialog id="themesDialog" class="wide">
+    <form method="dialog" class="settings">
+      <div class="dialog-head"><h2>Themes</h2><button value="close" class="icon-btn" title="Close">&times;</button></div>
+      <div class="themes-layout">
+        <section>
+          <ol id="themeList" class="list theme-list"></ol>
+          <div class="btnrow">
+            <button type="button" id="themeCopy" class="btn ghost small">Make a copy</button>
+            <button type="button" id="themeDelete" class="btn ghost small danger-text">Delete</button>
+          </div>
+        </section>
+        <section>
+          <div class="monitor" id="themePreview"></div>
+          <div class="btnrow theme-samples">
+            <button type="button" class="btn ghost small active" data-sample="verse">Scripture</button>
+            <button type="button" class="btn ghost small" data-sample="lyrics">Lyrics</button>
+            <button type="button" class="btn ghost small" data-sample="page">Slide</button>
+          </div>
+          <p id="themeLocked" class="hint">Built-in themes can't be changed. Press <b>Make a copy</b> to make your own.</p>
+          <div class="theme-form" id="themeForm">
+            <label>Name <input id="thName" maxlength="40" /></label>
+            <label>Words sit
+              <select id="thLayout"><option value="full">Full screen</option><option value="lower-third">Lower third</option><option value="top">Top third</option></select>
+            </label>
+            <label>Background
+              <select id="thBg"><option value="gradient">Gradient</option><option value="color">Solid colour</option><option value="image">Picture</option><option value="transparent">Transparent (for OBS)</option></select>
+            </label>
+            <div class="swatches" id="thBgColours">
+              <label>Colour <input id="thBgColor" type="color" /></label>
+              <label id="thBgColor2Label">Fades to <input id="thBgColor2" type="color" /></label>
+              <label class="btn ghost small file-btn" id="thBgImageLabel">Choose picture&hellip;<input type="file" id="thBgImage" accept="image/*" hidden /></label>
+            </div>
+            <label>Font
+              <select id="thFont"><option value="serif">Serif (Georgia)</option><option value="sans">Clean (Segoe UI)</option><option value="condensed">Condensed</option><option value="rounded">Rounded</option></select>
+            </label>
+            <div class="swatches">
+              <label>Words <input id="thText" type="color" /></label>
+              <label>References and headings <input id="thAccent" type="color" /></label>
+            </div>
+            <label>Text size <input id="thScale" type="range" min="0.6" max="1.6" step="0.05" /></label>
+            <div class="theme-toggles">
+              <label class="toggle"><input type="checkbox" id="thLeft" /> <span>Line up on the left</span></label>
+              <label class="toggle"><input type="checkbox" id="thShadow" /> <span>Shadow behind words</span></label>
+              <label class="toggle"><input type="checkbox" id="thBox" /> <span>Dark box behind lower-third words</span></label>
+            </div>
+          </div>
+        </section>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="alertsDialog">
+    <form method="dialog" class="settings">
+      <div class="dialog-head"><h2>Alerts</h2><button value="close" class="icon-btn" title="Close">&times;</button></div>
+      <p class="hint">Show a message on every screen and the livestream, on top of whatever is showing. For example, a parent needed at the children's church, or a car blocking the gate.</p>
+      <label>Message <textarea id="alText" rows="3" maxlength="240" placeholder="Parent of child 24, please come to the children's church"></textarea></label>
+      <div class="alert-options">
+        <label>Style <select id="alStyle"><option value="notice">Notice</option><option value="urgent">Urgent (red)</option></select></label>
+        <label>Where <select id="alPos"><option value="bottom">Bottom</option><option value="top">Top</option></select></label>
+        <label>For <select id="alFor"><option value="0">Until I clear it</option><option value="30">30 seconds</option><option value="60">1 minute</option><option value="120">2 minutes</option><option value="300">5 minutes</option></select></label>
+        <label class="toggle"><input type="checkbox" id="alScroll" checked /> <span>Scroll across</span></label>
+      </div>
+      <div class="btnrow end">
+        <button type="button" id="alClear" class="btn ghost">Clear alert</button>
+        <button type="button" id="alShow" class="btn danger">Show on every screen</button>
+      </div>
+      <p id="alStatus" class="hint"></p>
+    </form>
+  </dialog>
+
 
   <dialog id="settings">
     <form method="dialog" class="settings">

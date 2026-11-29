@@ -1,10 +1,32 @@
 // Draws one slide into a container. Used by the projector output and by the
 // operator's preview and live monitors, so they always look the same.
+import { FONTS, findTheme } from '../shared/themes.js';
+
+/** Applies a theme's colours, font, background and layout to a slide container. */
+export function applyTheme(container, look) {
+  container.classList.remove('theme-full', 'theme-lower-third', 'theme-green', 'at-top', 'no-box', 'no-shadow', 'align-left', 'see-through');
+  container.classList.add('slide', look.layout === 'full' ? 'theme-full' : 'theme-lower-third');
+  if (look.layout === 'top') container.classList.add('at-top');
+  if (!look.box) container.classList.add('no-box');
+  if (!look.shadow) container.classList.add('no-shadow');
+  if (look.align === 'left') container.classList.add('align-left');
+  const bg = look.background;
+  let background;
+  if (bg.type === 'transparent') { background = 'transparent'; container.classList.add('see-through'); }
+  else if (bg.type === 'color') background = bg.color;
+  else if (bg.type === 'image' && bg.image) background = `linear-gradient(rgba(0,0,0,0.35), rgba(0,0,0,0.35)), url("${bg.image}") center / cover no-repeat, ${bg.color}`;
+  else background = `radial-gradient(120% 90% at 50% 0%, color-mix(in srgb, ${bg.color}, #3f6fff 45%), transparent 60%), linear-gradient(180deg, ${bg.color}, ${bg.color2} 85%)`;
+  container.style.background = background;
+  container.style.color = look.textColor;
+  container.style.setProperty('--gold', look.accentColor);
+  container.style.setProperty('--t-font', FONTS[look.font]);
+}
 
 export function renderSlide(container, slide, settings = {}) {
-  const theme = settings.theme || 'full';
-  container.classList.remove('theme-full', 'theme-lower-third', 'theme-green');
-  container.classList.add('slide', `theme-${theme}`);
+  // An output passes its own theme as settings.look; everything else uses the main theme.
+  const look = settings.look || findTheme(settings.themes, settings.theme || 'full');
+  settings = { ...settings, fontScale: (settings.fontScale || 1) * look.textScale };
+  applyTheme(container, look);
   container.innerHTML = '';
   container.classList.toggle('slide-black', slide?.kind === 'black');
   if (!slide || slide.kind === 'blank' || slide.kind === 'black') return;

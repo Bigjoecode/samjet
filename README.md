@@ -29,6 +29,15 @@ SAM Jet listens to the sermon and spots Bible references as the preacher says th
 - **Spoken commands:** "next verse" and "go back a verse" move the verse on screen. "Read that in the Basic English" switches translation (the 7 bundled Bibles; others show a message).
 - **Settings → Clear a verse automatically after** a number of seconds.
 
+## Outputs, themes, alerts and remote control
+
+- **Outputs** (top bar): add as many outputs as you need, for example the projector, a livestream feed and a screen in the overflow room. For each one choose its **screen** (or "No screen" for a feed used only in OBS), what it **shows** (everything, scripture only, song lyrics only, slides only, or the timer only for a stage monitor) and its **theme**. The first output's theme is also what the Preview and On screen monitors show.
+- **OBS and vMix:** every output has a web address, for example `http://localhost:4316/output/livestream`. In OBS, add a **Browser Source** with that address at 1920 × 1080. With the built-in **Livestream (transparent)** theme, the words sit over the video with no green screen. To use it from another computer, turn on "Allow other computers on the church network" and use this computer's address instead of `localhost`.
+- **Themes** (top bar): five built-in themes, plus your own. Make a copy of one and change where the words sit (full screen, lower third, top third), the background (gradient, colour, picture or transparent), the font, the colours, the text size, left or centred, the shadow and the box behind lower thirds. Changes show on every screen using that theme straight away.
+- **Alerts** (top bar): show a message on every screen and the livestream, as a notice or an urgent red banner, at the top or bottom, still or scrolling, until cleared or for a set time.
+- **Remote control:** a Stream Deck, Bitfocus Companion or lighting desk can press `next`, `prev`, `clear`, `black`, `logo` and `live`. Over HTTP use `GET` or `POST http://localhost:4316/api/control/next` (status at `/api/status`); over OSC send `/samjet/next` and so on to UDP port 8000 (turn OSC on under Outputs). Only allow network access on a network you trust.
+- **Not yet:** NDI output. Use the OBS Browser Source above for now.
+
 ## The Slides screen
 
 - **+ New deck:** paste your sermon notes or outline and press **Build deck**. The first line becomes the title page. Headings (`1.`, `Point 2:`, `#`, `Response:`) start a page of points and bullets fill it. A Bible reference on its own line becomes a scripture page with the verse text, and a line in quotation marks becomes a quote. This uses simple rules, not AI. You can also start a blank deck, or import a **PowerPoint** (text and the first picture on each slide), a **PDF** (each page exactly as printed) or **pictures**.

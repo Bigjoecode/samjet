@@ -3,6 +3,7 @@ import { app, BrowserWindow, dialog, ipcMain, screen, session, systemPreferences
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createHub } from './hub.js';
 import { deckToPptx, easyWorshipSongs, findEasyWorship, pptxPages, songFilesIn, songFromFile } from './importers.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -16,7 +17,10 @@ const DEFAULT_SETTINGS = {
   deepgramKey: '',
   autoMode: false,
   autoThreshold: 90,
-  theme: 'full', // 'full' | 'lower-third' | 'green'
+  theme: 'full', // the main output's theme id, used by the operator's monitors
+  themes: [], // saved themes, see src/shared/themes.js
+  outputs: null, // [{ id, name, displayId, themeId, shows }]; null = one projector output
+  server: { port: 4316, network: false, osc: false, oscPort: 8000 },
   fontScale: 1,
   outputDisplayId: null,
   timerLook: {}, // see DEFAULT_LOOK in src/shared/timer.js
@@ -24,10 +28,6 @@ const DEFAULT_SETTINGS = {
 };
 
 let operatorWin = null;
-let outputWin = null;
-let stageWin = null; // timer-only stage monitor
-let lastSlide = null;
-let lastTimer = null;
 
 function readSettings() {
   try {
@@ -45,6 +45,15 @@ function writeSettings(patch) {
 
 const preload = path.join(ROOT, 'src/main/preload.cjs');
 
+// Output windows, the stage monitor, the web outputs for OBS and remote control.
+const hub = createHub({
+  ROOT,
+  preload,
+  readSettings,
+  onCommand: (cmd) => operatorWin?.webContents.send('remote:command', cmd),
+  onState: (st) => operatorWin?.webContents.send('output:state', st),
+});
+
 function createOperator() {
   operatorWin = new BrowserWindow({
     width: 1440,
@@ -60,81 +69,8 @@ function createOperator() {
   operatorWin.loadFile(path.join(ROOT, 'src/renderer/operator.html'));
   operatorWin.on('closed', () => {
     operatorWin = null;
-    if (outputWin) outputWin.close();
-    if (stageWin) stageWin.close();
+    hub.closeAll();
   });
-}
-
-function pickDisplay(id) {
-  const displays = screen.getAllDisplays();
-  return (
-    displays.find((d) => d.id === id) ||
-    displays.find((d) => d.id !== screen.getPrimaryDisplay().id) ||
-    screen.getPrimaryDisplay()
-  );
-}
-
-function openOutput(displayId) {
-  const display = pickDisplay(displayId);
-  const external = display.id !== screen.getPrimaryDisplay().id;
-  if (outputWin) {
-    outputWin.setBounds(display.bounds);
-    outputWin.setFullScreen(external);
-    outputWin.show();
-    return;
-  }
-  outputWin = new BrowserWindow({
-    ...(external ? display.bounds : { width: 960, height: 540, x: display.bounds.x + 60, y: display.bounds.y + 60 }),
-    fullscreen: external,
-    frame: !external,
-    title: 'SAM Jet Output',
-    backgroundColor: '#000000',
-    webPreferences: { preload, contextIsolation: true, sandbox: true },
-  });
-  outputWin.removeMenu();
-  outputWin.loadFile(path.join(ROOT, 'src/renderer/output.html'));
-  outputWin.webContents.on('did-finish-load', () => {
-    outputWin.webContents.send('output:settings', readSettings());
-    if (lastSlide) outputWin.webContents.send('output:show', lastSlide);
-    if (lastTimer) outputWin.webContents.send('output:timer', lastTimer);
-  });
-  outputWin.on('closed', () => {
-    outputWin = null;
-    operatorWin?.webContents.send('output:state', { open: false });
-  });
-  operatorWin?.webContents.send('output:state', { open: true });
-}
-
-// A second screen that shows only the timer, for a stage monitor facing the preacher.
-function openStage(displayId) {
-  const display = pickDisplay(displayId);
-  const external = display.id !== screen.getPrimaryDisplay().id;
-  if (stageWin) {
-    stageWin.setFullScreen(false);
-    stageWin.setBounds(external ? display.bounds : { width: 640, height: 360, x: display.bounds.x + 100, y: display.bounds.y + 100 });
-    stageWin.setFullScreen(external);
-    stageWin.show();
-    return;
-  }
-  stageWin = new BrowserWindow({
-    ...(external ? display.bounds : { width: 640, height: 360, x: display.bounds.x + 100, y: display.bounds.y + 100 }),
-    fullscreen: external,
-    frame: !external,
-    title: 'SAM Jet Stage Timer',
-    backgroundColor: '#000000',
-    webPreferences: { preload, contextIsolation: true, sandbox: true },
-  });
-  stageWin.removeMenu();
-  stageWin.loadFile(path.join(ROOT, 'src/renderer/output.html'), { query: { role: 'stage' } });
-  stageWin.webContents.on('did-finish-load', () => {
-    stageWin.webContents.send('output:settings', readSettings());
-    if (lastTimer) stageWin.webContents.send('output:timer', lastTimer);
-  });
-  stageWin.on('closed', () => {
-    stageWin = null;
-    operatorWin?.webContents.send('stage:state', { open: false });
-  });
-  operatorWin?.webContents.send('stage:state', { open: true });
 }
 
 // ---------- songs ----------
@@ -259,8 +195,7 @@ ipcMain.handle('bibles:load', (_e, id) => {
 ipcMain.handle('settings:get', () => readSettings());
 ipcMain.handle('settings:set', (_e, patch) => {
   const next = writeSettings(patch);
-  outputWin?.webContents.send('output:settings', next);
-  stageWin?.webContents.send('output:settings', next);
+  hub.settingsChanged();
   return next;
 });
 ipcMain.handle('displays:list', () => {
@@ -271,25 +206,22 @@ ipcMain.handle('displays:list', () => {
     primary: d.id === primary,
   }));
 });
-ipcMain.handle('output:open', (_e, displayId) => openOutput(displayId));
-ipcMain.handle('output:close', () => outputWin?.close());
-ipcMain.handle('stage:open', (_e, displayId) => openStage(displayId));
-ipcMain.handle('stage:close', () => stageWin?.close());
-ipcMain.on('output:timer', (_e, timer) => {
-  lastTimer = timer;
-  outputWin?.webContents.send('output:timer', timer);
-  stageWin?.webContents.send('output:timer', timer);
-});
-ipcMain.on('output:show', (_e, slide) => {
-  lastSlide = slide;
-  outputWin?.webContents.send('output:show', slide);
-});
+ipcMain.handle('output:open', (_e, id) => hub.openOutput(id));
+ipcMain.handle('output:close', (_e, id) => hub.closeOutput(id));
+ipcMain.handle('output:status', () => hub.status());
+ipcMain.handle('stage:open', (_e, displayId) => hub.openStage(displayId));
+ipcMain.handle('stage:close', () => hub.closeStage());
+ipcMain.handle('server:restart', () => hub.startServers());
+ipcMain.on('output:timer', (_e, timer) => hub.timer(timer));
+ipcMain.on('output:show', (_e, slide) => hub.show(slide));
+ipcMain.on('output:alert', (_e, alert) => hub.alert(alert));
 
 app.whenReady().then(async () => {
   if (process.platform === 'darwin') await systemPreferences.askForMediaAccess('microphone').catch(() => {});
   // Allow the microphone for live transcription; nothing else.
   session.defaultSession.setPermissionRequestHandler((_wc, permission, cb) => cb(permission === 'media'));
   createOperator();
+  hub.startServers().then((r) => r.errors.length && console.warn(r.errors.join('; ')));
   screen.on('display-added', () => operatorWin?.webContents.send('displays:changed'));
   screen.on('display-removed', () => operatorWin?.webContents.send('displays:changed'));
 });

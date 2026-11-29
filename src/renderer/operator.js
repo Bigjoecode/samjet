@@ -6,6 +6,8 @@ import { renderSlide } from './slide.js';
 import { Transcriber } from './transcriber.js';
 import { initSongs } from './songs-view.js';
 import { initSlides } from './slides-view.js';
+import { initOutputs } from './outputs-view.js';
+import { findTheme } from '../shared/themes.js';
 import { renderTimer } from './timer-view.js';
 import { DEFAULT_LOOK, adjust, newTimer, nextPart, parseRunOrder, pause, resume, startPart, stop, timerView } from '../shared/timer.js';
 
@@ -38,6 +40,7 @@ const state = {
   transcriber: null,
   outputOpen: false,
   stageOpen: false,
+  alert: null,
   prevFinal: '',
   matchSeq: 0,
 };
@@ -654,36 +657,16 @@ $('listenBtn').onclick = async () => {
 
 $('listenBtn2').onclick = () => $('listenBtn').onclick();
 
-// ---------- outputs ----------
+// ---------- remote control (Stream Deck, Companion, OSC) ----------
 
-async function refreshDisplays() {
-  const displays = await api.listDisplays();
-  const sel = $('display');
-  sel.innerHTML = displays.map((d) => `<option value="${d.id}">${esc(d.label)}</option>`).join('');
-  const saved = displays.find((d) => d.id === state.settings.outputDisplayId);
-  const external = displays.find((d) => !d.primary);
-  sel.value = String((saved || external || displays[0]).id);
-}
-api.on('displays:changed', refreshDisplays);
-$('display').onchange = async (e) => {
-  state.settings = await api.setSettings({ outputDisplayId: +e.target.value });
-  if (state.outputOpen) api.openOutput(+e.target.value);
-};
-$('outputBtn').onclick = () => (state.outputOpen ? api.closeOutput() : api.openOutput(+$('display').value));
-api.on('output:state', ({ open }) => {
-  state.outputOpen = open;
-  if (open) api.sendTimer(state.timer);
-  $('outputBtn').textContent = open ? 'Close output' : 'Open output';
-  $('outputBtn').classList.toggle('gold', !open);
-  $('outputState').textContent = open ? 'Output open' : 'Output closed';
+api.on('remote:command', (cmd) => {
+  if (cmd === 'next') step(1);
+  else if (cmd === 'prev') step(-1);
+  else if (cmd === 'clear') clearScreen();
+  else if (cmd === 'black') toggleBlack();
+  else if (cmd === 'logo') goLive({ kind: 'logo' });
+  else if (cmd === 'live') setLiveLink(!state.liveLink);
 });
-$('outputsBtn').onclick = () => {
-  $('theme').value = state.settings.theme;
-  $('fontScale').value = state.settings.fontScale;
-  $('outputsDialog').showModal();
-};
-$('theme').onchange = (e) => applySettings({ theme: e.target.value });
-$('fontScale').oninput = (e) => applySettings({ fontScale: +e.target.value });
 
 // ---------- settings ----------
 
@@ -751,7 +734,7 @@ function drawTimer() {
   const now = Date.now();
   const view = timerView(state.timer, state.look, now);
   const content = state.live.kind !== 'blank' && state.live.kind !== 'black';
-  $('liveTimer').classList.toggle('lower-third-live', content && state.settings.theme !== 'full');
+  $('liveTimer').classList.toggle('lower-third-live', content && findTheme(state.settings.themes, state.settings.theme).layout !== 'full');
   renderTimer($('liveTimer'), state.timer, state.look, { placement: content ? 'corner' : 'center', visible: state.look.showOnMain !== false && state.live.kind !== 'black', now });
   if ($('timerDialog').open) {
     const sample = view.active ? state.timer : startPart(newTimer([{ name: 'Sermon', seconds: 2700 }]), 0, now);
@@ -938,11 +921,12 @@ $('tStageDisplay').onchange = (e) => {
   if (state.stageOpen) api.openStage(+e.target.value);
 };
 $('stageBtn').onclick = () => (state.stageOpen ? api.closeStage() : api.openStage(+$('tStageDisplay').value));
-api.on('stage:state', ({ open }) => {
+function onStageState(open) {
+  if (state.stageOpen === open) return;
   state.stageOpen = open;
   $('stageBtn').textContent = open ? 'Close' : 'Open';
   if (open) api.sendTimer(state.timer);
-});
+}
 
 // ---------- keyboard ----------
 
@@ -1008,10 +992,11 @@ renderHistory();
 renderQueue();
 setPreview(null);
 goLive({ kind: 'blank' });
-await Promise.all([initBibles(), refreshDisplays()]);
+await initBibles();
 setMode('ref');
 songs = await initSongs({ api, $, esc, toast, state, goLive, showTab });
 slides = await initSlides({ api, $, esc, toast, state, goLive, showTab });
+await initOutputs({ api, $, esc, toast, state, applySettings, onStageState });
 api.sendTimer(state.timer);
 window.addEventListener('resize', () => {
   renderSlide($('preview'), state.preview || { kind: 'blank' }, state.settings);
