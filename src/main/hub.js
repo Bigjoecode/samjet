@@ -15,7 +15,7 @@ import os from 'node:os';
 import { BrowserWindow, screen } from 'electron';
 import { outputsFrom } from '../shared/themes.js';
 
-export const COMMANDS = ['next', 'prev', 'clear', 'black', 'logo', 'live', 'show', 'play', 'pause'];
+export const COMMANDS = ['next', 'prev', 'clear', 'black', 'logo', 'live', 'show', 'play', 'pause', 'plan', 'planitem', 'fade'];
 
 /** This computer's addresses on the local network, for phones to connect to. */
 export function lanAddresses() {
@@ -37,7 +37,7 @@ export function publicSettings(s) {
 export function createHub({ ROOT, preload, readSettings, onCommand, onState, mediaDir, getPublished = () => [], onRequest = () => {} }) {
   const recent = new Map(); // phone address -> times of its last requests (rate limit)
   // history: what has been on screen today, for members who join late.
-  const state = { slide: { kind: 'blank' }, timer: null, alert: null, history: [], next: null, stageMessage: null, media: null };
+  const state = { slide: { kind: 'blank' }, timer: null, alert: null, history: [], next: null, stageMessage: null, media: null, plan: null };
   const windows = new Map(); // output id -> BrowserWindow
   let stageWin = null;
   const clients = new Set(); // web outputs listening for updates
@@ -178,7 +178,7 @@ export function createHub({ ROOT, preload, readSettings, onCommand, onState, med
     const rows = outs.map((o) => `<li><a href="/output/${o.id}">${o.name.replace(/</g, '&lt;')}</a> <code>/output/${o.id}</code></li>`).join('');
     return `<!doctype html><meta charset="utf-8"><title>SAM Jet</title><style>body{font:16px system-ui;background:#0e1220;color:#e8ebf3;padding:30px;max-width:720px}a{color:#e2b64a}code{color:#8b93ab}</style>
 <h1>SAM Jet</h1><h2>Outputs</h2><p>In OBS, add a <b>Browser Source</b> with one of these addresses, size 1920 × 1080.</p><ul>${rows}</ul><p>Timer only (stage monitor): <a href="/output/stage">/output/stage</a> · Band chords: <a href="/band">/band</a></p>
-<h2>Remote control</h2><p>GET or POST <code>/api/control/next</code>, <code>prev</code>, <code>clear</code>, <code>black</code>, <code>logo</code>, <code>live</code>, <code>play</code>, <code>pause</code> (videos). Status: <a href="/api/status">/api/status</a></p>`;
+<h2>Remote control</h2><p>GET or POST <code>/api/control/next</code>, <code>prev</code>, <code>clear</code>, <code>black</code>, <code>logo</code>, <code>live</code>, <code>play</code>, <code>pause</code> (videos), <code>fade</code> (fade the music), <code>plan</code> (start the next plan item), <code>planitem?i=2</code> (start plan item 3). Status: <a href="/api/status">/api/status</a></p>`;
   }
 
   function handle(req, res) {
@@ -194,7 +194,7 @@ export function createHub({ ROOT, preload, readSettings, onCommand, onState, med
     }
     if (p === '/events') {
       res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
-      const first = { settings: publicSettings(readSettings()), show: state.slide, timer: state.timer, alert: state.alert, next: state.next, stagemsg: state.stageMessage, media: state.media || undefined };
+      const first = { settings: publicSettings(readSettings()), show: state.slide, timer: state.timer, alert: state.alert, next: state.next, stagemsg: state.stageMessage, media: state.media || undefined, plan: state.plan || undefined };
       for (const [type, data] of Object.entries(first)) if (data !== undefined) res.write(`event: ${type}\ndata: ${JSON.stringify(data)}\n\n`);
       clients.add(res);
       report();
@@ -244,7 +244,7 @@ export function createHub({ ROOT, preload, readSettings, onCommand, onState, med
     if (cmd && COMMANDS.includes(cmd[1])) {
       // Control from another device needs the PIN; this computer (OBS, Companion) doesn't.
       if (!allowed(req, url)) return json(res, 401, { error: 'Wrong or missing PIN' });
-      onCommand(cmd[1], { ref: (url.searchParams.get('ref') || '').slice(0, 60) });
+      onCommand(cmd[1], { ref: (url.searchParams.get('ref') || '').slice(0, 60), i: Number.parseInt(url.searchParams.get('i') || '', 10) });
       return json(res, 200, { ok: true, command: cmd[1] });
     }
     if (p.startsWith('/api/')) return json(res, 404, { error: 'Unknown command', commands: COMMANDS });
@@ -314,6 +314,7 @@ export function createHub({ ROOT, preload, readSettings, onCommand, onState, med
     next(n) { state.next = n; send('next', n); },
     stageMessage(m) { state.stageMessage = m; send('stagemsg', m); },
     media(m) { state.media = m; send('media', m); },
+    plan(p) { state.plan = p; send('plan', p); },
     settingsChanged() { send('settings', publicSettings(readSettings())); },
     openOutput,
     closeOutput,

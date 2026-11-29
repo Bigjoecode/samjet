@@ -36,7 +36,8 @@ let alert = null;
 let next = null; // what comes next, from the operator
 let stageMsg = null; // a message from the media desk
 
-const look = () => findTheme(settings.themes, isStage ? 'full' : output.themeId);
+// Songs can have a look of their own on this output.
+const look = () => findTheme(settings.themes, isStage ? 'full' : slide.kind === 'lyrics' && output.lyricsThemeId ? output.lyricsThemeId : output.themeId);
 const timerOnly = () => isStage || output.shows === 'timer';
 
 // Stage display: what the preacher or worship leader needs, large and plain.

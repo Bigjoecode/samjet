@@ -39,6 +39,8 @@ export function initPlan(ctx) {
     const next = plan[current + 1];
     $('planNextBtn').textContent = next ? `Next: ${label(next)} ›` : 'End of the plan';
     $('planNextBtn').disabled = !next;
+    // The phone remote shows the plan and can start any item.
+    api.sendPlan?.({ current, items: plan.map((it) => ({ label: label(it), type: TYPES[it.type], minutes: it.minutes || 0 })) });
   }
 
   // Fills the "add" form for the chosen type.
@@ -115,5 +117,5 @@ export function initPlan(ctx) {
   $('planBtn').onclick = () => { renderAddForm(); render(); $('planDialog').showModal(); };
 
   render();
-  return { start, next: () => start(current + 1) };
+  return { start, next: () => start(current + 1), render };
 }

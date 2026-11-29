@@ -882,6 +882,9 @@ api.on('remote:command', (msg) => {
   else if (cmd === 'logo') goLive({ kind: 'logo' });
   else if (cmd === 'live') setLiveLink(!state.liveLink);
   else if (cmd === 'play' || cmd === 'pause') media?.remote(cmd);
+  else if (cmd === 'fade') media?.fadeMusic();
+  else if (cmd === 'plan') plan?.next();
+  else if (cmd === 'planitem' && Number.isInteger(msg.i)) plan?.start(msg.i);
 });
 
 // ---------- updates ----------

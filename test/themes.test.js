@@ -19,7 +19,7 @@ test('finding themes: saved, built-in, or the default', () => {
 });
 
 test('older settings become one output', () => {
-  assert.deepEqual(outputsFrom({ outputDisplayId: 7, theme: 'lower-third' }), [{ id: 'main', name: 'Projector', displayId: 7, themeId: 'lower-third', shows: 'all', sound: true, chords: false }]);
+  assert.deepEqual(outputsFrom({ outputDisplayId: 7, theme: 'lower-third' }), [{ id: 'main', name: 'Projector', displayId: 7, themeId: 'lower-third', lyricsThemeId: '', shows: 'all', sound: true, chords: false }]);
   const outs = outputsFrom({ outputs: [{ id: 'main', name: 'Wall' }, { id: 'live stream!', shows: 'scripture' }] });
   assert.equal(outs[1].id, 'out2');
   assert.equal(outs[1].shows, 'scripture');
