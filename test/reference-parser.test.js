@@ -129,3 +129,15 @@ test('Psalm numbers said the short way: "one one nine", "one twenty"', () => {
   assert.deepEqual(say('Romans 8 28'), ['Romans 8:28']);
   assert.deepEqual(say('Psalm twenty three verse one'), ['Psalms 23:1']);
 });
+
+test('"Corinthians 8 verse 9" with no number means 1 Corinthians (or 2 when only that fits)', () => {
+  const counts = verseCounts(JSON.parse(fs.readFileSync(new URL('../data/bibles/KJV.json', import.meta.url), 'utf8')));
+  const say = (t) => findReferences(t, { mode: 'transcript', counts }).map((r) => r.label);
+  assert.deepEqual(say('Corinthians 8 verse 9'), ['1 Corinthians 8:9']);
+  assert.deepEqual(say('Timothy three verse sixteen'), ['1 Timothy 3:16']);
+  assert.deepEqual(say('Second Corinthians 8 verse 9'), ['2 Corinthians 8:9']);
+  assert.deepEqual(say('Thessalonians 3 verse 18'), ['2 Thessalonians 3:18']); // 1 Thessalonians 3 has 13 verses
+  assert.deepEqual(say('Kings 25 verse 1'), ['2 Kings 25:1']); // 1 Kings has 22 chapters
+  assert.deepEqual(say('John 3 verse 16'), ['John 3:16']); // the Gospel, not 1 John
+  assert.deepEqual(say('the story of Samuel and Eli'), []);
+});
