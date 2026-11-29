@@ -110,9 +110,16 @@ matcher.onmessage = ({ data }) => {
   for (const m of data.matches) onDetected(m);
 };
 
-async function initBibles() {
+async function fillTranslations() {
   state.translations = await api.listBibles();
   $('translation').innerHTML = state.translations.map((t) => `<option value="${t.id}" title="${esc(t.name)}">${t.id}</option>`).join('');
+  if (state.bible) $('translation').value = state.bible.id;
+  $('secondTranslation').innerHTML = '<option value="">None</option>' + state.translations.map((t) => `<option value="${t.id}">${t.id} · ${esc(t.name)}</option>`).join('');
+  $('secondTranslation').value = state.settings.secondTranslation || '';
+  renderMyBibles();
+}
+async function initBibles() {
+  await fillTranslations();
   const id = state.translations.some((t) => t.id === state.settings.translation) ? state.settings.translation : 'KJV';
   await useTranslation(id);
   if (!state.chapter) showChapter(42, 3); // John 3 to start with
@@ -859,6 +866,62 @@ api.on('remote:command', (msg) => {
   else if (cmd === 'play' || cmd === 'pause') media?.remote(cmd);
 });
 
+// ---------- your own Bibles (Settings) ----------
+
+let pendingBible = null;
+function renderMyBibles() {
+  const mine = state.translations.filter((t) => t.imported);
+  $('myBibles').innerHTML = mine.length
+    ? mine.map((t) => `<li data-id="${esc(t.id)}"><div class="item-row"><span class="item-ref">${esc(t.id)}</span><span class="hint-inline">${esc(t.name)}</span><button type="button" class="btn ghost small danger-text" data-b="remove">Remove</button></div></li>`).join('')
+    : '<li class="empty">No imported Bibles yet.</li>';
+}
+$('bibleImport').onclick = async () => {
+  $('bibleImport').disabled = true;
+  $('bibleImport').textContent = 'Reading the Bible…';
+  try {
+    const r = await api.importBible();
+    if (!r) return;
+    if (r.error) return toast(r.error);
+    pendingBible = r;
+    const missing = r.total - r.filled;
+    $('bibleFound').innerHTML = `<b>${esc(r.file)}</b> (${esc(r.format)}): ${r.filled.toLocaleString()} verses in ${r.booksFound} books.${r.booksFound < 66 ? ` ${66 - r.booksFound} books are missing, so only part of the Bible will be there.` : missing > 50 ? ` ${missing.toLocaleString()} verses are empty (some translations join or leave out verses).` : ''}`;
+    $('bibleSample').textContent = r.sample ? `John 3:16  ${r.sample}` : '';
+    $('bibleName').value = r.name;
+    $('bibleId').value = r.id;
+    $('bibleConfirm').hidden = false;
+  } finally {
+    $('bibleImport').disabled = false;
+    $('bibleImport').innerHTML = 'Import a Bible&hellip;';
+  }
+};
+$('bibleCancel').onclick = () => { pendingBible = null; $('bibleConfirm').hidden = true; };
+$('bibleSave').onclick = async () => {
+  if (!pendingBible) return;
+  try {
+    const saved = await api.saveImportedBible({ token: pendingBible.token, id: $('bibleId').value.trim(), name: $('bibleName').value.trim() });
+    pendingBible = null;
+    $('bibleConfirm').hidden = true;
+    state.bibles.delete(saved.id);
+    await fillTranslations();
+    toast(`${saved.name} added. Choose ${saved.id} beside the search box to use it.`);
+  } catch (err) {
+    toast(String(err.message || err).replace(/^Error invoking remote method '[^']+': (Error: )?/, ''));
+  }
+};
+for (const id of ['bibleName', 'bibleId']) $(id).addEventListener('keydown', (e) => { if (e.key === 'Enter') e.preventDefault(); });
+$('myBibles').addEventListener('click', async (e) => {
+  const li = e.target.closest('li[data-id]');
+  if (!li || e.target.dataset.b !== 'remove') return;
+  if (e.target.textContent !== 'Click again to remove') { e.target.textContent = 'Click again to remove'; return; }
+  const id = li.dataset.id;
+  if (state.bible?.id === id) await useTranslation('KJV');
+  if (state.settings.secondTranslation === id) await applySettings({ secondTranslation: '' });
+  await api.removeBible(id);
+  state.bibles.delete(id);
+  await fillTranslations();
+  toast(`Removed ${id}`);
+});
+
 // ---------- settings ----------
 
 async function applySettings(patch) {
@@ -875,8 +938,8 @@ async function openSettings() {
   $('dgKey').value = state.settings.deepgramKey || '';
   $('threshold').value = state.settings.autoThreshold;
   $('autoClear').value = state.settings.autoClear || 0;
-  $('secondTranslation').innerHTML = '<option value="">None</option>' + state.translations.map((t) => `<option value="${t.id}">${t.id} · ${esc(t.name)}</option>`).join('');
-  $('secondTranslation').value = state.settings.secondTranslation || '';
+  await fillTranslations();
+  $('bibleConfirm').hidden = true;
   $('anthropicKey').value = state.settings.anthropicKey || '';
   $('recordSermon').checked = !!state.settings.recordSermon;
   $('ccliLicence').value = state.settings.ccliLicence || '';

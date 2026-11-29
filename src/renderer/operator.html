@@ -607,6 +607,19 @@
       <label>Second Bible shown under each verse (two languages on screen)
         <select id="secondTranslation"><option value="">None</option></select>
       </label>
+      <h3>Your own Bibles</h3>
+      <p class="hint">Import a Bible your church already has: e-Sword (.bblx), MySword, MyBible, Zefania or OSIS XML, USFM (or a zip of USFM files), or a text file with one verse per line. Many modern translations (NKJV, NIV, AMP) are copyrighted: import only what your church may use, and follow the publisher's rules for showing it in services. Imported Bibles stay on this computer.</p>
+      <ol id="myBibles" class="list my-bibles"></ol>
+      <button type="button" id="bibleImport" class="btn ghost">Import a Bible&hellip;</button>
+      <div id="bibleConfirm" class="bible-confirm" hidden>
+        <p id="bibleFound" class="hint"></p>
+        <blockquote id="bibleSample"></blockquote>
+        <div class="btnrow">
+          <label>Name <input id="bibleName" maxlength="80" /></label>
+          <label>Short name <input id="bibleId" maxlength="10" placeholder="e.g. NKJV" /></label>
+        </div>
+        <div class="btnrow"><button type="button" id="bibleSave" class="btn gold small">Add this Bible</button><button type="button" id="bibleCancel" class="btn ghost small">Cancel</button></div>
+      </div>
       <label>Anthropic API key (Content Studio: writing notes, newsletters and devotionals with AI)
         <input id="anthropicKey" type="password" placeholder="sk-ant-... from console.anthropic.com" autocomplete="off" />
       </label>

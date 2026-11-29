@@ -4,6 +4,7 @@
 // Each importer returns [{ title, author, ccli, copyright, text, source }], where
 // `text` is lyrics in the format parseLyrics() reads ("[Verse 1]\n...").
 
+import { bibleDetails, detectFormat, readOsis, readRows, readUsfm, readVpl, readZefania } from '../shared/bible-import.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
@@ -465,4 +466,52 @@ export async function deckToPptx(deck) {
     }
   }
   return pptx.write({ outputType: 'nodebuffer' });
+}
+
+// ---------- Bibles the church already has ----------
+
+/** Text from a file: UTF-8 (with or without a BOM), UTF-16, or Windows-1252 for older files. */
+function fileText(buf) {
+  if (buf[0] === 0xff && buf[1] === 0xfe) return buf.toString('utf16le').slice(1);
+  if (buf[0] === 0xfe && buf[1] === 0xff) return Buffer.from(buf).swap16().toString('utf16le').slice(1);
+  const text = buf.toString('utf8').replace(/^\uFEFF/, '');
+  return (text.match(/\uFFFD/g) || []).length > 20 ? new TextDecoder('windows-1252').decode(buf) : text;
+}
+
+/**
+ * Reads a Bible file: VPL text, Zefania or OSIS XML, USFM (or a zip of USFM files),
+ * e-Sword / MySword or MyBible modules. Returns { format, verses, details }.
+ */
+export async function readBibleFile(buf, bookIndex) {
+  const format = detectFormat(buf.subarray(0, 4000).toString('latin1'));
+  if (format === 'sqlite') {
+    const SQL = await sqlite();
+    const db = new SQL.Database(buf);
+    try {
+      const tables = rows(db, "SELECT name FROM sqlite_master WHERE type='table'").map((r) => r.name.toLowerCase());
+      if (tables.includes('bible')) {
+        const details = tables.includes('details') ? rows(db, 'SELECT * FROM Details')[0] || {} : {};
+        const get = (k) => String(Object.entries(details).find(([key]) => key.toLowerCase() === k)?.[1] || '').trim();
+        return { format: 'e-Sword / MySword', verses: readRows(rows(db, 'SELECT Book AS book, Chapter AS chapter, Verse AS verse, Scripture AS text FROM Bible')), details: { name: get('title') || get('description'), abbreviation: get('abbreviation') } };
+      }
+      if (tables.includes('verses')) {
+        const info = tables.includes('info') ? Object.fromEntries(rows(db, 'SELECT name, value FROM info').map((r) => [r.name, r.value])) : {};
+        return { format: 'MyBible', verses: readRows(rows(db, 'SELECT book_number AS book, chapter, verse, text FROM verses'), { mybible: true }), details: { name: String(info.description || '').trim(), abbreviation: '' } };
+      }
+      throw new Error('This database is not a Bible module SAM Jet knows (e-Sword, MySword or MyBible). Encrypted modules can\'t be read.');
+    } finally {
+      db.close();
+    }
+  }
+  if (format === 'zip') {
+    const files = [...unzip(buf).entries()];
+    const usfm = files.filter(([n]) => /\.(usfm|sfm|ptx|txt)$/i.test(n)).map(([, d]) => fileText(d)).filter((t) => /\\id\s+[1-3A-Z]{3}/.test(t));
+    if (usfm.length) return { format: 'USFM', verses: readUsfm(usfm), details: { name: '', abbreviation: '' } };
+    const xml = files.find(([n]) => /\.(xml|osis)$/i.test(n));
+    if (xml) return readBibleFile(xml[1], bookIndex);
+    throw new Error('No Bible found in this zip file');
+  }
+  const text = fileText(buf);
+  const verses = format === 'zefania' ? readZefania(text) : format === 'osis' ? readOsis(text) : format === 'usfm' ? readUsfm(text) : readVpl(text, bookIndex);
+  return { format: { zefania: 'Zefania XML', osis: 'OSIS XML', usfm: 'USFM', vpl: 'Text' }[format], verses, details: bibleDetails(format, text.slice(0, 20000)) };
 }

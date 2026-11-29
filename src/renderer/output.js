@@ -63,7 +63,7 @@ function drawStage() {
   const nextHtml = withChords(next) ? chordHtml(next.lines, next.chords) : esc(next?.text || '');
   stage.innerHTML = `<div class="sd-top"><span class="sd-clock">${now}</span><span class="sd-timer" id="sdTimer"></span></div>
     ${stageMsg?.text ? `<div class="sd-msg">${esc(stageMsg.text)}</div>` : ''}
-    <div class="sd-now"><div class="sd-label">Now ${esc(plainLabel(slide))}</div><div class="sd-text${withChords(slide) ? ' chords' : ''}">${nowHtml || '<span class="sd-quiet">Nothing on screen</span>'}</div></div>
+    <div class="sd-now"><div class="sd-label">Now ${esc(plainLabel(slide))}</div><div class="sd-text${withChords(slide) ? ' chords' : ''}">${nowHtml || '<span class="sd-quiet">Nothing on screen</span>'}</div>${slide.kind === 'page' && slide.notes?.trim() ? `<div class="sd-notes"><b>Notes</b> ${esc(slide.notes.trim())}</div>` : ''}</div>
     <div class="sd-next"><div class="sd-label">Next ${esc(next?.label || '')}</div><div class="sd-text${withChords(next) ? ' chords' : ''}">${nextHtml}</div>${next?.plan ? `<div class="sd-plan">Then in the plan: ${esc(next.plan)}</div>` : ''}</div>`;
   fitStage();
 }
