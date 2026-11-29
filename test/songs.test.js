@@ -122,3 +122,15 @@ Here we stand and here we stay`);
   assert.equal(followSlide(slides, 'lift your voice and sing it louder mercy falls like summer rain', 3), -1);
   assert.equal(followSlide(slides, 'thank you church you may be seated', 3), -1);
 });
+
+test('songs in two languages: each slide carries the matching lines', async () => {
+  const { songSlides } = await import('../src/shared/songs.js');
+  const s = { id: 'b', title: 'Both', ...parseLyrics('[Verse 1]\nLine one\nLine two\nLine three\nLine four\n\n[Chorus]\nSing out\nSing loud'),
+    second: { lang: 'Yoruba', text: '[Chorus]\nKọrin sókè\nKọrin gaan\n\n[Verse 1]\nÌlà kìíní\nÌlà kejì\nÌlà kẹta\nÌlà kẹrin' } };
+  const slides = songSlides(s, { maxLines: 4 });
+  // Four English lines no longer fit with the second language: two per slide.
+  assert.deepEqual(slides.map((x) => [x.lines.length, x.lines2?.length]), [[2, 2], [2, 2], [2, 2]]);
+  assert.deepEqual(slides[0].lines2, ['Ìlà kìíní', 'Ìlà kejì']);
+  assert.deepEqual(slides[2].lines2, ['Kọrin sókè', 'Kọrin gaan']); // matched by name, not position
+  assert.equal(songSlides({ ...s, showSecond: false })[0].lines2, null);
+});

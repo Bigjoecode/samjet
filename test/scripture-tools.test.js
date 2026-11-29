@@ -47,3 +47,10 @@ test('chapters step across books', () => {
   assert.equal(chapterPassage(kjv, 43, 1, -1).reference, 'John 21:1-25');
   assert.equal(chapterPassage(kjv, 0, 1, -1), null);
 });
+
+test('naming a Nigerian-language Bible switches to it', () => {
+  const ids = (t) => voiceCommands(t).filter((c) => c.type === 'translation').map((c) => c.id);
+  assert.deepEqual(ids('let me read it in Yoruba'), ['YOR']);
+  assert.deepEqual(ids('in the Igbo bible it says'), ['IBO']);
+  assert.deepEqual(ids('read that in Hausa.'), ['HAU']);
+});

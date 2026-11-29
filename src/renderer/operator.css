@@ -567,3 +567,11 @@ dialog.designer[open] { display: flex; }
 .il-word:hover, .il-word.on { border-color: var(--gold); }
 .il-orig { font-size: 17px; font-family: 'Times New Roman', 'SBL Greek', 'Ezra SIL', serif; }
 .il-gloss { font-size: 11px; color: var(--muted); max-width: 110px; text-align: center; }
+
+.phones { display: flex; flex-direction: column; gap: 10px; }
+.phone-card { display: flex; gap: 14px; align-items: center; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel-2); }
+.phone-card img { width: 118px; height: 118px; border-radius: 8px; background: #fff; flex: none; }
+.phone-card code { display: block; margin: 3px 0; }
+.phone-card .hint { margin: 4px 0; }
+.phone-card .pin { font-size: 18px; letter-spacing: 0.15em; color: var(--gold); }
+.toggle input.small-num { width: 80px; height: auto; accent-color: auto; }

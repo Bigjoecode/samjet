@@ -7,6 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { createHub } from './hub.js';
+import { checkBackup, makeBackup, restoreBackup, writeAuto } from './backup.js';
 import { generate as studioGenerate, cancel as studioCancel } from './studio.js';
 import { deckToPptx, easyWorshipSongs, findEasyWorship, pptxPages, songFilesIn, songFromFile } from './importers.js';
 
@@ -60,7 +61,15 @@ const hub = createHub({
   ROOT,
   preload,
   readSettings,
-  onCommand: (cmd) => operatorWin?.webContents.send('remote:command', cmd),
+  onCommand: (cmd, data) => operatorWin?.webContents.send('remote:command', { cmd, ...data }),
+  // Sermon notes published from the Content Studio, for the members' page.
+  getPublished: () => {
+    try {
+      return JSON.parse(fs.readFileSync(path.join(app.getPath('userData'), 'studio.json'), 'utf8')).contents.filter((c) => c.published).map((c) => ({ title: c.title, kind: c.kind, body: c.body, at: c.publishedAt || c.createdAt }));
+    } catch {
+      return [];
+    }
+  },
   onState: (st) => operatorWin?.webContents.send('output:state', st),
 });
 
@@ -250,6 +259,33 @@ ipcMain.handle('interlinear:load', (_e, book) => {
   if (!Number.isInteger(book) || book < 0 || book > 65) throw new Error('Bad book');
   return JSON.parse(fs.readFileSync(path.join(ROOT, 'data/interlinear', `${book}.json`), 'utf8'));
 });
+// ---------- backups ----------
+
+ipcMain.handle('backup:save', async (_e, { includeKeys }) => {
+  const res = await dialog.showSaveDialog(operatorWin, { title: 'Back up SAM Jet', defaultPath: `SAM Jet backup ${new Date().toISOString().slice(0, 10)}.json`, filters: [{ name: 'SAM Jet backup', extensions: ['json'] }] });
+  if (res.canceled || !res.filePath) return null;
+  const backup = makeBackup(app.getPath('userData'), { includeKeys: !!includeKeys });
+  fs.writeFileSync(res.filePath, JSON.stringify(backup));
+  return checkBackup(backup);
+});
+ipcMain.handle('backup:pick', async () => {
+  const res = await dialog.showOpenDialog(operatorWin, { title: 'Restore SAM Jet from a backup', properties: ['openFile'], filters: [{ name: 'SAM Jet backup', extensions: ['json'] }] });
+  if (res.canceled || !res.filePaths[0]) return null;
+  const backup = JSON.parse(fs.readFileSync(res.filePaths[0], 'utf8'));
+  pendingRestore = backup;
+  return { file: path.basename(res.filePaths[0]), ...checkBackup(backup) };
+});
+// Restoring is a second step, after the operator has seen what the file holds.
+let pendingRestore = null;
+ipcMain.handle('backup:restore', () => {
+  if (!pendingRestore) throw new Error('Choose a backup file first.');
+  restoreBackup(app.getPath('userData'), pendingRestore);
+  pendingRestore = null;
+  app.relaunch();
+  app.exit(0);
+});
+ipcMain.handle('backup:folder', () => path.join(app.getPath('userData'), 'backups'));
+
 ipcMain.handle('lexicon:load', () => JSON.parse(fs.readFileSync(path.join(ROOT, 'data/lexicon/strongs.json'), 'utf8')));
 ipcMain.handle('bibles:list', () => JSON.parse(fs.readFileSync(path.join(BIBLE_DIR, 'index.json'), 'utf8')));
 ipcMain.handle('bibles:load', (_e, id) => {
@@ -304,6 +340,12 @@ app.whenReady().then(async () => {
   // Allow the microphone for live transcription; nothing else.
   session.defaultSession.setPermissionRequestHandler((_wc, permission, cb) => cb(permission === 'media'));
   createOperator();
+  // A PIN protects remote control from other devices on the church network.
+  if (!/^\d{4,8}$/.test(String(readSettings().server?.pin || ''))) {
+    writeSettings({ server: { ...DEFAULT_SETTINGS.server, ...(readSettings().server || {}), pin: String(crypto.randomInt(1000, 10000)) } });
+  }
+  // One automatic backup a day; the newest 14 are kept.
+  try { writeAuto(app.getPath('userData')); } catch (err) { console.warn('Automatic backup failed:', err.message); }
   hub.startServers().then((r) => r.errors.length && console.warn(r.errors.join('; ')));
   screen.on('display-added', () => operatorWin?.webContents.send('displays:changed'));
   screen.on('display-removed', () => operatorWin?.webContents.send('displays:changed'));

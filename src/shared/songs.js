@@ -147,14 +147,29 @@ function chunk(lines, max) {
   return out;
 }
 
+/**
+ * The second-language lines for each part of a song, matched by part name
+ * ("Verse 1", "Chorus"), or by position when the names don't match.
+ */
+export function secondSections(song) {
+  if (!song.second?.text) return null;
+  const { sections } = parseLyrics(song.second.text);
+  if (!sections.length) return null;
+  return song.sections.map((s, i) => (sections.find((x) => x.label === s.label) || sections[i] || null)?.lines || null);
+}
+
 /** Every slide of a song in sung order. */
 export function songSlides(song, { maxLines = 4 } = {}) {
+  const second = song.showSecond === false ? null : secondSections(song);
   const slides = [];
   const order = song.order?.length ? song.order : song.sections.map((_, i) => i);
   order.forEach((sectionIndex, orderPos) => {
     const section = song.sections[sectionIndex];
     if (!section) return;
-    const parts = chunk(section.lines, maxLines);
+    // With two languages each slide holds fewer lines, so both fit.
+    const max = second?.[sectionIndex] ? Math.max(1, Math.ceil(maxLines / 2)) : maxLines;
+    const parts = chunk(section.lines, max);
+    const parts2 = second?.[sectionIndex] ? chunk(second[sectionIndex], Math.ceil(second[sectionIndex].length / parts.length)) : [];
     parts.forEach((lines, part) => {
       slides.push({
         kind: 'lyrics',
@@ -163,6 +178,7 @@ export function songSlides(song, { maxLines = 4 } = {}) {
         label: section.label,
         part: parts.length > 1 ? `${part + 1}/${parts.length}` : '',
         lines,
+        lines2: parts2[part] || null,
         sectionIndex,
         orderPos,
         index: slides.length,

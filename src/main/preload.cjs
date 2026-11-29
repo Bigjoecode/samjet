@@ -28,6 +28,12 @@ contextBridge.exposeInMainWorld('samjet', {
   pickMedia: () => ipcRenderer.invoke('media:pick'),
   loadLexicon: () => ipcRenderer.invoke('lexicon:load'),
   loadInterlinear: (book) => ipcRenderer.invoke('interlinear:load', book),
+  backup: {
+    save: (includeKeys) => ipcRenderer.invoke('backup:save', { includeKeys }),
+    pick: () => ipcRenderer.invoke('backup:pick'),
+    restore: () => ipcRenderer.invoke('backup:restore'),
+    folder: () => ipcRenderer.invoke('backup:folder'),
+  },
   studio: {
     load: () => ipcRenderer.invoke('studio:load'),
     save: (data) => ipcRenderer.invoke('studio:save', data),

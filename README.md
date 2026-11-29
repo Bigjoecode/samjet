@@ -38,6 +38,24 @@ SAM Jet listens to the sermon and spots Bible references as the preacher says th
 - **Remote control:** a Stream Deck, Bitfocus Companion or lighting desk can press `next`, `prev`, `clear`, `black`, `logo` and `live`. Over HTTP use `GET` or `POST http://localhost:4316/api/control/next` (status at `/api/status`); over OSC send `/samjet/next` and so on to UDP port 8000 (turn OSC on under Outputs). Only allow network access on a network you trust.
 - **Not yet:** NDI output. Use the OBS Browser Source above for now.
 
+## Phones: members follow along, media team remote
+
+- Turn on **Outputs → Allow other computers on the church network**, then look under **Outputs → Phones**.
+- **Members** scan the QR code (press **Show this QR on screen** to put it on the projector) and see each verse on their phone as it goes up, earlier verses from today, and the sermon notes you **Publish to members** from the Content Studio. No app to install; phones must be on the same Wi-Fi as this computer.
+- **Media team remote**: Next, Back, Clear, Black, Logo, Live on/off, and "show John 3:16" from a phone. It asks for the PIN shown under Phones (**New PIN** changes it). Remote control from other devices always needs the PIN; from this computer (OBS, Companion) it doesn't.
+
+## Languages
+
+- Bibles: KJV, BSB, ASV, BBE, YLT, Darby and Webster (public domain), and **Yoruba (YOR), Igbo (IBO) and Hausa (HAU)** contemporary Bibles from Biblica, CC BY-SA 4.0 (see `data/bibles/LICENSE-Biblica.txt`; added with `scripts/build-ebible.mjs` from eBible.org).
+- **Two languages on screen**: Settings → *Second Bible shown under each verse*, e.g. KJV with Yoruba underneath.
+- **Songs in two languages**: in the song editor, add the second-language lyrics with the same part names ([Verse 1], [Chorus]); both show on each slide.
+- Saying "read it in Yoruba / Igbo / Hausa" switches the Bible.
+
+## Backup
+
+- SAM Jet saves a backup of songs, decks, themes, transcripts and settings every day it is opened (the last 14 days, in the app's data folder under `backups`). API keys are left out.
+- Settings → **Back up everything** saves one file (keep a copy on a USB stick); **Restore from a backup** shows what the file holds, then replaces the library and restarts. Background videos are not included.
+
 ## Word study (Greek and Hebrew)
 
 - In the Detections panel, **Word study** searches Strong's Greek and Hebrew dictionary by Greek or Hebrew word (`agape`, `chesed`, `shalom`), English word (`grace`) or Strong's number (`G26`, `H430`). Each entry shows the original word, transliteration, pronunciation, definition, how the KJV translates it and where it comes from, with **Present** and **+ Queue**.

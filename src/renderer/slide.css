@@ -239,3 +239,5 @@ div.page-body { padding: 0; }
 }
 @keyframes m-waves { from { transform: translateX(-8%) translateY(-3%); } to { transform: translateX(8%) translateY(3%); } }
 @media (prefers-reduced-motion: reduce) { .bg-motion, .bg-motion::before { animation-duration: 120s !important; } }
+
+.cv-second { font-size: 0.72em; margin-top: 0.55em; padding-top: 0.45em; border-top: 0.08em solid color-mix(in srgb, currentColor 35%, transparent); opacity: 0.88; font-style: italic; }

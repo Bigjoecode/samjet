@@ -15,14 +15,14 @@ export function elementContent(el, slide) {
   if (el.type === 'text') return { text: el.text };
   if (el.type === 'shape' || el.type === 'image' || el.type === 'qr') return {};
   if (el.type === 'scripture') {
-    if (slide.kind === 'verse') return { verses: slide.verses };
-    if (slide.kind === 'lyrics') return { lines: slide.lines };
+    if (slide.kind === 'verse') return { verses: slide.verses, second: slide.second?.text };
+    if (slide.kind === 'lyrics') return { lines: slide.lines, second: slide.lines2?.length ? slide.lines2 : null };
     if (slide.kind === 'text') return { text: `“${slide.text}”` };
     if (slide.kind === 'sample') return { text: slide.text };
     return null;
   }
   if (el.type === 'reference') {
-    if (slide.kind === 'verse') return { text: `${slide.reference} ${slide.translation}` };
+    if (slide.kind === 'verse') return { text: `${slide.reference} ${slide.translation}${slide.second ? ` · ${slide.second.translation}` : ''}` };
     if (slide.kind === 'text') return slide.credit ? { text: slide.credit } : null;
     if (slide.kind === 'lyrics') return slide.index === 0 && slide.notice ? { text: slide.notice, small: true } : null;
     if (slide.kind === 'sample') return { text: slide.reference };
@@ -100,6 +100,14 @@ export function buildElement(el, slide, { designing = false } = {}) {
     });
   } else {
     inner.textContent = content.text;
+  }
+  // Two languages: the second sits under the first, a little smaller.
+  if (content.second) {
+    const second = document.createElement('div');
+    second.className = 'cv-second';
+    if (Array.isArray(content.second)) content.second.forEach((line, i) => { if (i) second.append(document.createElement('br')); second.append(document.createTextNode(line)); });
+    else second.textContent = content.second;
+    inner.append(second);
   }
   if (content.placeholder) text.classList.add('cv-placeholder');
   text.append(inner);
