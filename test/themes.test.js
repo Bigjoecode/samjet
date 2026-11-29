@@ -19,7 +19,7 @@ test('finding themes: saved, built-in, or the default', () => {
 });
 
 test('older settings become one output', () => {
-  assert.deepEqual(outputsFrom({ outputDisplayId: 7, theme: 'lower-third' }), [{ id: 'main', name: 'Projector', displayId: 7, themeId: 'lower-third', shows: 'all' }]);
+  assert.deepEqual(outputsFrom({ outputDisplayId: 7, theme: 'lower-third' }), [{ id: 'main', name: 'Projector', displayId: 7, themeId: 'lower-third', shows: 'all', sound: true, chords: false }]);
   const outs = outputsFrom({ outputs: [{ id: 'main', name: 'Wall' }, { id: 'live stream!', shows: 'scripture' }] });
   assert.equal(outs[1].id, 'out2');
   assert.equal(outs[1].shows, 'scripture');
@@ -70,4 +70,11 @@ test('the stage display sees everything, and captions go with scripture', () => 
   assert.equal(slideForOutput({ shows: 'stage' }, { kind: 'lyrics' }).kind, 'lyrics');
   assert.equal(slideForOutput({ shows: 'scripture' }, { kind: 'caption' }).kind, 'caption');
   assert.equal(slideForOutput({ shows: 'lyrics' }, { kind: 'caption' }).kind, 'blank');
+});
+
+test('video sound comes from the first screen and OBS outputs; pictures and videos count as slides', () => {
+  const outs = outputsFrom({ outputs: [{ id: 'main' }, { id: 'side', displayId: 3 }, { id: 'livestream', displayId: 'none' }, { id: 'quiet', displayId: 'none', sound: false }] });
+  assert.deepEqual(outs.map((o) => o.sound), [true, false, true, false]);
+  assert.equal(slideForOutput({ shows: 'slides' }, { kind: 'media' }).kind, 'media');
+  assert.equal(slideForOutput({ shows: 'scripture' }, { kind: 'media' }).kind, 'blank');
 });

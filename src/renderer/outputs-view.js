@@ -57,6 +57,8 @@ export async function initOutputs(ctx) {
           <td><select data-f="displayId">${screenOpts}</select></td>
           <td><select data-f="shows">${showOpts}</select></td>
           <td><select data-f="themeId">${themeOpts}</select></td>
+          <td class="out-opts"><label class="toggle small" title="Play the sound of videos from this output"><input type="checkbox" data-f="sound" ${o.sound ? 'checked' : ''} /> <span>Sound</span></label>
+            ${o.shows === 'stage' ? `<label class="toggle small" title="Chords over the lyrics, for the musicians"><input type="checkbox" data-f="chords" ${o.chords ? 'checked' : ''} /> <span>Chords</span></label>` : ''}</td>
           <td><div class="url"><code title="${esc(urlFor(o.id))}">${esc(urlFor(o.id).replace('http://', ''))}</code><button type="button" class="icon-btn" data-a="copy" title="Copy the address">&#10697;</button></div></td>
           <td class="open-btn"><button type="button" class="btn small ${open ? '' : 'gold'}" data-a="${open ? 'close' : 'open'}" ${o.displayId === 'none' ? 'disabled' : ''}>${open ? 'Close' : 'Open'}</button>
             ${list.length > 1 ? '<button type="button" class="icon-btn" data-a="remove" title="Remove this output">&times;</button>' : ''}</td>
@@ -77,7 +79,8 @@ export async function initOutputs(ctx) {
     if (!field || !tr) return;
     const list = outputs();
     const o = list[+tr.dataset.i];
-    if (field === 'displayId') o.displayId = e.target.value === 'auto' ? null : e.target.value === 'none' ? 'none' : +e.target.value;
+    if (field === 'sound' || field === 'chords') o[field] = e.target.checked;
+    else if (field === 'displayId') o.displayId = e.target.value === 'auto' ? null : e.target.value === 'none' ? 'none' : +e.target.value;
     else o[field] = e.target.value.trim() || o[field];
     await saveOutputs(list);
     // Move an open window to its new screen straight away.
@@ -165,10 +168,11 @@ export async function initOutputs(ctx) {
     if (!host) { box.innerHTML = '<p class="warn">This computer isn’t on a network. Connect it to the church Wi-Fi or router.</p>'; return; }
     const base = `http://${host}:${st.server.port}`;
     const pin = String(server().pin || '');
-    const [qrLive, qrRemote] = await Promise.all([api.makeQr(`${base}/live`), api.makeQr(`${base}/remote`)]);
+    const [qrLive, qrRemote, qrBand] = await Promise.all([api.makeQr(`${base}/live`), api.makeQr(`${base}/remote`), api.makeQr(`${base}/band`)]);
     box.innerHTML = `<div class="phone-card"><img src="${qrLive}" alt="" /><div><b>Members: follow along</b><code>${esc(base)}/live</code><p class="hint">Scripture as it goes on screen, and sermon notes you publish from the Studio.</p>
         <button type="button" class="btn small gold" id="qrOnScreen">Show this QR on screen</button></div></div>
       <div class="phone-card"><img src="${qrRemote}" alt="" /><div><b>Media team: phone remote</b><code>${esc(base)}/remote</code><p class="hint">PIN <b class="pin">${esc(pin)}</b> <button type="button" class="btn ghost small" id="newPin">New PIN</button></p></div></div>
+      <div class="phone-card"><img src="${qrBand}" alt="" /><div><b>Band: words and chords</b><code>${esc(base)}/band</code><p class="hint">The song on screen with its chords, and the part coming next, for musicians’ phones and tablets.</p></div></div>
       ${st.addresses.length > 1 ? `<p class="hint">If phones can’t connect, try this computer’s other address: ${st.addresses.slice(1).map(esc).join(', ')}</p>` : ''}`;
     $('qrOnScreen').onclick = () => {
       ctx.goLive({ kind: 'page', layout: 'image', image: qrLive, title: `Follow along on your phone: ${base}/live`, lines: [], reference: 'Follow along QR code' });

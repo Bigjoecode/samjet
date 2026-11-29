@@ -15,7 +15,7 @@ import os from 'node:os';
 import { BrowserWindow, screen } from 'electron';
 import { outputsFrom } from '../shared/themes.js';
 
-export const COMMANDS = ['next', 'prev', 'clear', 'black', 'logo', 'live', 'show'];
+export const COMMANDS = ['next', 'prev', 'clear', 'black', 'logo', 'live', 'show', 'play', 'pause'];
 
 /** This computer's addresses on the local network, for phones to connect to. */
 export function lanAddresses() {
@@ -37,7 +37,7 @@ export function publicSettings(s) {
 export function createHub({ ROOT, preload, readSettings, onCommand, onState, mediaDir, getPublished = () => [], onRequest = () => {} }) {
   const recent = new Map(); // phone address -> times of its last requests (rate limit)
   // history: what has been on screen today, for members who join late.
-  const state = { slide: { kind: 'blank' }, timer: null, alert: null, history: [], next: null, stageMessage: null };
+  const state = { slide: { kind: 'blank' }, timer: null, alert: null, history: [], next: null, stageMessage: null, media: null };
   const windows = new Map(); // output id -> BrowserWindow
   let stageWin = null;
   const clients = new Set(); // web outputs listening for updates
@@ -58,6 +58,7 @@ export function createHub({ ROOT, preload, readSettings, onCommand, onState, med
     w.webContents.send('output:alert', state.alert);
     w.webContents.send('output:next', state.next);
     w.webContents.send('output:stagemsg', state.stageMessage);
+    if (state.media) w.webContents.send('output:media', state.media);
   }
   const report = () => onState({ open: [...windows.keys()], stage: !!stageWin, clients: clients.size, server: server ? address() : null });
 
@@ -78,7 +79,7 @@ export function createHub({ ROOT, preload, readSettings, onCommand, onState, med
       frame: !external,
       title,
       backgroundColor: '#000000',
-      webPreferences: { preload, contextIsolation: true, sandbox: true },
+      webPreferences: { preload, contextIsolation: true, sandbox: true, autoplayPolicy: 'no-user-gesture-required' },
     });
     win.removeMenu();
     win.loadFile(path.join(ROOT, 'src/renderer/output.html'), { query });
@@ -144,7 +145,7 @@ export function createHub({ ROOT, preload, readSettings, onCommand, onState, med
   function serveMedia(req, res, file, ext) {
     if (!fs.existsSync(file)) { res.writeHead(404); return res.end(); }
     const size = fs.statSync(file).size;
-    const type = { mp4: 'video/mp4', m4v: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime' }[ext];
+    const type = { mp4: 'video/mp4', m4v: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp' }[ext];
     const range = req.headers.range?.match(/bytes=(\d*)-(\d*)/);
     if (range) {
       const start = range[1] ? +range[1] : 0;
@@ -176,8 +177,8 @@ export function createHub({ ROOT, preload, readSettings, onCommand, onState, med
     const outs = outputsFrom(readSettings());
     const rows = outs.map((o) => `<li><a href="/output/${o.id}">${o.name.replace(/</g, '&lt;')}</a> <code>/output/${o.id}</code></li>`).join('');
     return `<!doctype html><meta charset="utf-8"><title>SAM Jet</title><style>body{font:16px system-ui;background:#0e1220;color:#e8ebf3;padding:30px;max-width:720px}a{color:#e2b64a}code{color:#8b93ab}</style>
-<h1>SAM Jet</h1><h2>Outputs</h2><p>In OBS, add a <b>Browser Source</b> with one of these addresses, size 1920 × 1080.</p><ul>${rows}</ul><p>Timer only (stage monitor): <a href="/output/stage">/output/stage</a></p>
-<h2>Remote control</h2><p>GET or POST <code>/api/control/next</code>, <code>prev</code>, <code>clear</code>, <code>black</code>, <code>logo</code>, <code>live</code>. Status: <a href="/api/status">/api/status</a></p>`;
+<h1>SAM Jet</h1><h2>Outputs</h2><p>In OBS, add a <b>Browser Source</b> with one of these addresses, size 1920 × 1080.</p><ul>${rows}</ul><p>Timer only (stage monitor): <a href="/output/stage">/output/stage</a> · Band chords: <a href="/band">/band</a></p>
+<h2>Remote control</h2><p>GET or POST <code>/api/control/next</code>, <code>prev</code>, <code>clear</code>, <code>black</code>, <code>logo</code>, <code>live</code>, <code>play</code>, <code>pause</code> (videos). Status: <a href="/api/status">/api/status</a></p>`;
   }
 
   function handle(req, res) {
@@ -193,7 +194,7 @@ export function createHub({ ROOT, preload, readSettings, onCommand, onState, med
     }
     if (p === '/events') {
       res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
-      const first = { settings: publicSettings(readSettings()), show: state.slide, timer: state.timer, alert: state.alert, next: state.next, stagemsg: state.stageMessage };
+      const first = { settings: publicSettings(readSettings()), show: state.slide, timer: state.timer, alert: state.alert, next: state.next, stagemsg: state.stageMessage, media: state.media || undefined };
       for (const [type, data] of Object.entries(first)) if (data !== undefined) res.write(`event: ${type}\ndata: ${JSON.stringify(data)}\n\n`);
       clients.add(res);
       report();
@@ -203,6 +204,8 @@ export function createHub({ ROOT, preload, readSettings, onCommand, onState, med
     }
     // Members' page: read-only, open to anyone on the church network.
     if (p === '/live' || p === '/live/') { res.writeHead(302, { Location: '/r/members.html' }); return res.end(); }
+    // Band page: the lyrics with chords, read-only, for musicians' phones and tablets.
+    if (p === '/band' || p === '/band/') { res.writeHead(302, { Location: '/r/band.html' }); return res.end(); }
     if (p === '/live/today') {
       const s = readSettings();
       return json(res, 200, { church: s.churchName || '', history: state.history, notes: getPublished() });
@@ -246,7 +249,7 @@ export function createHub({ ROOT, preload, readSettings, onCommand, onState, med
     }
     if (p.startsWith('/api/')) return json(res, 404, { error: 'Unknown command', commands: COMMANDS });
     // Background videos, with range requests so OBS can seek and loop.
-    const media = p.match(/^\/media\/([a-f0-9]{16}\.(mp4|webm|mov|m4v))$/);
+    const media = p.match(/^\/media\/([a-f0-9]{16}\.(mp4|webm|mov|m4v|jpg|jpeg|png|gif|webp))$/);
     if (media && mediaDir) return serveMedia(req, res, path.join(mediaDir(), media[1]), media[2]);
     if (req.method === 'GET' && serveFile(res, p)) return;
     res.writeHead(404, { 'Content-Type': 'text/plain' });
@@ -310,6 +313,7 @@ export function createHub({ ROOT, preload, readSettings, onCommand, onState, med
     alert(a) { state.alert = a; send('alert', a); },
     next(n) { state.next = n; send('next', n); },
     stageMessage(m) { state.stageMessage = m; send('stagemsg', m); },
+    media(m) { state.media = m; send('media', m); },
     settingsChanged() { send('settings', publicSettings(readSettings())); },
     openOutput,
     closeOutput,

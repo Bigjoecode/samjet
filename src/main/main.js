@@ -17,6 +17,7 @@ const BIBLE_DIR = path.join(ROOT, 'data/bibles');
 const SETTINGS_FILE = () => path.join(app.getPath('userData'), 'settings.json');
 const SONGS_FILE = () => path.join(app.getPath('userData'), 'songs.json');
 const DECKS_FILE = () => path.join(app.getPath('userData'), 'decks.json');
+const MEDIA_FILE = () => path.join(app.getPath('userData'), 'media.json');
 
 const DEFAULT_SETTINGS = {
   translation: 'KJV',
@@ -405,6 +406,54 @@ ipcMain.on('output:alert', (_e, alert) => hub.alert(alert));
 ipcMain.on('output:next', (_e, next) => hub.next(next));
 ipcMain.on('output:stagemsg', (_e, msg) => hub.stageMessage(msg));
 
+// Pictures and videos for the Media tab. Each file is copied into userData/media,
+// named by its contents, and listed in media.json.
+const MEDIA_TYPES = { video: ['mp4', 'webm', 'mov', 'm4v'], image: ['jpg', 'jpeg', 'png', 'gif', 'webp'] };
+async function storeMedia(src) {
+  const hash = crypto.createHash('sha1');
+  await new Promise((resolve, reject) => fs.createReadStream(src).on('data', (d) => hash.update(d)).on('end', resolve).on('error', reject));
+  const name = `${hash.digest('hex').slice(0, 16)}${path.extname(src).toLowerCase()}`;
+  fs.mkdirSync(MEDIA_DIR(), { recursive: true });
+  const dest = path.join(MEDIA_DIR(), name);
+  if (!fs.existsSync(dest)) await fs.promises.copyFile(src, dest);
+  return { name, label: path.basename(src), size: fs.statSync(dest).size };
+}
+ipcMain.handle('media:load', () => {
+  try { return JSON.parse(fs.readFileSync(MEDIA_FILE(), 'utf8')); } catch { return { items: [] }; }
+});
+ipcMain.handle('media:save', (_e, data) => (saveJson(MEDIA_FILE(), data), true));
+ipcMain.handle('media:import', async (_e, given) => {
+  let files = Array.isArray(given) ? given.filter((f) => typeof f === 'string') : null;
+  if (!files?.length) {
+    const res = await dialog.showOpenDialog(operatorWin, {
+      title: 'Add pictures and videos',
+      properties: ['openFile', 'multiSelections'],
+      filters: [{ name: 'Pictures and videos', extensions: [...MEDIA_TYPES.video, ...MEDIA_TYPES.image] }],
+    });
+    if (res.canceled) return [];
+    files = res.filePaths;
+  }
+  const out = [];
+  for (const f of files) {
+    const ext = path.extname(f).slice(1).toLowerCase();
+    const type = MEDIA_TYPES.video.includes(ext) ? 'video' : MEDIA_TYPES.image.includes(ext) ? 'image' : null;
+    if (!type || !fs.existsSync(f) || !fs.statSync(f).isFile()) continue;
+    try { out.push({ ...(await storeMedia(f)), type }); } catch (err) { console.warn('Could not add', f, err.message); }
+  }
+  return out;
+});
+// A file is removed only when no media item and no theme background uses it any more.
+ipcMain.handle('media:forget', (_e, name) => {
+  if (!/^[a-f0-9]{16}\.[a-z0-9]{3,4}$/.test(String(name))) return false;
+  const usedByTheme = (readSettings().themes || []).some((t) => t.background?.video === name);
+  let items = [];
+  try { items = JSON.parse(fs.readFileSync(MEDIA_FILE(), 'utf8')).items || []; } catch { /* none */ }
+  if (usedByTheme || items.some((i) => i.name === name)) return false;
+  fs.rmSync(path.join(MEDIA_DIR(), name), { force: true });
+  return true;
+});
+ipcMain.on('output:media', (_e, ctl) => hub.media(ctl));
+
 ipcMain.handle('media:pick', async () => {
   const res = await dialog.showOpenDialog(operatorWin, { title: 'Choose a background video', properties: ['openFile'], filters: [{ name: 'Video', extensions: ['mp4', 'webm', 'mov', 'm4v'] }] });
   if (res.canceled || !res.filePaths[0]) return null;
@@ -422,7 +471,7 @@ ipcMain.handle('media:pick', async () => {
 app.whenReady().then(async () => {
   protocol.handle('samjet-media', (req) => {
     const name = decodeURIComponent(new URL(req.url).pathname.replace(/^\//, ''));
-    if (!/^[a-f0-9]{16}\.(mp4|webm|mov|m4v)$/.test(name)) return new Response('Not found', { status: 404 });
+    if (!/^[a-f0-9]{16}\.(mp4|webm|mov|m4v|jpg|jpeg|png|gif|webp)$/.test(name)) return new Response('Not found', { status: 404 });
     return net.fetch(pathToFileURL(path.join(MEDIA_DIR(), name)).toString());
   });
   if (process.platform === 'darwin') await systemPreferences.askForMediaAccess('microphone').catch(() => {});

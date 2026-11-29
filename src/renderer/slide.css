@@ -262,3 +262,11 @@ div.page-body { padding: 0; }
 .caption-name { font-size: 5.2cqh; font-weight: 800; color: #fff; line-height: 1.1; }
 .caption-role { font-size: 3cqh; font-weight: 600; color: var(--gold); letter-spacing: 0.06em; margin-top: 0.6cqh; text-transform: uppercase; }
 @keyframes caption-in { from { transform: translateX(-6cqw); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* Pictures and videos from the Media tab */
+.slide > .media-layer { position: absolute; inset: 0; z-index: 2; background: #000; display: flex; align-items: center; justify-content: center; }
+.media-layer > video, .media-layer > img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.media-layer.cover > video, .media-layer.cover > img { object-fit: cover; }
+
+/* Chords over the words on the stage display */
+.sd-text.chords { white-space: normal; line-height: 1.1; }
