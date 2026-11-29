@@ -1,6 +1,7 @@
 // Spoken instructions the operator would otherwise do by hand:
 //   "next verse", "let's go back a verse"        -> { type: 'step', delta: ±1 }
 //   "read that in the Basic English", "in BBE"   -> { type: 'translation', id: 'BBE' }
+//   "let us sing hymn number 123", "hymn 45"     -> { type: 'hymn', number: '123' }
 // Only phrases that are clearly instructions count, so a sermon sentence such as
 // "the next verse tells us" still moves on (that is what it means), but "verse"
 // on its own does not.
@@ -46,6 +47,8 @@ function findTranslation(phrase) {
 
 export function voiceCommands(text) {
   const out = [];
+  const hymn = text.match(/\bhymn\s+(?:number\s+|no\.?\s*|#\s*)?(\d{1,4})\b/i) || text.match(/\b(?:song|chorus)\s+(?:number|no\.?|#)\s*(\d{1,4})\b/i);
+  if (hymn) out.push({ type: 'hymn', number: String(+hymn[1]) });
   if (STEP_NEXT.test(text)) out.push({ type: 'step', delta: 1 });
   else if (STEP_PREV.test(text)) out.push({ type: 'step', delta: -1 });
 

@@ -576,7 +576,12 @@ transcriptEl.addEventListener('click', (e) => {
 
 function runVoiceCommands(text) {
   for (const cmd of voiceCommands(text)) {
-    if (cmd.type === 'step' && state.live.kind === 'verse') {
+    if (cmd.type === 'hymn') {
+      // Ready in the Songs tab, not on screen: the media team presses Space when the hymn starts.
+      const s = songs?.readyNumber(cmd.number);
+      if (s) toast(`Hymn ${cmd.number}: ${s.title} is ready. Press Space in Songs to show it.`);
+      else toast(`The preacher asked for hymn ${cmd.number}, which no song in the library has as its number`);
+    } else if (cmd.type === 'step' && state.live.kind === 'verse') {
       step(cmd.delta);
     } else if (cmd.type === 'translation' && cmd.id !== state.bible.id) {
       if (state.translations.some((t) => t.id === cmd.id)) {

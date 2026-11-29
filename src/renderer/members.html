@@ -37,6 +37,13 @@
     [hidden] { display: none !important; }
     #askForm label { display: flex; flex-direction: column; gap: 4px; margin: 10px 0; font-weight: 600; font-size: 15px; }
     #askForm input, #askForm select, #askForm textarea { font: inherit; font-weight: 400; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--text); }
+    .order-list { list-style: none; margin: 12px 0; padding: 0; }
+    .order-list li { display: flex; gap: 12px; align-items: baseline; padding: 12px 14px; margin: 8px 0; background: var(--card); border: 1px solid var(--line); border-radius: 14px; }
+    .order-list li .n { color: var(--muted); min-width: 1.4em; font-weight: 700; }
+    .order-list li small { display: block; color: var(--muted); font-size: 13px; }
+    .order-list li.now { border-left: 4px solid var(--live); }
+    .order-list li.now .n { color: var(--live); }
+    .order-list li.done { opacity: 0.5; }
     .lang-pick { display: flex; gap: 6px; margin: 8px 0; flex-wrap: wrap; }
     .lang-pick button { font: inherit; font-size: 14px; font-weight: 600; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--text); }
     .lang-pick button.on { background: var(--text); color: var(--bg); }
@@ -54,6 +61,7 @@
   </header>
   <nav>
     <button id="tabVerses" class="on">Scripture</button>
+    <button id="tabOrder" hidden>Order of service</button>
     <button id="tabWords" hidden>Live words</button>
     <button id="tabNotes">Sermon notes</button>
     <button id="tabAsk">Prayer &amp; questions</button>
@@ -62,6 +70,9 @@
     <section id="verses">
       <div id="now"></div>
       <div id="earlier"></div>
+    </section>
+    <section id="order" hidden>
+      <ol id="orderList" class="order-list"></ol>
     </section>
     <section id="words" hidden>
       <div id="wordsLang" class="lang-pick" hidden></div>
