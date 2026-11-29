@@ -375,6 +375,23 @@ ipcMain.handle('rec:stop', (_e, id) => new Promise((resolve) => {
   recordings.delete(id);
   r.stream.end(() => resolve({ file: r.file, bytes: fs.statSync(r.file).size }));
 }));
+// The sermon library: recordings on disk and the service logs (who preached, verses shown).
+const isRecording = (name) => /^Sermon \d{4}-\d{2}-\d{2} \d{2}\.\d{2}\.webm$/.test(String(name));
+ipcMain.handle('library:load', () => {
+  let recordings = [];
+  try { recordings = fs.readdirSync(RECORDINGS_DIR()).filter(isRecording).map((name) => ({ name, size: fs.statSync(path.join(RECORDINGS_DIR(), name)).size })); } catch { /* none yet */ }
+  const logs = {};
+  try { for (const f of fs.readdirSync(SERVICES_DIR())) if (/^\d{4}-\d{2}-\d{2}\.json$/.test(f)) logs[f.slice(0, 10)] = readDay(f.slice(0, 10)).filter((e) => e.kind === 'caption' || e.kind === 'verse'); } catch { /* none yet */ }
+  return { recordings, logs };
+});
+ipcMain.handle('library:recording', (_e, { name, show }) => {
+  if (!isRecording(name)) return false;
+  const file = path.join(RECORDINGS_DIR(), name);
+  if (!fs.existsSync(file)) return false;
+  if (show) shell.showItemInFolder(file);
+  else shell.openPath(file);
+  return true;
+});
 ipcMain.handle('rec:folder', () => {
   fs.mkdirSync(RECORDINGS_DIR(), { recursive: true });
   return shell.openPath(RECORDINGS_DIR());

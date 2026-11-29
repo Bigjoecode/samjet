@@ -303,5 +303,12 @@ export async function initStudio(ctx) {
   };
   $('studioBtn').onclick = () => { renderList(); renderEditor(); $('studio').showModal(); };
 
-  return { recordLine, noteReference, startSession, endSession };
+  return {
+    recordLine, noteReference, startSession, endSession,
+    // For the sermon library.
+    transcripts: () => S.transcripts,
+    contents: () => S.contents,
+    rename(id, title) { const t = S.transcripts.find((x) => x.id === id); if (t) { t.title = title.slice(0, 120); save(true); } },
+    open(id) { const t = S.transcripts.find((x) => x.id === id); if (!t) return; S.tab = 'transcripts'; S.view = { type: 'transcript', id }; renderList(); renderEditor(); $('studio').showModal(); },
+  };
 }

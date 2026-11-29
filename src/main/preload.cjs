@@ -39,6 +39,10 @@ contextBridge.exposeInMainWorld('samjet', {
   captureSlide: (slide, save) => ipcRenderer.invoke('capture:slide', { slide, save }),
   saveAttendance: (d) => ipcRenderer.invoke('ushers:save', d),
   openUpdate: (url) => ipcRenderer.invoke('update:open', url),
+  library: {
+    load: () => ipcRenderer.invoke('library:load'),
+    recording: (name, show = false) => ipcRenderer.invoke('library:recording', { name, show }),
+  },
   report: {
     log: (day, entry) => ipcRenderer.invoke('report:log', { day, entry }),
     days: () => ipcRenderer.invoke('report:days'),

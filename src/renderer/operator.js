@@ -8,6 +8,7 @@ import { initSongs } from './songs-view.js';
 import { initSlides } from './slides-view.js';
 import { initMedia } from './media-view.js';
 import { initReport } from './report-view.js';
+import { initLibrary } from './library-view.js';
 import { dayKey, isRepeat } from '../shared/service-report.js';
 import { DEFAULT_QUICK, quickSlide } from '../shared/announce.js';
 import { createChunker, LIVE_LANGUAGES } from '../shared/live-words.js';
@@ -1544,6 +1545,7 @@ function stopCountdown() {
 slides = await initSlides({ api, $, esc, toast, state, goLive, showTab, startCountdown, stopCountdown, applySettings });
 media = await initMedia({ api, $, esc, toast, state, goLive, logEntry, applySettings });
 initReport({ api, $, esc, toast, state, inbox: () => inbox, welcome: welcomeFirstTimers });
+initLibrary({ api, $, esc, toast, studio: () => studio, openReference: (r) => { showTab('scriptures'); setMode('ref'); $('search').value = r; runSearch(); } });
 await initOutputs({ api, $, esc, toast, state, applySettings, onStageState, goLive });
 initDesigner({ api, $, esc, toast, state, applySettings });
 words = initWordStudy({ api, $, esc, toast, state, goLive, addToQueue, showPane });
