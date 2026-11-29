@@ -1,0 +1,12 @@
+Strong's Greek and Hebrew dictionaries (data/lexicon/strongs.json)
+
+Built from the JSON versions by Open Scriptures, https://github.com/openscriptures/strongs
+  Greek: Copyright 2009, Open Scriptures. CC-BY-SA. From the XML e-text by Ulrik Petersen,
+         from James Strong, Dictionary of Greek Words, Strong's Exhaustive Concordance (1890).
+  Hebrew: Copyright 2010, Open Scriptures. CC-BY-SA. XML e-text from David Instone-Brewer,
+         edited by David Troidl, from James Strong, A Concise Dictionary of the Words in the
+         Hebrew Bible (1894).
+
+This file is shared under the Creative Commons Attribution-ShareAlike licence
+(https://creativecommons.org/licenses/by-sa/4.0/). SAM Jet only changed the layout of the data
+(shorter field names). The licence covers this data file, not the rest of SAM Jet.

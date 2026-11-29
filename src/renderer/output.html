@@ -2,16 +2,21 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; media-src 'self' samjet-media: blob: mediastream:; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self'" />
   <title>SAM Jet Output</title>
   <link rel="stylesheet" href="slide.css" />
   <style>
     html, body { margin: 0; height: 100%; overflow: hidden; background: #000; cursor: none; }
-    #stage { position: fixed; inset: 0; }
+    /* In OBS a transparent theme must let the video behind show through. */
+    html.see-through, html.see-through body { background: transparent; }
+    #stage, #timerLayer, #alertLayer { position: fixed; inset: 0; }
   </style>
 </head>
 <body>
   <div id="stage"></div>
+  <div id="timerLayer" class="timer-layer"></div>
+  <div id="alertLayer" class="timer-layer alert-layer"></div>
   <script type="module" src="output.js"></script>
 </body>
 </html>

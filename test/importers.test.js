@@ -1,0 +1,104 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import zlib from 'node:zlib';
+import { createRequire } from 'node:module';
+import { unzip, docxText, pptxText, rtfToText, proPresenterSong, songFromFile, easyWorshipSongs } from '../src/main/importers.js';
+import { parseLyrics } from '../src/shared/songs.js';
+
+// A tiny zip writer, so the tests can build Word and PowerPoint files.
+function zip(files) {
+  const locals = [];
+  const central = [];
+  let offset = 0;
+  for (const [name, content] of Object.entries(files)) {
+    const data = zlib.deflateRawSync(Buffer.from(content));
+    const n = Buffer.from(name);
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50, 0); local.writeUInt16LE(8, 8); local.writeUInt32LE(data.length, 18); local.writeUInt16LE(n.length, 26);
+    const cen = Buffer.alloc(46);
+    cen.writeUInt32LE(0x02014b50, 0); cen.writeUInt16LE(8, 10); cen.writeUInt32LE(data.length, 20); cen.writeUInt16LE(n.length, 28); cen.writeUInt32LE(offset, 42);
+    locals.push(local, n, data);
+    central.push(cen, n);
+    offset += 30 + n.length + data.length;
+  }
+  const cd = Buffer.concat(central);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(Object.keys(files).length, 10); end.writeUInt32LE(cd.length, 12); end.writeUInt32LE(offset, 16);
+  return Buffer.concat([...locals, cd, end]);
+}
+
+test('Word documents: one line per paragraph', () => {
+  const xml = '<w:document><w:body><w:p><w:r><w:t>Verse 1</w:t></w:r></w:p><w:p><w:r><w:t xml:space="preserve">Morning breaks </w:t></w:r><w:r><w:t>across the river</w:t></w:r></w:p><w:p><w:r><w:t>Light &amp; gold</w:t></w:r></w:p></w:body></w:document>';
+  assert.equal(docxText(zip({ 'word/document.xml': xml })), 'Verse 1\nMorning breaks across the river\nLight & gold');
+});
+
+test('PowerPoint: each slide becomes a stanza', () => {
+  const slide = (lines) => `<p:sld>${lines.map((l) => `<a:p><a:r><a:t>${l}</a:t></a:r></a:p>`).join('')}</p:sld>`;
+  const buf = zip({ 'ppt/slides/slide2.xml': slide(['Lift your voice', 'Mercy falls']), 'ppt/slides/slide1.xml': slide(['Morning breaks', 'Every hill']), 'ppt/presentation.xml': '<x/>' });
+  assert.equal(pptxText(buf), 'Morning breaks\nEvery hill\n\nLift your voice\nMercy falls');
+  assert.equal(unzip(buf).size, 3);
+});
+
+test('RTF lyrics as EasyWorship stores them', () => {
+  const rtf = '{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0 Tahoma;}}{\\colortbl ;\\red0\\green0\\blue0;}\\pard Verse 1\\par Morning breaks\\par Caf\\\'e9 light\\line done\\par\\par Chorus\\par Lift \\u8217?s up\\par}';
+  assert.equal(rtfToText(rtf), 'Verse 1\nMorning breaks\nCafé light\ndone\n\nChorus\nLift ’s up');
+});
+
+test('ProPresenter 6 songs keep their groups and CCLI details', () => {
+  const b64 = (s) => Buffer.from(s).toString('base64');
+  const xml = `<RVPresentationDocument CCLISongTitle="River Song" CCLIAuthor="A. Writer" CCLISongNumber="1234567">
+    <RVSlideGrouping name="Verse 1"><array><RVDisplaySlide><RVTextElement><NSString rvXMLIvarName="PlainText">${b64('Morning breaks\nEvery hill')}</NSString></RVTextElement></RVDisplaySlide></array></RVSlideGrouping>
+    <RVSlideGrouping name="Chorus"><array><RVDisplaySlide><RVTextElement><NSString rvXMLIvarName="RTFData">${b64('{\\rtf1 Lift your voice\\par Mercy falls}')}</NSString></RVTextElement></RVDisplaySlide></array></RVSlideGrouping>
+  </RVPresentationDocument>`;
+  const s = proPresenterSong(xml, 'file');
+  assert.equal(s.title, 'River Song');
+  assert.equal(s.ccli, '1234567');
+  assert.deepEqual(parseLyrics(s.text).sections.map((x) => x.label), ['Verse 1', 'Chorus']);
+});
+
+test('text, ChordPro and OpenLyrics files', () => {
+  assert.equal(songFromFile('My_Song.txt', Buffer.from('Morning breaks')).title, 'My Song');
+  assert.equal(songFromFile('x.cho', Buffer.from('{title: Stone Song}\n[G]Stone by stone')).title, 'Stone Song');
+  const ol = songFromFile('x.xml', Buffer.from('<song xmlns="http://openlyrics.info/namespace/2009/song"><properties><titles><title>River</title></titles><authors><author>A. Writer</author></authors><ccliNo>99</ccliNo></properties><lyrics><verse name="v1"><lines>Morning breaks<br/>Every hill</lines></verse><verse name="c"><lines>Lift your voice</lines></verse></lyrics></song>'));
+  assert.equal(ol.title, 'River');
+  assert.deepEqual(parseLyrics(ol.text).sections.map((x) => x.label), ['Verse 1', 'Chorus']);
+  assert.throws(() => songFromFile('x.pro', Buffer.from('')), /ProPresenter 7/);
+});
+
+test('EasyWorship 6/7 databases', async () => {
+  const initSqlJs = createRequire(import.meta.url)('sql.js');
+  const SQL = await initSqlJs();
+  const songs = new SQL.Database();
+  songs.run('CREATE TABLE song (rowid INTEGER PRIMARY KEY, title TEXT, author TEXT, copyright TEXT, reference_number TEXT)');
+  songs.run("INSERT INTO song VALUES (1, 'River Song', 'A. Writer', '© 2020', '1234567'), (2, 'Empty', '', '', '')");
+  const words = new SQL.Database();
+  words.run('CREATE TABLE word (rowid INTEGER PRIMARY KEY, song_id INTEGER, words TEXT)');
+  words.run("INSERT INTO word VALUES (1, 1, '{\\rtf1\\ansi{\\fonttbl{\\f0 Tahoma;}}\\pard Verse 1\\par Morning breaks\\par\\par Chorus\\par Lift your voice\\par}')");
+  const out = await easyWorshipSongs(songs.export(), words.export());
+  assert.equal(out.length, 1);
+  assert.equal(out[0].title, 'River Song');
+  assert.equal(out[0].ccli, '1234567');
+  assert.deepEqual(parseLyrics(out[0].text).sections.map((x) => x.label), ['Verse 1', 'Chorus']);
+});
+
+test('decks go out to PowerPoint and come back in', async () => {
+  const { deckToPptx, pptxPages } = await import('../src/main/importers.js');
+  const dot = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  const deck = {
+    title: 'Captain',
+    pages: [
+      { layout: 'title', title: 'The Captain of Our Salvation', lines: ['Week 3'] },
+      { layout: 'points', title: 'He leads the way', lines: ['He goes before us', 'He knows the road'], notes: 'Tell the story' },
+      { layout: 'image', title: 'Welcome', lines: [], image: dot },
+    ],
+  };
+  const buf = await deckToPptx(deck);
+  assert.ok(buf.length > 1000);
+  const pages = pptxPages(buf);
+  assert.equal(pages.length, 3);
+  assert.equal(pages[0].title, 'The Captain of Our Salvation');
+  assert.equal(pages[1].title, 'He leads the way');
+  assert.deepEqual(pages[1].lines, ['He goes before us', 'He knows the road']);
+  assert.equal(pages[2].layout, 'image');
+  assert.match(pages[2].image, /^data:image\/png;base64,/);
+});

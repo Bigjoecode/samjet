@@ -1,0 +1,124 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { parseLyrics, songSlides, slideForKey, songToText, searchSongs, sectionLabel } from '../src/shared/songs.js';
+import { buildSongIndex, recogniseSong, followSlide } from '../src/shared/song-follow.js';
+
+// Made-up songs, so the tests carry no real lyrics.
+const RIVER = `[Verse 1]
+Morning breaks across the quiet river
+Every hill is waking into gold
+Lantern light along the winding water
+Calling every wanderer back home
+
+[Chorus]
+Lift your voice and sing it louder
+Mercy falls like summer rain
+Every heart that hears it rises
+Nothing ever stays the same
+
+[Verse 2]
+Strangers gather where the bridges cross over
+Bread is broken, every table full
+
+Chorus x2
+
+Bridge:
+Higher, higher, carry me higher
+Over the mountains and over the sea`;
+
+const song = (id, title, text, extra = {}) => ({ id, title, ...parseLyrics(text), ...extra });
+
+test('section labels in their many spellings', () => {
+  assert.equal(sectionLabel('V1'), 'Verse 1');
+  assert.equal(sectionLabel('[Chorus]'), 'Chorus');
+  assert.equal(sectionLabel('Verse 2:'), 'Verse 2');
+  assert.equal(sectionLabel('BRIDGE'), 'Bridge');
+  assert.equal(sectionLabel('Pre-Chorus'), 'Pre-Chorus');
+  assert.equal(sectionLabel('Every heart that hears it rises'), null);
+});
+
+test('labelled lyrics with a repeat marker', () => {
+  const { sections, order } = parseLyrics(RIVER);
+  assert.deepEqual(sections.map((s) => s.label), ['Verse 1', 'Chorus', 'Verse 2', 'Bridge']);
+  assert.deepEqual(order, [0, 1, 2, 1, 1, 3]);
+  assert.equal(sections[1].lines.length, 4);
+});
+
+test('unlabelled stanzas: a repeated stanza becomes the chorus, chords are dropped', () => {
+  const { sections, order } = parseLyrics(`G        D        Em
+Stone by stone the [G]walls are rising
+Hands together, [D/F#]side by side
+
+Here we stand and here we stay
+Light will lead us all the way
+
+Seasons turn but we remember
+Every promise kept in time
+
+Here we stand and here we stay
+Light will lead us all the way`);
+  assert.deepEqual(sections.map((s) => s.label), ['Verse 1', 'Chorus', 'Verse 2']);
+  assert.deepEqual(order, [0, 1, 2, 1]);
+  assert.equal(sections[0].lines[0], 'Stone by stone the walls are rising');
+});
+
+test('ChordPro chorus blocks', () => {
+  const { sections } = parseLyrics(`{title: Stone Song}
+Stone by stone the walls are rising
+{start_of_chorus}
+Here we stand and here we stay
+{end_of_chorus}`);
+  assert.deepEqual(sections.map((s) => s.label), ['Verse 1', 'Chorus']);
+});
+
+test('slides follow the sung order and split long sections', () => {
+  const s = song('r', 'River', RIVER);
+  const slides = songSlides(s, { maxLines: 2 });
+  assert.equal(slides[0].label, 'Verse 1');
+  assert.deepEqual(slides.slice(0, 3).map((x) => x.part), ['1/2', '2/2', '1/2']);
+  assert.equal(slides.length, 2 + 2 + 1 + 2 + 2 + 1);
+  assert.equal(slides.at(-1).label, 'Bridge');
+  assert.equal(slides.at(-1).total, slides.length);
+});
+
+test('keys jump to sections: numbers for verses, P chorus, O bridge', () => {
+  const slides = songSlides(song('r', 'River', RIVER));
+  assert.equal(slides[slideForKey(slides, '2')].label, 'Verse 2');
+  assert.equal(slideForKey(slides, 'p'), 1);
+  assert.equal(slideForKey(slides, 'p', 1), 3); // the next chorus
+  assert.equal(slides[slideForKey(slides, 'o')].label, 'Bridge');
+  assert.equal(slideForKey(slides, '7'), -1);
+});
+
+test('a song survives a trip to text and back', () => {
+  const s = song('r', 'River', RIVER);
+  const again = parseLyrics(songToText(s));
+  assert.deepEqual(again.sections, s.sections);
+  assert.deepEqual(again.order, s.order);
+});
+
+test('searching by title, line and CCLI number', () => {
+  const library = [song('r', 'River Song', RIVER, { ccli: '1234567' }), song('s', 'Stone Song', 'Stone by stone the walls are rising')];
+  assert.equal(searchSongs(library, 'stone')[0].id, 's');
+  assert.equal(searchSongs(library, 'mercy falls')[0].id, 'r');
+  assert.equal(searchSongs(library, '1234567')[0].id, 'r');
+  assert.deepEqual(searchSongs(library, 'mercy', { lyrics: false }), []);
+});
+
+test('recognises the song being sung and follows the singers', () => {
+  const river = song('r', 'River', RIVER);
+  const stone = song('s', 'Stone', `Stone by stone the walls are rising
+Hands together side by side
+Here we stand and here we stay`);
+  const index = buildSongIndex([river, stone]);
+  const heard = recogniseSong(index, 'lift your voice and sing it louder mercy falls like summer rain');
+  assert.equal(heard[0].songId, 'r');
+  assert.deepEqual(recogniseSong(index, 'good morning church please be seated'), []);
+
+  const slides = songSlides(river);
+  assert.equal(followSlide(slides, 'strangers gather where the bridges cross over bread is broken', 0), 2);
+  // The chorus comes round again: move to the next chorus, not back to the first.
+  assert.equal(followSlide(slides, 'lift your voice and sing it louder mercy falls like summer rain', 2), 3);
+  assert.equal(followSlide(slides, 'lift your voice and sing it louder mercy falls like summer rain', 3), -1);
+  assert.equal(followSlide(slides, 'thank you church you may be seated', 3), -1);
+});

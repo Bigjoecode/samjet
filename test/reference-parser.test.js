@@ -62,3 +62,10 @@ test('formatReference', () => {
   assert.equal(formatReference({ bookIndex: 42, chapter: 3, verseStart: 16, verseEnd: 18 }), 'John 3:16-18');
   assert.equal(formatReference({ bookIndex: 18, chapter: 23, verseStart: null, verseEnd: null }), 'Psalms 23');
 });
+
+test('references as Deepgram writes them, with a comma', () => {
+  assert.deepEqual(spoken('Turn to first Corinthians 13, four to seven.'), ['1 Corinthians 13:4-7']);
+  assert.deepEqual(spoken('Romans 8, 28 says'), ['Romans 8:28']);
+  assert.deepEqual(spoken('Please turn with me to Romans chapter eight, verse 28.'), ['Romans 8:28']);
+  assert.deepEqual(labels('1 cor 13, 4-7'), ['1 Corinthians 13:4-7']);
+});
