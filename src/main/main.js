@@ -246,6 +246,10 @@ ipcMain.handle('studio:exportPdf', async (_e, { title, html }) => {
   }
 });
 
+ipcMain.handle('interlinear:load', (_e, book) => {
+  if (!Number.isInteger(book) || book < 0 || book > 65) throw new Error('Bad book');
+  return JSON.parse(fs.readFileSync(path.join(ROOT, 'data/interlinear', `${book}.json`), 'utf8'));
+});
 ipcMain.handle('lexicon:load', () => JSON.parse(fs.readFileSync(path.join(ROOT, 'data/lexicon/strongs.json'), 'utf8')));
 ipcMain.handle('bibles:list', () => JSON.parse(fs.readFileSync(path.join(BIBLE_DIR, 'index.json'), 'utf8')));
 ipcMain.handle('bibles:load', (_e, id) => {

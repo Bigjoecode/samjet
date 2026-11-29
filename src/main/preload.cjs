@@ -27,6 +27,7 @@ contextBridge.exposeInMainWorld('samjet', {
   makeQr: (text) => ipcRenderer.invoke('qr:make', text),
   pickMedia: () => ipcRenderer.invoke('media:pick'),
   loadLexicon: () => ipcRenderer.invoke('lexicon:load'),
+  loadInterlinear: (book) => ipcRenderer.invoke('interlinear:load', book),
   studio: {
     load: () => ipcRenderer.invoke('studio:load'),
     save: (data) => ipcRenderer.invoke('studio:save', data),

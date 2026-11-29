@@ -309,6 +309,7 @@ function goLive(slide, { quiet = false } = {}) {
   $('nextBtn').textContent = `${steps || 'Verse'} ›`;
   songs?.onLive(slide);
   slides?.onLive(slide);
+  if (!$('wordPane').hidden) words?.refresh();
   $('blackBtn').classList.toggle('on', slide.kind === 'black');
   // Clear scripture automatically after the time set in Settings.
   clearTimeout(autoClearTimer);

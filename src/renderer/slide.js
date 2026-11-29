@@ -8,7 +8,7 @@ export const mediaUrl = (name) => (location.protocol.startsWith('http') ? `/medi
 
 /** Applies a theme's colours, font, background and layout to a slide container. */
 export function applyTheme(container, look) {
-  container.classList.remove('theme-full', 'theme-lower-third', 'theme-green', 'at-top', 'no-box', 'no-shadow', 'align-left', 'see-through');
+  container.classList.remove('theme-full', 'theme-lower-third', 'theme-green', 'at-top', 'no-box', 'no-shadow', 'align-left', 'see-through', 'bg-motion', 'motion-flow', 'motion-aurora', 'motion-waves');
   const layout = themeLayout(look);
   container.classList.add('slide', layout === 'full' ? 'theme-full' : 'theme-lower-third');
   if (layout === 'top') container.classList.add('at-top');
@@ -21,6 +21,14 @@ export function applyTheme(container, look) {
   else if (bg.type === 'color') background = bg.color;
   else if (bg.type === 'image' && bg.image) background = `linear-gradient(rgba(0,0,0,${bg.dim}), rgba(0,0,0,${bg.dim})), url("${bg.image}") center / cover no-repeat, ${bg.color}`;
   else if (bg.type === 'video') background = bg.color;
+  else if (bg.type === 'motion') {
+    // Moving colour, drawn by the browser engine so it stays light on church PCs (see slide.css).
+    container.classList.add('bg-motion', `motion-${bg.motion}`);
+    container.style.setProperty('--m1', bg.color);
+    container.style.setProperty('--m2', bg.color2);
+    container.style.setProperty('--m3', bg.color3);
+    background = bg.motion === 'flow' ? `linear-gradient(125deg, ${bg.color}, ${bg.color3}, ${bg.color2}, ${bg.color3}, ${bg.color})` : bg.color;
+  }
   else background = `radial-gradient(120% 90% at 50% 0%, color-mix(in srgb, ${bg.color}, #3f6fff 45%), transparent 60%), linear-gradient(180deg, ${bg.color}, ${bg.color2} 85%)`;
   container.style.background = background;
   container.style.color = look.textColor;

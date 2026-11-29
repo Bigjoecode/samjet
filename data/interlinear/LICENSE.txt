@@ -1,0 +1,10 @@
+Greek and Hebrew words of each verse (data/interlinear/*.json)
+
+From STEPBible.org: Translators Amalgamated Greek NT (TAGNT) and Translators Amalgamated
+Hebrew OT (TAHOT), data created by www.STEPBible.org based on work at Tyndale House Cambridge,
+licensed CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
+https://github.com/STEPBible/STEPBible-Data
+
+Changes made by SAM Jet: reformatted to one file per book; only the words of the text the KJV
+was translated from are kept (Greek words marked "K"; Hebrew with the Qere readings); each word
+keeps its text, transliteration, English gloss and Strong's number.

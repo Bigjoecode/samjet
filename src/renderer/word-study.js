@@ -2,7 +2,6 @@
 // or opened when the preacher says "the Greek word here is ...".
 import { lookupWords, prepareLexicon, spokenWordStudy } from '../shared/lexicon.js';
 
-const STOP = new Set('that this with from unto them they their there which shall have hath were when what will your yours also into upon then than been said says even more over such some only made make every therefore because before after again'.split(' '));
 
 export function initWordStudy(ctx) {
   const { api, $, esc, toast, state } = ctx;
@@ -53,12 +52,31 @@ export function initWordStudy(ctx) {
   }
 
   // Words from the verse on screen, ready to look up with one click.
-  function renderVerseWords() {
+  // The verse on screen in the original Greek or Hebrew: each word with its
+  // English meaning. Clicking a word opens its Strong's entry.
+  const books = new Map();
+  let verseWords = [];
+  async function renderVerseWords() {
     const box = $('wordChips');
     const live = state.live.kind === 'verse' ? state.live : state.preview?.kind === 'verse' ? state.preview : null;
-    if (!live) { box.innerHTML = ''; return; }
-    const words = [...new Set(live.verses.map((v) => v.text).join(' ').toLowerCase().match(/[a-z]{4,}/g) || [])].filter((w) => !STOP.has(w) && !/(eth|est)$/.test(w)).slice(0, 14);
-    box.innerHTML = `<span class="hint-inline">${esc(live.reference)}:</span>` + words.map((w) => `<button type="button" class="chip" data-word="${esc(w)}">${esc(w)}</button>`).join('');
+    if (!live) { box.innerHTML = '<span class="hint-inline">Put a verse in Preview or on screen to see its Greek or Hebrew words here.</span>'; return; }
+    if (!books.has(live.bookIndex)) books.set(live.bookIndex, api.loadInterlinear(live.bookIndex).catch(() => ({})));
+    const book = await books.get(live.bookIndex);
+    const lang = live.bookIndex >= 39 ? 'Greek' : 'Hebrew';
+    verseWords = [];
+    const rows = [];
+    for (let v = live.verseStart; v <= Math.min(live.verseEnd, live.verseStart + 2); v++) {
+      const ws = book[`${live.chapter}:${v}`] || [];
+      rows.push(`<div class="il-verse">${live.verses.length > 1 ? `<sup>${v}</sup>` : ''}${ws
+        .map((w) => {
+          verseWords.push(w);
+          return `<button type="button" class="il-word" data-iw="${verseWords.length - 1}" title="${esc(w[1])}${w[3] ? ` · Strong's ${lang[0]}${w[3]}` : ''}"><span class="il-orig" lang="${lang === 'Greek' ? 'grc' : 'he'}">${esc(w[0])}</span><span class="il-gloss">${esc(w[2])}</span></button>`;
+        })
+        .join('')}</div>`);
+    }
+    box.innerHTML = verseWords.length
+      ? `<div class="il-head">${esc(live.reference)} in ${lang}. Click a word for its meaning.</div><div class="il ${lang === 'Hebrew' ? 'rtl' : ''}">${rows.join('')}</div>`
+      : `<span class="hint-inline">No ${lang} words found for ${esc(live.reference)}.</span>`;
   }
 
   $('wordSearch').addEventListener('input', () => {
@@ -67,13 +85,16 @@ export function initWordStudy(ctx) {
   });
   $('wordSearch').addEventListener('keydown', (e) => e.stopPropagation());
   $('wordLang').onchange = () => search($('wordSearch').value, { lang: $('wordLang').value || null });
-  $('wordChips').addEventListener('click', (e) => {
-    const w = e.target.closest('[data-word]')?.dataset.word;
-    if (!w) return;
-    $('wordSearch').value = w;
-    // The verse is in English, so find the Greek or Hebrew words translated that way.
+  $('wordChips').addEventListener('click', async (e) => {
+    const i = e.target.closest('[data-iw]')?.dataset.iw;
+    if (i == null) return;
+    const w = verseWords[+i];
     const live = state.live.kind === 'verse' ? state.live : state.preview;
-    search(w, { lang: live?.bookIndex >= 39 ? 'G' : 'H' });
+    const id = `${live?.bookIndex >= 39 ? 'G' : 'H'}${w[3]}`;
+    $('wordChips').querySelectorAll('.il-word').forEach((b) => b.classList.toggle('on', b.dataset.iw === i));
+    if (!w[3]) { toast(`“${w[2]}” has no Strong's entry`); return; }
+    $('wordSearch').value = id;
+    await search(id);
   });
   $('wordResults').addEventListener('click', (e) => {
     const li = e.target.closest('li[data-i]');

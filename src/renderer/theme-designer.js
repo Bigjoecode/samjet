@@ -259,8 +259,9 @@ export function initDesigner(ctx) {
     if (!el) {
       const bg = D.draft.background;
       html += `<h3>Theme</h3>${field('Name', `<input data-k="theme.name" value="${esc(D.draft.name)}" maxlength="40" />`)}
-        <h3>Background</h3>${seg('theme.background.type', bg.type, [['gradient', 'Gradient'], ['color', 'Colour'], ['image', 'Picture'], ['video', 'Video'], ['transparent', 'None', 'Transparent, for OBS']])}`;
-      if (bg.type !== 'transparent') html += `<div class="dz-row">${field('Colour', colourIn('theme.background.color', bg.color))}${bg.type === 'gradient' ? field('Fades to', colourIn('theme.background.color2', bg.color2)) : ''}</div>`;
+        <h3>Background</h3>${seg('theme.background.type', bg.type, [['gradient', 'Gradient'], ['color', 'Colour'], ['motion', 'Motion', 'Moving colour'], ['image', 'Picture'], ['video', 'Video'], ['transparent', 'None', 'Transparent, for OBS']])}`;
+      if (bg.type === 'motion') html += field('Movement', seg('theme.background.motion', bg.motion, [['flow', 'Flow'], ['aurora', 'Aurora'], ['waves', 'Waves']]));
+      if (bg.type !== 'transparent') html += `<div class="dz-row">${field('Colour', colourIn('theme.background.color', bg.color))}${bg.type === 'gradient' || bg.type === 'motion' ? field(bg.type === 'motion' ? 'Colour 2' : 'Fades to', colourIn('theme.background.color2', bg.color2)) : ''}${bg.type === 'motion' ? field('Colour 3', colourIn('theme.background.color3', bg.color3)) : ''}</div>`;
       if (bg.type === 'image') html += `<button type="button" class="btn ghost small" data-act="bgImage">Choose picture&hellip;</button>`;
       if (bg.type === 'video') html += `<button type="button" class="btn ghost small" data-act="bgVideo">${bg.video ? 'Change video' : 'Choose video'}&hellip;</button><p class="hint">MP4 or WebM, played muted on a loop. Keep it calm so the words stay easy to read.</p>`;
       if (bg.type === 'image' || bg.type === 'video') html += field(`Darken ${Math.round(bg.dim * 100)}%`, `<input type="range" data-k="theme.background.dimPct" min="0" max="90" step="5" value="${Math.round(bg.dim * 100)}" />`);
@@ -324,7 +325,7 @@ export function initDesigner(ctx) {
       if (lbl) lbl.textContent = `Darken ${raw}%`;
     } else if (k.startsWith('theme.')) {
       setPath(D.draft, k.slice(6), raw);
-      rerenderProps = k === 'theme.background.type';
+      rerenderProps = k === 'theme.background.type' || k === 'theme.background.motion';
       if (k === 'theme.background.type' && raw === 'image' && !D.draft.background.image) { await chooseBackground(); return; }
       if (k === 'theme.background.type' && raw === 'video' && !D.draft.background.video) { await chooseVideo(); return; }
     } else if (el) {

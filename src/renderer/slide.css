@@ -217,3 +217,25 @@ div.page-body { padding: 0; }
 .cv-placeholder { opacity: 0.45; font-style: italic; }
 .slide > video.bg-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 0; pointer-events: none; }
 .slide > :not(video) { z-index: 1; }
+
+/* ---------- motion backgrounds ---------- */
+.bg-motion.motion-flow { background-size: 400% 400% !important; animation: m-flow 24s ease-in-out infinite; }
+@keyframes m-flow { 0% { background-position: 0% 40%; } 50% { background-position: 100% 60%; } 100% { background-position: 0% 40%; } }
+.bg-motion.motion-aurora::before, .bg-motion.motion-waves::before {
+  content: ''; position: absolute; inset: -40%; z-index: 0; pointer-events: none; will-change: transform;
+}
+.bg-motion.motion-aurora::before {
+  background:
+    radial-gradient(40% 35% at 30% 35%, var(--m2), transparent 70%),
+    radial-gradient(35% 30% at 70% 60%, var(--m3), transparent 70%),
+    radial-gradient(30% 25% at 50% 80%, var(--m2), transparent 70%);
+  opacity: 0.75; filter: blur(4cqh);
+  animation: m-aurora 40s linear infinite;
+}
+@keyframes m-aurora { from { transform: rotate(0deg) scale(1); } 50% { transform: rotate(180deg) scale(1.15); } to { transform: rotate(360deg) scale(1); } }
+.bg-motion.motion-waves::before {
+  background: repeating-linear-gradient(115deg, transparent 0 6%, color-mix(in srgb, var(--m2) 55%, transparent) 9%, transparent 14%), linear-gradient(180deg, var(--m1), var(--m3));
+  animation: m-waves 30s ease-in-out infinite alternate;
+}
+@keyframes m-waves { from { transform: translateX(-8%) translateY(-3%); } to { transform: translateX(8%) translateY(3%); } }
+@media (prefers-reduced-motion: reduce) { .bg-motion, .bg-motion::before { animation-duration: 120s !important; } }

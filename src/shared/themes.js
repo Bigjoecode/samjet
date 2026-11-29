@@ -21,7 +21,7 @@ export const FONTS = {
 
 const BASE = {
   layout: 'full',
-  background: { type: 'gradient', color: '#0a1a3f', color2: '#05070c', image: '', video: '' },
+  background: { type: 'gradient', color: '#0a1a3f', color2: '#05070c', color3: '#1f4fd1', motion: 'flow', image: '', video: '' },
   font: 'serif',
   textColor: '#ffffff',
   accentColor: '#e2b64a',
@@ -37,6 +37,8 @@ export const BUILT_IN = [
   { ...BASE, id: 'lower-third', name: 'Lower third', builtIn: true, layout: 'lower-third', background: { ...BASE.background, type: 'color', color: '#000000' } },
   { ...BASE, id: 'green', name: 'Lower third on green (chroma key)', builtIn: true, layout: 'lower-third', background: { ...BASE.background, type: 'color', color: '#00b140' } },
   { ...BASE, id: 'stream', name: 'Livestream (transparent)', builtIn: true, layout: 'lower-third', background: { ...BASE.background, type: 'transparent' } },
+  { ...BASE, id: 'motion-dawn', name: 'Motion: Dawn', builtIn: true, font: 'sans', accentColor: '#ffd29a', background: { ...BASE.background, type: 'motion', motion: 'flow', color: '#3a0d02', color2: '#c2410c', color3: '#7c2d12' } },
+  { ...BASE, id: 'motion-deep', name: 'Motion: Deep blue', builtIn: true, background: { ...BASE.background, type: 'motion', motion: 'aurora', color: '#050b24', color2: '#1f4fd1', color3: '#0e7490' } },
   { ...BASE, id: 'clean', name: 'Clean white', builtIn: true, font: 'sans', textColor: '#111111', accentColor: '#1f4fd1', shadow: false, background: { ...BASE.background, type: 'color', color: '#ffffff' } },
 ];
 
@@ -51,7 +53,9 @@ export function normalizeTheme(t = {}) {
     ...t,
     layout: ['full', 'lower-third', 'top'].includes(t.layout) ? t.layout : BASE.layout,
     background: {
-      type: ['gradient', 'color', 'image', 'video', 'transparent'].includes(bg.type) ? bg.type : 'gradient',
+      type: ['gradient', 'color', 'motion', 'image', 'video', 'transparent'].includes(bg.type) ? bg.type : 'gradient',
+      color3: colour(bg.color3, BASE.background.color3),
+      motion: ['flow', 'aurora', 'waves'].includes(bg.motion) ? bg.motion : 'flow',
       color: colour(bg.color, BASE.background.color),
       color2: colour(bg.color2, BASE.background.color2),
       image: typeof bg.image === 'string' ? bg.image : '',
