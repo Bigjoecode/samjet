@@ -1,0 +1,44 @@
+[
+  {
+    "id": "KJV",
+    "name": "King James Version",
+    "year": 1769,
+    "license": "Public domain"
+  },
+  {
+    "id": "BSB",
+    "name": "Berean Standard Bible",
+    "year": 2022,
+    "license": "Public domain"
+  },
+  {
+    "id": "ASV",
+    "name": "American Standard Version",
+    "year": 1901,
+    "license": "Public domain"
+  },
+  {
+    "id": "BBE",
+    "name": "Bible in Basic English",
+    "year": 1965,
+    "license": "Public domain"
+  },
+  {
+    "id": "YLT",
+    "name": "Young's Literal Translation",
+    "year": 1898,
+    "license": "Public domain"
+  },
+  {
+    "id": "Darby",
+    "name": "Darby Bible",
+    "year": 1890,
+    "license": "Public domain"
+  },
+  {
+    "id": "Webster",
+    "name": "Webster's Bible",
+    "year": 1833,
+    "license": "Public domain"
+  }
+]

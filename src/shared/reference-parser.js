@@ -1,0 +1,198 @@
+// Finds Bible references in typed searches and in live sermon transcripts.
+//
+//   findReferences('turn with me to John three sixteen', { mode: 'transcript' })
+//   -> [{ bookIndex: 42, book: 'John', chapter: 3, verseStart: 16, verseEnd: 16, confidence: 85, ... }]
+//
+// mode 'search' accepts short abbreviations ("jn 3:16", "1 cor 13").
+// mode 'transcript' only accepts names people actually say, so ordinary words like
+// "is" or "am" are not mistaken for Isaiah or Amos.
+
+import { BOOKS } from './books.js';
+
+// ---------- spoken numbers -> digits ----------
+
+const UNITS = {
+  zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9,
+  ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16,
+  seventeen: 17, eighteen: 18, nineteen: 19,
+};
+const TENS = { twenty: 20, thirty: 30, forty: 40, fourty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 };
+
+/** Replace spoken numbers ("one hundred and nineteen", "twenty-one") with digits. */
+export function wordsToDigits(text) {
+  const tokens = text.split(/(\s+|-)/);
+  const out = [];
+  let i = 0;
+  const word = (k) => (tokens[k] || '').toLowerCase().replace(/[.,;:!?]$/, '');
+  const isSep = (k) => /^(\s+|-)$/.test(tokens[k] || '');
+  const nextWord = (k) => { let j = k + 1; while (j < tokens.length && isSep(j)) j++; return j; };
+
+  while (i < tokens.length) {
+    const w = word(i);
+    if (!(w in UNITS) && !(w in TENS) && w !== 'hundred') { out.push(tokens[i]); i++; continue; }
+    let value = 0;
+    let lastIdx = i;
+    let j = i;
+    let stage = 'start'; // start -> (hundred) -> tens -> units
+    while (j < tokens.length) {
+      const cw = word(j);
+      if (cw in UNITS && (stage === 'start' || stage === 'hundred' || (stage === 'tens' && UNITS[cw] < 10 && UNITS[cw] > 0))) {
+        if (stage === 'start') {
+          // "one hundred" keeps going; otherwise a lone unit ends the number
+          const n = nextWord(j);
+          if (word(n) === 'hundred') { value = UNITS[cw] * 100; stage = 'hundred'; lastIdx = n; j = nextWord(n); continue; }
+        }
+        value += UNITS[cw]; lastIdx = j; stage = 'units'; break;
+      } else if (cw in TENS && (stage === 'start' || stage === 'hundred')) {
+        value += TENS[cw]; lastIdx = j; stage = 'tens'; j = nextWord(j); continue;
+      } else if (cw === 'hundred' && stage === 'start') {
+        value = 100; lastIdx = j; stage = 'hundred'; j = nextWord(j); continue;
+      } else if (cw === 'and' && stage === 'hundred') {
+        const n = nextWord(j);
+        if (word(n) in UNITS || word(n) in TENS) { j = n; continue; }
+        break;
+      } else break;
+    }
+    const trail = (tokens[lastIdx] || '').match(/[.,;:!?]$/);
+    out.push(String(value) + (trail ? trail[0] : ''));
+    i = lastIdx + 1;
+  }
+  return out.join('');
+}
+
+// ---------- book name matching ----------
+
+const PREFIX_FORMS = {
+  1: ['1', '1st', 'first', 'i'],
+  2: ['2', '2nd', 'second', 'ii'],
+  3: ['3', '3rd', 'third', 'iii'],
+};
+// Names that are also common words or very short: only allowed when typed into search.
+const SEARCH_ONLY = new Set(['is', 'am', 'ac', 'co', 're', 'la', 'ho', 'ex', 'ge', 'pe', 'jo', 'ti', 'es', 'ob', 'mr', 'na', 'pr', 'ch', 'sa', 'le', 'nu', 'ru', 'da', 'ro', 'ga', 'pp', 'th', 'pt', 'jd', 'rv', 'sm', 'ml', 'mc', 'hg', 'hb', 'zp', 'zc', 'jl', 'jr', 'je', 'ne', 'dt', 'dn', 'ec', 'ps', 'mt', 'mk', 'lk', 'jn', 'jb', 'gn', 'lv', 'nm', 'pr', 'kin', 'tit', 'act', 'col', 'mar', 'jon', 'can', 'song', 'songs', 'num', 'pro', 'mic', 'hos', 'am', 'rom', 'gal', 'eph', 'phil', 'heb', 'jas', 'rev', 'ki', 'jos', 'est', 'job', 'sos']);
+const KEEP_IN_TRANSCRIPT = new Set(['job', 'psalm', 'psalms', 'proverb', 'song of songs', 'song of solomon', 'acts', 'mark']);
+
+function escapeRe(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+
+function buildBookTable(mode) {
+  const entries = []; // { form, bookIndex }
+  BOOKS.forEach((b, bookIndex) => {
+    for (const alias of b.aliases) {
+      const allowed = mode === 'search' || KEEP_IN_TRANSCRIPT.has(alias) || (!SEARCH_ONLY.has(alias) && alias.length >= 4);
+      if (!allowed) continue;
+      if (b.num) {
+        for (const p of PREFIX_FORMS[b.num]) {
+          // Roman "i john" etc. only with a full name, so "I am" or "I Sam" in speech stay safe
+          if (/^i+$/.test(p) && (alias.length < 4 || mode === 'transcript')) continue;
+          entries.push({ form: `${p} ${alias}`, bookIndex });
+          if (/^\d$/.test(p) && mode === 'search') entries.push({ form: `${p}${alias}`, bookIndex });
+        }
+      } else {
+        entries.push({ form: alias, bookIndex });
+      }
+    }
+  });
+  // Longest first so "1 john" wins over "john" and "song of solomon" over "song".
+  entries.sort((a, b) => b.form.length - a.form.length);
+  const lookup = new Map();
+  for (const e of entries) if (!lookup.has(e.form)) lookup.set(e.form, e.bookIndex);
+  const alternation = [...lookup.keys()].map((f) => escapeRe(f).replace(/ /g, '\\s+')).join('|');
+  return { lookup, alternation };
+}
+
+const TABLES = { search: buildBookTable('search'), transcript: buildBookTable('transcript') };
+
+const NUM = '(\\d{1,3})';
+const RANGE = `(?:\\s*(?:-|–|—|to|through|thru|and|&)\\s*(?:verses?\\s*)?${NUM}(?!\\s*:))?`;
+
+function refRegex(alternation) {
+  return new RegExp(
+    `(?<![a-z])(${alternation})\\.?` +
+      `\\s*(?:,\\s*)?(?:chapter\\s*)?${NUM}` +
+      `(?:` +
+        `\\s*[:.]\\s*${NUM}` + // John 3:16
+        `|\\s*,?\\s*(?:verses?|vv?\\.?|vs\\.?)\\s*${NUM}` + // John 3 verse 16
+        `|\\s+${NUM}(?![\\d:])` + // John 3 16 (spoken numbers)
+      `)?` +
+      RANGE +
+      `(?![a-z])`,
+    'gi'
+  );
+}
+const REGEX = { search: refRegex(TABLES.search.alternation), transcript: refRegex(TABLES.transcript.alternation) };
+const RELATIVE_RE = new RegExp(`(?<![a-z])(?:(?:chapter\\s*${NUM}\\s*,?\\s*)?verses?|vv?\\.)\\s*${NUM}${RANGE}(?![a-z])`, 'gi');
+
+// ---------- main API ----------
+
+/**
+ * @param {string} text
+ * @param {object} [opts]
+ * @param {'search'|'transcript'} [opts.mode='search']
+ * @param {number[][]} [opts.counts] verse counts: counts[bookIndex][chapterIndex]; references that don't exist are dropped
+ * @param {object} [opts.lastRef] previous reference, so "verse 17" on its own follows on from it
+ */
+export function findReferences(text, opts = {}) {
+  const mode = opts.mode || 'search';
+  const { lookup } = TABLES[mode];
+  const normalized = wordsToDigits(text).toLowerCase().replace(/[’']/g, "'");
+  const results = [];
+  const taken = [];
+
+  for (const m of normalized.matchAll(REGEX[mode])) {
+    const form = m[1].replace(/\s+/g, ' ').toLowerCase();
+    const bookIndex = lookup.get(form);
+    if (bookIndex === undefined) continue;
+    const chapter = +m[2];
+    const verse = m[3] || m[4] || m[5];
+    const verseStart = verse ? +verse : null;
+    let verseEnd = m[6] ? +m[6] : verseStart;
+    let confidence;
+    if (m[3]) confidence = 98;
+    else if (m[4]) confidence = 95;
+    else if (m[5]) confidence = 85;
+    else if (mode === 'search') confidence = 75;
+    else if (/chapter/.test(m[0]) || BOOKS[bookIndex].name === 'Psalms') confidence = 60;
+    else continue; // "Mark 1" alone in speech is too often not a reference
+    if (verseStart === null && m[6]) { verseEnd = null; } // "Psalm 23 and 24": treat as chapter only
+    const ref = validate({ bookIndex, chapter, verseStart, verseEnd, confidence, kind: verseStart ? 'verse' : 'chapter', match: m[0], index: m.index }, opts.counts);
+    if (ref) { results.push(ref); taken.push([m.index, m.index + m[0].length]); }
+  }
+
+  if (mode === 'transcript' && (opts.lastRef || results.length)) {
+    for (const m of normalized.matchAll(RELATIVE_RE)) {
+      if (taken.some(([a, b]) => m.index < b && m.index + m[0].length > a)) continue;
+      const base = [...results].reverse().find((r) => r.index < m.index) || opts.lastRef;
+      if (!base) continue;
+      const chapter = m[1] ? +m[1] : base.chapter;
+      const verseStart = +m[2];
+      const verseEnd = m[3] ? +m[3] : verseStart;
+      const ref = validate({ bookIndex: base.bookIndex, chapter, verseStart, verseEnd, confidence: 75, kind: 'follow-on', match: m[0], index: m.index }, opts.counts);
+      if (ref) results.push(ref);
+    }
+    results.sort((a, b) => a.index - b.index);
+  }
+  return results;
+}
+
+function validate(ref, counts) {
+  if (ref.chapter < 1) return null;
+  if (ref.verseStart !== null && ref.verseStart < 1) return null;
+  if (ref.verseEnd !== null && ref.verseStart !== null && ref.verseEnd < ref.verseStart) ref.verseEnd = ref.verseStart;
+  if (counts) {
+    const chapters = counts[ref.bookIndex];
+    if (!chapters || ref.chapter > chapters.length) return null;
+    const max = chapters[ref.chapter - 1];
+    if (ref.verseStart !== null) {
+      if (ref.verseStart > max) return null;
+      if (ref.verseEnd > max) ref.verseEnd = max;
+    }
+  }
+  return { ...ref, book: BOOKS[ref.bookIndex].name, label: formatReference(ref) };
+}
+
+/** "John 3:16-17", "Psalms 23" */
+export function formatReference({ bookIndex, chapter, verseStart, verseEnd }) {
+  const name = BOOKS[bookIndex].name;
+  if (verseStart == null) return `${name} ${chapter}`;
+  if (verseEnd == null || verseEnd === verseStart) return `${name} ${chapter}:${verseStart}`;
+  return `${name} ${chapter}:${verseStart}-${verseEnd}`;
+}

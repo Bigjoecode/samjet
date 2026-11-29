@@ -1,0 +1,74 @@
+// Helpers over a loaded translation: { id, name, books: [chapter[verse text]] }.
+import { BOOKS } from './books.js';
+import { findReferences, formatReference } from './reference-parser.js';
+
+export function verseCounts(bible) {
+  return bible.books.map((chapters) => chapters.map((verses) => verses.length));
+}
+
+/** The verses for a reference. A chapter-only reference returns the whole chapter. */
+export function getPassage(bible, ref) {
+  const chapter = bible.books[ref.bookIndex]?.[ref.chapter - 1];
+  if (!chapter) return null;
+  const start = ref.verseStart ?? 1;
+  const end = ref.verseStart == null ? chapter.length : Math.min(ref.verseEnd ?? start, chapter.length);
+  const verses = [];
+  for (let n = start; n <= end; n++) verses.push({ n, text: chapter[n - 1] });
+  return {
+    kind: 'verse',
+    bookIndex: ref.bookIndex,
+    chapter: ref.chapter,
+    verseStart: start,
+    verseEnd: end,
+    reference: formatReference({ ...ref, verseStart: start, verseEnd: end }),
+    translation: bible.id,
+    verses,
+  };
+}
+
+/** Move a single-verse passage forward or back, crossing chapters. */
+export function stepPassage(bible, passage, delta) {
+  let { bookIndex, chapter } = passage;
+  let verse = (delta > 0 ? passage.verseEnd : passage.verseStart) + delta;
+  const book = bible.books[bookIndex];
+  if (verse < 1) {
+    if (chapter === 1) return null;
+    chapter -= 1;
+    verse = book[chapter - 1].length;
+  } else if (verse > book[chapter - 1].length) {
+    if (chapter === book.length) return null;
+    chapter += 1;
+    verse = 1;
+  }
+  return getPassage(bible, { bookIndex, chapter, verseStart: verse, verseEnd: verse });
+}
+
+/**
+ * Operator search box. A reference ("jn 3:16") goes straight to it; anything else
+ * searches the words of the current translation.
+ */
+export function search(bible, query, limit = 60) {
+  const q = query.trim();
+  if (!q) return [];
+  const refs = findReferences(q, { mode: 'search', counts: verseCounts(bible) });
+  if (refs.length) return refs.map((r) => getPassage(bible, r)).filter(Boolean);
+
+  const words = q.toLowerCase().replace(/[^a-z0-9' ]/g, ' ').split(/\s+/).filter(Boolean);
+  if (!words.length) return [];
+  const phrase = words.join(' ');
+  const hits = [];
+  bible.books.forEach((chapters, bookIndex) =>
+    chapters.forEach((verses, ci) =>
+      verses.forEach((text, vi) => {
+        const t = text.toLowerCase();
+        if (!words.every((w) => t.includes(w))) return;
+        const score = t.includes(phrase) ? 2 : 1;
+        hits.push({ score, bookIndex, chapter: ci + 1, verseStart: vi + 1, verseEnd: vi + 1 });
+      })
+    )
+  );
+  hits.sort((a, b) => b.score - a.score);
+  return hits.slice(0, limit).map((h) => getPassage(bible, h));
+}
+
+export { BOOKS };

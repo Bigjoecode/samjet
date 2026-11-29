@@ -1,0 +1,64 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { findReferences, wordsToDigits, formatReference } from '../src/shared/reference-parser.js';
+
+const kjv = JSON.parse(fs.readFileSync(new URL('../data/bibles/KJV.json', import.meta.url)));
+const counts = kjv.books.map((b) => b.map((c) => c.length));
+
+const labels = (text, opts = {}) => findReferences(text, { counts, ...opts }).map((r) => r.label);
+const spoken = (text, opts = {}) => labels(text, { mode: 'transcript', ...opts });
+
+test('spoken numbers become digits', () => {
+  assert.equal(wordsToDigits('John three sixteen'), 'John 3 16');
+  assert.equal(wordsToDigits('Psalm one hundred and nineteen verse one hundred and five'), 'Psalm 119 verse 105');
+  assert.equal(wordsToDigits('chapter twenty-one verse twenty three'), 'chapter 21 verse 23');
+  assert.equal(wordsToDigits('verses sixteen and seventeen.'), 'verses 16 and 17.');
+});
+
+test('typed references in search', () => {
+  assert.deepEqual(labels('John 3:16'), ['John 3:16']);
+  assert.deepEqual(labels('jn 3.16'), ['John 3:16']);
+  assert.deepEqual(labels('1 cor 13:4-7'), ['1 Corinthians 13:4-7']);
+  assert.deepEqual(labels('1cor 13'), ['1 Corinthians 13']);
+  assert.deepEqual(labels('ps 23'), ['Psalms 23']);
+  assert.deepEqual(labels('Rev 21 4'), ['Revelation 21:4']);
+  assert.deepEqual(labels('song of solomon 2:4'), ['Song of Solomon 2:4']);
+  assert.deepEqual(labels('III John 1:2'), ['3 John 1:2']);
+  assert.deepEqual(labels('Gen 1:1; Heb 11:1'), ['Genesis 1:1', 'Hebrews 11:1']);
+});
+
+test('spoken references in a transcript', () => {
+  assert.deepEqual(spoken('turn with me to John chapter three verse sixteen'), ['John 3:16']);
+  assert.deepEqual(spoken('the Bible says in Romans 8:28 that all things'), ['Romans 8:28']);
+  assert.deepEqual(spoken('first Corinthians thirteen verse four to seven'), ['1 Corinthians 13:4-7']);
+  assert.deepEqual(spoken('second Timothy one seven'), ['2 Timothy 1:7']);
+  assert.deepEqual(spoken('Psalm twenty three'), ['Psalms 23']);
+  assert.deepEqual(spoken('Philippians 4 13 says I can do all things'), ['Philippians 4:13']);
+  assert.deepEqual(spoken('look at Isaiah 53, verse 5 and 6'), ['Isaiah 53:5-6']);
+});
+
+test('follow-on verses use the last reference', () => {
+  const last = findReferences('John 3:16', { counts })[0];
+  assert.deepEqual(spoken('and verse seventeen says', { lastRef: last }), ['John 3:17']);
+  assert.deepEqual(spoken('John 3 16. Now verse 18'), ['John 3:16', 'John 3:18']);
+  assert.deepEqual(spoken('verse 4', {}), []); // nothing to follow on from
+});
+
+test('ordinary speech is not mistaken for scripture', () => {
+  assert.deepEqual(spoken('it is 3 o clock and I am 2 minutes late'), []);
+  assert.deepEqual(spoken('mark my words, I have 1 thing to say'), []);
+  assert.deepEqual(spoken('John said 3 things to me'), []);
+  assert.deepEqual(spoken('my job 3 years ago'), []);
+});
+
+test('references that do not exist are dropped', () => {
+  assert.deepEqual(labels('John 22:1'), []);
+  assert.deepEqual(labels('Jude 1:40'), []);
+  assert.deepEqual(labels('Psalm 117:1-10'), ['Psalms 117:1-2']);
+});
+
+test('formatReference', () => {
+  assert.equal(formatReference({ bookIndex: 42, chapter: 3, verseStart: 16, verseEnd: 18 }), 'John 3:16-18');
+  assert.equal(formatReference({ bookIndex: 18, chapter: 23, verseStart: null, verseEnd: null }), 'Psalms 23');
+});
