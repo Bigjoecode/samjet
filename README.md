@@ -7,7 +7,7 @@ SAM Jet listens to the sermon and spots Bible references as the preacher says th
 ## Help and updates
 
 - **Help:** press `F1` (or Settings → *Help guide*) for this guide inside SAM Jet, with a search box.
-- **Updates:** when a new version is out, a gold **Update** button appears. On Windows it downloads the update while you keep working, then shows **Restart**: press it after the service (or the update installs when SAM Jet closes). On a Mac it opens the download page.
+- **Updates:** each time SAM Jet opens (and every two hours while it runs) it checks for a new version. On Windows the update downloads by itself in the background; then the gold button shows **Restart**: press it, or simply close and reopen SAM Jet, and the new version is there, with the screens reopened. On a Mac a gold **Update** button opens the download page. Settings → *Updates* can turn the check off.
 
 ## Getting started
 
@@ -220,7 +220,7 @@ Push a version tag and GitHub Actions builds the Windows and Mac installers and 
 git tag v0.2.0 && git push origin v0.2.0
 ```
 
-The tag sets the version inside the installers, and the release includes `latest.yml`, so SAM Jet on Windows can download and install it itself. SAM Jet checks the newest release once a day (Settings → *Updates*, which can be turned off). When a newer version is out, an **Update** button appears in the top bar and opens the release page. Only GitHub's public release information is fetched; nothing about the church is sent.
+The tag sets the version inside the installers, and the release includes `latest.yml`, so SAM Jet on Windows can download and install it itself. SAM Jet checks for the newest release each time it opens and every two hours (Settings → *Updates* can turn this off). On Windows it downloads and installs it on the next restart; on a Mac the **Update** button opens the release page. Only GitHub's public release information is fetched; nothing about the church is sent.
 
 The code is laid out like this:
 
