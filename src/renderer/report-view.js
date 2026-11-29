@@ -26,16 +26,19 @@ export function initReport(ctx) {
     const r = report;
     const sec = (title, items, fmt) => (items.length ? `<section><h3>${esc(title)} <small>${items.length}</small></h3><ul>${items.map((x) => `<li>${fmt(x)}</li>`).join('')}</ul></section>` : '');
     const q = r.requests;
-    const empty = !r.timeline.length && !r.parts.length;
+    const empty = !r.timeline.length && !r.parts.length && !r.attendance;
     $('reportBody').innerHTML = empty
       ? '<p class="empty">Nothing went on screen this day. The report fills in by itself as you run a service.</p>'
       : `<div class="report-stats">
           <div><b>${r.start ? `${time(r.start)}–${time(r.end)}` : '–'}</b>on screen</div>
           <div><b>${r.scriptures.length}</b>scriptures</div>
+          <div><b>${r.attendance ? r.attendance.total : '–'}</b>in church</div>
           <div><b>${r.songs.length}</b>songs</div>
           <div><b>${r.listeningMinutes ? `${r.listeningMinutes} min` : '–'}</b>live listening</div>
-          <div><b>${q.prayer + q.question + q.testimony}</b>from phones</div>
         </div>
+        ${r.attendance ? `<section><h3>Attendance <small>${r.attendance.total}</small></h3><p>Men ${r.attendance.men} · Women ${r.attendance.women} · Children ${r.attendance.children}</p>
+          ${r.attendance.firstTimers.length ? `<p><b>First timers (${r.attendance.firstTimers.length}):</b> ${r.attendance.firstTimers.map((f) => esc(f.name) + (f.from ? ` <span class="hint-inline">${esc(f.from)}</span>` : '')).join(', ')}</p>
+          <button type="button" id="welcomeSlide" class="btn gold small">Welcome them on screen</button>` : ''}</section>` : ''}
         ${r.parts.length ? `<section><h3>Order of service</h3><table class="report-parts"><tr><th>Started</th><th>Part</th><th>Planned</th><th>Took</th></tr>${r.parts.map((p) => `<tr><td>${time(p.at)}</td><td>${esc(p.label)}</td><td>${p.planned ? `${p.planned} min` : ''}</td><td class="${p.actual != null && p.planned && p.actual > p.planned + 2 ? 'over' : ''}">${p.actual != null ? `${p.actual} min` : ''}</td></tr>`).join('')}</table></section>` : ''}
         <div class="report-cols">
           ${sec('Speakers', r.speakers, (s) => `${esc(s.name)}${s.role ? ` <span class="hint-inline">${esc(s.role)}</span>` : ''}`)}
@@ -48,6 +51,7 @@ export function initReport(ctx) {
         </div>
         ${q.prayer + q.question + q.testimony ? `<p class="hint">From members’ phones: ${plural(q.prayer, 'prayer request')}, ${plural(q.question, 'question')}, ${q.testimony === 1 ? '1 testimony' : `${q.testimony} testimonies`} (see the Inbox).</p>` : ''}`;
     for (const id of ['reportCopy', 'reportPdf', 'reportDelete']) $(id).disabled = empty;
+    if ($('welcomeSlide')) $('welcomeSlide').onclick = () => { ctx.welcome(r.attendance.firstTimers); $('reportDialog').close(); };
     $('reportDelete').textContent = 'Delete this day';
   }
 

@@ -56,3 +56,15 @@ test('stepping through a song or deck is logged once', () => {
   assert.equal(dayKey(t0), '2026-11-29');
   assert.equal(buildReport([]).day, null);
 });
+
+import { normalizeAttendance } from '../src/shared/service-report.js';
+
+test("the ushers' attendance goes into the report", () => {
+  const a = normalizeAttendance({ men: '40', women: 55.4, children: -3, firstTimers: [{ name: ' Ada Obi ', from: 'Enugu' }, { name: '' }, { phone: '0803' }] });
+  assert.deepEqual(a, { men: 40, women: 55, children: 0, firstTimers: [{ name: 'Ada Obi', from: 'Enugu' }], total: 95 });
+  const r = buildReport([...log, { at: min(20), kind: 'attendance', men: 10, women: 12, children: 3, firstTimers: [] }, { at: min(40), kind: 'attendance', ...a }]);
+  assert.equal(r.attendance.total, 95);
+  assert.ok(!r.timeline.some((e) => e.kind === 'attendance'));
+  assert.match(reportText(r), /Attendance: 95 \(men 40, women 55, children 0\)\nFirst timers \(1\): Ada Obi \(Enugu\)/);
+  assert.equal(buildReport(log).attendance, null);
+});

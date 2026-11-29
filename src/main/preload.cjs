@@ -33,6 +33,8 @@ contextBridge.exposeInMainWorld('samjet', {
   makeQr: (text) => ipcRenderer.invoke('qr:make', text),
   pickMedia: () => ipcRenderer.invoke('media:pick'),
   checkUpdate: () => ipcRenderer.invoke('update:check'),
+  captureSlide: (slide, save) => ipcRenderer.invoke('capture:slide', { slide, save }),
+  saveAttendance: (d) => ipcRenderer.invoke('ushers:save', d),
   openUpdate: (url) => ipcRenderer.invoke('update:open', url),
   report: {
     log: (day, entry) => ipcRenderer.invoke('report:log', { day, entry }),
@@ -91,7 +93,7 @@ contextBridge.exposeInMainWorld('samjet', {
     exportUsage: (csv) => ipcRenderer.invoke('songs:exportUsage', csv),
   },
   on: (channel, fn) => {
-    const allowed = ['output:media', 'output:next', 'output:stagemsg', 'requests:new', 'studio:chunk', 'print:deck', 'remote:command', 'output:alert', 'output:show', 'output:settings', 'output:timer', 'output:state', 'stage:state', 'displays:changed'];
+    const allowed = ['ushers:update', 'output:media', 'output:next', 'output:stagemsg', 'requests:new', 'studio:chunk', 'print:deck', 'remote:command', 'output:alert', 'output:show', 'output:settings', 'output:timer', 'output:state', 'stage:state', 'displays:changed'];
     if (!allowed.includes(channel)) return;
     ipcRenderer.on(channel, (_e, data) => fn(data));
   },

@@ -887,6 +887,29 @@ api.on('remote:command', (msg) => {
   else if (cmd === 'planitem' && Number.isInteger(msg.i)) plan?.start(msg.i);
 });
 
+// ---------- ushers: attendance and first timers ----------
+
+function welcomeFirstTimers(list) {
+  if (!list?.length) return toast('No first timers yet. Ushers add them on their phones (Outputs → Phones).');
+  const church = state.settings.churchName || 'Salvation Gospel Mission International';
+  goLive({ kind: 'page', layout: 'text', title: list.length === 1 ? 'Welcome to our first timer' : 'Welcome to our first timers', lines: list.map((f) => f.name + (f.from ? ` (${f.from})` : '')), reference: 'Welcome first timers', notes: `We are glad you are here at ${church}.` });
+  toast('The welcome is on screen');
+}
+api.on('ushers:update', (a) => toast(`Ushers: ${a.total} in church${a.firstTimers.length ? `, ${a.firstTimers.length} first timer${a.firstTimers.length === 1 ? '' : 's'}` : ''}`));
+
+// ---------- the screen as a picture ----------
+
+$('pictureBtn').onclick = () => { $('picturePanel').hidden = !$('picturePanel').hidden; };
+async function capture(save) {
+  if (['blank', 'black'].includes(state.live.kind)) return toast('Put something on screen first');
+  $('picturePanel').hidden = true;
+  const r = await api.captureSlide(state.live, save);
+  if (r?.copied) toast('Copied the picture. Paste it into WhatsApp, an email or a flyer.');
+  if (r?.saved) toast(`Saved ${r.saved}`);
+}
+$('pictureCopy').onclick = () => capture(false);
+$('pictureSave').onclick = () => capture(true);
+
 // ---------- updates ----------
 
 let update = null;
@@ -1342,7 +1365,7 @@ function stopCountdown() {
 }
 slides = await initSlides({ api, $, esc, toast, state, goLive, showTab, startCountdown, stopCountdown, applySettings });
 media = await initMedia({ api, $, esc, toast, state, goLive, logEntry, applySettings });
-initReport({ api, $, esc, toast, state, inbox: () => inbox });
+initReport({ api, $, esc, toast, state, inbox: () => inbox, welcome: welcomeFirstTimers });
 await initOutputs({ api, $, esc, toast, state, applySettings, onStageState, goLive });
 initDesigner({ api, $, esc, toast, state, applySettings });
 words = initWordStudy({ api, $, esc, toast, state, goLive, addToQueue, showPane });
