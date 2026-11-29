@@ -9,7 +9,7 @@ import { createRequire } from 'node:module';
 import { createHub, publicSettings } from './hub.js';
 import { checkBackup, makeBackup, restoreBackup, writeAuto } from './backup.js';
 import { buildSite } from '../shared/site-export.js';
-import { generate as studioGenerate, cancel as studioCancel, findVerses, translateLive } from './studio.js';
+import { generate as studioGenerate, cancel as studioCancel, findVerses, translateLive, findAllusions } from './studio.js';
 import { deckToPptx, easyWorshipSongs, findEasyWorship, pptxPages, readBibleFile, songFilesIn, songFromFile } from './importers.js';
 import { layoutBible, suggestId } from '../shared/bible-import.js';
 import { findReferences } from '../shared/reference-parser.js';
@@ -309,6 +309,11 @@ ipcMain.handle('studio:translateLive', async (_e, { text, language }) => {
   return translateLive({ apiKey, text, language: String(language).slice(0, 40) });
 });
 ipcMain.on('output:words', (_e, w) => hub.words(w));
+ipcMain.handle('studio:findAllusions', async (_e, { text, recent }) => {
+  const apiKey = readSettings().anthropicKey;
+  if (!apiKey) return [];
+  return findAllusions({ apiKey, text, recent: Array.isArray(recent) ? recent.map(String) : [] });
+});
 ipcMain.handle('studio:findVerses', async (_e, topic) => {
   const apiKey = readSettings().anthropicKey;
   if (!apiKey) throw new Error('Add an Anthropic API key in Settings to find verses with AI.');

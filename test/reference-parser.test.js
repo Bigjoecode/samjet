@@ -69,3 +69,43 @@ test('references as Deepgram writes them, with a comma', () => {
   assert.deepEqual(spoken('Please turn with me to Romans chapter eight, verse 28.'), ['Romans 8:28']);
   assert.deepEqual(labels('1 cor 13, 4-7'), ['1 Corinthians 13:4-7']);
 });
+
+import { correctBookName } from '../src/shared/reference-parser.js';
+
+test('typed book names forgive spelling mistakes', () => {
+  const first = (q) => findReferences(q, { mode: 'search' })[0];
+  assert.equal(first('mattew 5').label, 'Matthew 5');
+  assert.equal(first('mattew 5').corrected, 'Matthew');
+  assert.equal(first('galations 2:20').label, 'Galatians 2:20');
+  assert.equal(first('phillipians 4:13').label, 'Philippians 4:13');
+  assert.equal(first('jhon 3:16').label, 'John 3:16');
+  assert.equal(first('1 corintians 13:4').label, '1 Corinthians 13:4');
+  assert.equal(first('revelations 21').label, 'Revelation 21');
+  assert.equal(first('John 3:16').corrected, undefined); // right already
+  assert.equal(correctBookName('hello world'), null); // nothing close
+  // Speech is never "corrected", so ordinary words don't become books.
+  assert.deepEqual(findReferences('the mattew 5 thing', { mode: 'transcript' }), []);
+});
+
+import { pendingContext } from '../src/shared/reference-parser.js';
+
+test('a reference split by a pause: "James 1." then "verse 5"', () => {
+  const t = (text, lastRef) => findReferences(text, { mode: 'transcript', lastRef }).map((r) => r.label);
+  // Line 1 ends with a book and chapter: nothing shown, but it is remembered.
+  assert.deepEqual(t('Turn with me to James 1.'), []);
+  const pending = pendingContext('Turn with me to James 1.');
+  assert.equal(pending.chapter, 1);
+  // Line 2 finishes it.
+  assert.deepEqual(t('Verse 5.', pending), ['James 1:5']);
+  assert.deepEqual(t('verses five to six', pending), ['James 1:5-6']);
+  // A book alone, then "chapter 1 verse 5".
+  const bookOnly = pendingContext('Let us go to the book of James.');
+  assert.equal(bookOnly.chapter, null);
+  assert.deepEqual(t('Chapter one verse five.', bookOnly), ['James 1:5']);
+  assert.deepEqual(t('verse five', bookOnly), []); // which chapter? not known
+  // A full stop between chapter and verse, in one line.
+  assert.deepEqual(t('James 1. Verse 5.'), ['James 1:5']);
+  // Only the end of a line counts, and ordinary words are not books.
+  assert.equal(pendingContext('James 1 verse 5 says ask for wisdom'), null);
+  assert.equal(pendingContext('I went to the market.'), null);
+});

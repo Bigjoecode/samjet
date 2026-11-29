@@ -1,5 +1,5 @@
 import { search, getPassage, stepPassage, splitPassage, verseCounts, chapterPassage, BOOKS } from '../shared/bible.js';
-import { findReferences } from '../shared/reference-parser.js';
+import { findReferences, pendingContext } from '../shared/reference-parser.js';
 import { voiceCommands } from '../shared/voice-commands.js';
 import { suggestExcerpts } from '../shared/excerpts.js';
 import { renderSlide } from './slide.js';
@@ -541,7 +541,13 @@ let interimEl = null;
 
 function handleSpeech({ text, isFinal }) {
   transcriptEl.querySelector('.empty')?.remove();
-  const refs = isFinal ? findReferences(text, { mode: 'transcript', counts: state.counts, lastRef: state.lastRef }) : [];
+  // A book (and chapter) said just before a pause carries on into the next line: "James 1." ... "verse 5".
+  const pending = state.pending && Date.now() - state.pending.at < 25000 ? state.pending : null;
+  const refs = isFinal ? findReferences(text, { mode: 'transcript', counts: state.counts, lastRef: pending || state.lastRef }) : [];
+  if (isFinal) {
+    const next = pendingContext(text, { counts: state.counts });
+    state.pending = next ? { ...next, at: Date.now() } : refs.length ? null : pending;
+  }
   const html = refs.length ? highlight(text, refs) : esc(text);
   if (!interimEl) {
     interimEl = document.createElement('p');
@@ -558,6 +564,7 @@ function handleSpeech({ text, isFinal }) {
     while (transcriptEl.children.length > 200) transcriptEl.firstChild.remove();
     refs.forEach(onDetected);
     findQuotes(text);
+    findStories(text);
     runVoiceCommands(text);
     songs?.onSpeech(text);
     slides?.onSpeech(text);
@@ -628,17 +635,53 @@ function highlight(text, refs) {
   return out;
 }
 
+// Bible stories and allusions, found with AI (Anthropic key; Settings can turn it off).
+const storyChunker = createChunker({ min: 25, max: 70 });
+let storyTimer = null;
+let storyBusy = false;
+let storyWaiting = '';
+let storyFails = 0;
+function findStories(text) {
+  if (state.settings.aiStories === false || !state.settings.anthropicKey) return;
+  if (state.live.kind === 'lyrics') return; // song words echo scripture all the time
+  clearTimeout(storyTimer);
+  const ready = storyChunker.add(text);
+  if (ready) askStories(ready);
+  else storyTimer = setTimeout(() => { const rest = storyChunker.flush(); if (rest && rest.split(/\s+/).length >= 12) askStories(rest); }, 8000);
+}
+async function askStories(text) {
+  // One request at a time; words that arrive meanwhile go with the next one.
+  if (storyBusy) { storyWaiting = `${storyWaiting} ${text}`.trim(); return; }
+  storyBusy = true;
+  try {
+    const recent = state.detections.slice(0, 12).map((d) => d.passage.reference);
+    const found = await api.studio.findAllusions(text, recent);
+    storyFails = 0;
+    for (const f of found) {
+      const ref = findReferences(f.reference, { mode: 'search', counts: state.counts, fuzzy: false })[0];
+      if (!ref) continue;
+      onDetected({ ...(ref.verseStart ? ref : { ...ref, verseStart: 1, verseEnd: 1 }), kind: 'story', confidence: Math.min(90, f.confidence), why: f.why });
+    }
+  } catch (err) {
+    storyFails++;
+    if (storyFails === 1 || storyFails % 10 === 0) toast(`Finding Bible stories: ${cleanErr(err)}`);
+  } finally {
+    storyBusy = false;
+    if (storyWaiting) { const next = storyWaiting; storyWaiting = ''; askStories(next); }
+  }
+}
+
 function onDetected(ref) {
   const passage = getPassage(state.bible, ref);
   if (!passage) return;
   const now = Date.now();
   const dup = state.detections.find((d) => d.passage.reference === passage.reference && now - d.at < 60000);
   if (dup) return;
-  const quote = ref.kind === 'quote';
+  const quote = ref.kind === 'quote' || ref.kind === 'story';
   // A weak quote match should not redirect "verse 4" follow-ons.
   if (!quote || ref.confidence >= 60) state.lastRef = passage;
   if (!quote || ref.confidence >= 75) studio?.noteReference(passage);
-  state.detections.unshift({ passage, confidence: ref.confidence, quote, at: now });
+  state.detections.unshift({ passage, confidence: ref.confidence, quote, story: ref.kind === 'story', why: ref.why, at: now });
   state.detections = state.detections.slice(0, 50);
   renderDetections();
   if (state.settings.autoMode && ref.confidence >= state.settings.autoThreshold) goLive(passage);
@@ -656,9 +699,9 @@ function renderDetections() {
     .map((d, i) => {
       const cls = d.confidence >= 80 ? 'high' : d.confidence >= 60 ? 'mid' : 'low';
       const time = new Date(d.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-      const tags = `${d.quote ? '<span class="badge quote" title="Quoted or paraphrased without a reference">Quoted</span>' : ''}<span class="badge ${cls}">${d.confidence}%</span><span class="badge">${time}</span>`;
+      const tags = `${d.story ? '<span class="badge story" title="A Bible story or passage the preacher is talking about, found with AI">Story</span>' : d.quote ? '<span class="badge quote" title="Quoted or paraphrased without a reference">Quoted</span>' : ''}<span class="badge ${cls}">${d.confidence}%</span><span class="badge">${time}</span>`;
       const actions = `<div class="item-actions"><button class="btn ghost" data-act="queue">+ Queue</button><button class="btn ghost" data-act="live">&#9654; Present</button></div>`;
-      return `<li data-i="${i}">${itemHtml(d.passage, tags)}${actions}</li>`;
+      return `<li data-i="${i}">${itemHtml(d.why ? { ...d.passage, why: d.why } : d.passage, tags)}${actions}</li>`;
     })
     .join('');
 }
@@ -1242,6 +1285,7 @@ async function openSettings() {
   $('checkUpdates').checked = state.settings.checkUpdates !== false;
   $('reopenScreens').checked = state.settings.reopenScreens !== false;
   $('liveWords').checked = !!state.settings.liveWords;
+  $('aiStories').checked = state.settings.aiStories !== false;
   $('liveLanguage').value = state.settings.liveLanguage || '';
   drawBackupFolder();
   await fillTranslations();
@@ -1289,6 +1333,7 @@ $('settings').addEventListener('close', () => {
     checkUpdates: $('checkUpdates').checked,
     reopenScreens: $('reopenScreens').checked,
     liveWords: $('liveWords').checked,
+    aiStories: $('aiStories').checked,
     liveLanguage: $('liveLanguage').value.trim().slice(0, 40),
     ccliLicence: $('ccliLicence').value.trim(),
     lyricLines: Math.max(1, Math.min(8, Math.round(+$('lyricLines').value || 4))),
