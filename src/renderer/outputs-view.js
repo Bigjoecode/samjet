@@ -59,7 +59,8 @@ export async function initOutputs(ctx) {
           <td><select data-f="themeId" title="The look of scripture, slides and everything else">${themeOpts}</select>
             <label class="songs-theme">Songs <select data-f="lyricsThemeId" title="The look of song lyrics on this output"><option value="">Same theme</option>${themeOpts}</select></label></td>
           <td class="out-opts"><label class="toggle small" title="Play the sound of videos from this output"><input type="checkbox" data-f="sound" ${o.sound ? 'checked' : ''} /> <span>Sound</span></label>
-            ${o.shows === 'stage' ? `<label class="toggle small" title="Chords over the lyrics, for the musicians"><input type="checkbox" data-f="chords" ${o.chords ? 'checked' : ''} /> <span>Chords</span></label>` : ''}</td>
+            ${o.shows === 'stage' ? `<label class="toggle small" title="Chords over the lyrics, for the musicians"><input type="checkbox" data-f="chords" ${o.chords ? 'checked' : ''} /> <span>Chords</span></label>` : ''}
+            <label class="subs" title="The preacher's live words along the bottom (Settings → Live words)">Subtitles <select data-f="subtitles"><option value="off">Off</option><option value="original">As spoken</option><option value="translated">Translated</option></select></label></td>
           <td><div class="url"><code title="${esc(urlFor(o.id))}">${esc(urlFor(o.id).replace('http://', ''))}</code><button type="button" class="icon-btn" data-a="copy" title="Copy the address">&#10697;</button></div></td>
           <td class="open-btn"><button type="button" class="btn small ${open ? '' : 'gold'}" data-a="${open ? 'close' : 'open'}" ${o.displayId === 'none' ? 'disabled' : ''}>${open ? 'Close' : 'Open'}</button>
             ${list.length > 1 ? '<button type="button" class="icon-btn" data-a="remove" title="Remove this output">&times;</button>' : ''}</td>
@@ -71,6 +72,7 @@ export async function initOutputs(ctx) {
       tr.querySelector('[data-f=displayId]').value = o.displayId == null ? 'auto' : String(o.displayId);
       tr.querySelector('[data-f=shows]').value = o.shows;
       tr.querySelector('[data-f=themeId]').value = themes().some((t) => t.id === o.themeId) ? o.themeId : 'full';
+      tr.querySelector('[data-f=subtitles]').value = o.subtitles || 'off';
       tr.querySelector('[data-f=lyricsThemeId]').value = themes().some((t) => t.id === o.lyricsThemeId) ? o.lyricsThemeId : '';
     });
   }
@@ -83,7 +85,7 @@ export async function initOutputs(ctx) {
     const o = list[+tr.dataset.i];
     if (field === 'sound' || field === 'chords') o[field] = e.target.checked;
     else if (field === 'displayId') o.displayId = e.target.value === 'auto' ? null : e.target.value === 'none' ? 'none' : +e.target.value;
-    else if (field === 'lyricsThemeId') o.lyricsThemeId = e.target.value;
+    else if (field === 'lyricsThemeId' || field === 'subtitles') o[field] = e.target.value;
     else o[field] = e.target.value.trim() || o[field];
     await saveOutputs(list);
     // Move an open window to its new screen straight away.

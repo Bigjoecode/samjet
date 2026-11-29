@@ -37,6 +37,13 @@
     [hidden] { display: none !important; }
     #askForm label { display: flex; flex-direction: column; gap: 4px; margin: 10px 0; font-weight: 600; font-size: 15px; }
     #askForm input, #askForm select, #askForm textarea { font: inherit; font-weight: 400; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--text); }
+    .lang-pick { display: flex; gap: 6px; margin: 8px 0; flex-wrap: wrap; }
+    .lang-pick button { font: inherit; font-size: 14px; font-weight: 600; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--text); }
+    .lang-pick button.on { background: var(--text); color: var(--bg); }
+    .words-list { max-height: 65vh; overflow-y: auto; font-size: var(--wsize, 20px); line-height: 1.5; }
+    .words-list p { margin: 0 0 10px; }
+    .words-list p:last-child { font-weight: 600; }
+    .follow { display: flex; gap: 6px; align-items: center; }
     .send { font: inherit; font-weight: 700; width: 100%; padding: 12px; border-radius: 12px; border: 0; background: var(--text); color: var(--bg); }
   </style>
 </head>
@@ -47,6 +54,7 @@
   </header>
   <nav>
     <button id="tabVerses" class="on">Scripture</button>
+    <button id="tabWords" hidden>Live words</button>
     <button id="tabNotes">Sermon notes</button>
     <button id="tabAsk">Prayer &amp; questions</button>
   </nav>
@@ -54,6 +62,11 @@
     <section id="verses">
       <div id="now"></div>
       <div id="earlier"></div>
+    </section>
+    <section id="words" hidden>
+      <div id="wordsLang" class="lang-pick" hidden></div>
+      <div id="wordsList" class="card words-list"><p class="time">The preacher’s words appear here as they are spoken.</p></div>
+      <label class="time follow"><input type="checkbox" id="wordsFollow" checked /> Keep showing the newest words</label>
     </section>
     <section id="notes" hidden></section>
     <section id="ask" hidden>

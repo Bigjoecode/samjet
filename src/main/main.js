@@ -9,7 +9,7 @@ import { createRequire } from 'node:module';
 import { createHub, publicSettings } from './hub.js';
 import { checkBackup, makeBackup, restoreBackup, writeAuto } from './backup.js';
 import { buildSite } from '../shared/site-export.js';
-import { generate as studioGenerate, cancel as studioCancel, findVerses } from './studio.js';
+import { generate as studioGenerate, cancel as studioCancel, findVerses, translateLive } from './studio.js';
 import { deckToPptx, easyWorshipSongs, findEasyWorship, pptxPages, readBibleFile, songFilesIn, songFromFile } from './importers.js';
 import { layoutBible, suggestId } from '../shared/bible-import.js';
 import { findReferences } from '../shared/reference-parser.js';
@@ -302,6 +302,12 @@ ipcMain.handle('studio:generate', async (_e, { jobId, request }) => {
   return studioGenerate({ jobId, apiKey, request, onText: (text) => operatorWin?.webContents.send('studio:chunk', { jobId, text }) });
 });
 ipcMain.handle('studio:cancel', (_e, jobId) => studioCancel(jobId));
+ipcMain.handle('studio:translateLive', async (_e, { text, language }) => {
+  const apiKey = readSettings().anthropicKey;
+  if (!apiKey) throw new Error('Add an Anthropic API key in Settings to translate the live words.');
+  return translateLive({ apiKey, text, language: String(language).slice(0, 40) });
+});
+ipcMain.on('output:words', (_e, w) => hub.words(w));
 ipcMain.handle('studio:findVerses', async (_e, topic) => {
   const apiKey = readSettings().anthropicKey;
   if (!apiKey) throw new Error('Add an Anthropic API key in Settings to find verses with AI.');

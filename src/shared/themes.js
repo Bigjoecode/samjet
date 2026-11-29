@@ -114,9 +114,10 @@ export function outputsFrom(settings) {
       // Video sound plays from the first screen and from OBS outputs, unless changed.
       sound: typeof o.sound === 'boolean' ? o.sound : i === 0 || o.displayId === 'none',
       chords: !!o.chords, // stage display: chords over the lyrics, for musicians
+      subtitles: ['original', 'translated'].includes(o.subtitles) ? o.subtitles : 'off', // live words along the bottom
     }));
   }
-  return [{ ...DEFAULT_OUTPUTS[0], displayId: settings.outputDisplayId ?? null, themeId: settings.theme || 'full', lyricsThemeId: '', sound: true, chords: false }];
+  return [{ ...DEFAULT_OUTPUTS[0], displayId: settings.outputDisplayId ?? null, themeId: settings.theme || 'full', lyricsThemeId: '', sound: true, chords: false, subtitles: 'off' }];
 }
 
 // ---------- canvas themes (Theme Designer) ----------

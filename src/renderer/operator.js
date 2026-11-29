@@ -10,6 +10,7 @@ import { initMedia } from './media-view.js';
 import { initReport } from './report-view.js';
 import { dayKey, isRepeat } from '../shared/service-report.js';
 import { DEFAULT_QUICK, quickSlide } from '../shared/announce.js';
+import { createChunker, LIVE_LANGUAGES } from '../shared/live-words.js';
 import { initOutputs } from './outputs-view.js';
 import { initDesigner } from './theme-designer.js';
 import { initWordStudy } from './word-study.js';
@@ -560,6 +561,7 @@ function handleSpeech({ text, isFinal }) {
     slides?.onSpeech(text);
     words?.onSpeech(text);
     studio?.recordLine(text);
+    shareWords(text);
   }
   transcriptEl.scrollTop = transcriptEl.scrollHeight;
 }
@@ -906,6 +908,39 @@ $('captionList').addEventListener('click', (e) => {
   if (act === 'remove') { captions.splice(i, 1); applySettings({ captions }); renderCaptions(); }
 });
 
+// ---------- live words: captions for phones and subtitles, and translation ----------
+
+let wordSeq = 0;
+const chunker = createChunker();
+let chunkTimer = null;
+let translateFails = 0;
+const cleanErr = (err) => String(err.message || err).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
+function shareWords(text) {
+  if (!state.settings.liveWords) return;
+  api.sendWords({ id: `o${++wordSeq}`, text });
+  const lang = (state.settings.liveLanguage || '').trim();
+  if (!lang || !state.settings.anthropicKey) return;
+  clearTimeout(chunkTimer);
+  const ready = chunker.add(text);
+  if (ready) translatePassage(ready, lang);
+  // After a pause, translate what is waiting.
+  else chunkTimer = setTimeout(() => { const rest = chunker.flush(); if (rest) translatePassage(rest, lang); }, 5000);
+}
+async function translatePassage(text, lang) {
+  const id = `t${++wordSeq}`;
+  try {
+    const translated = await api.studio.translateLive(text, lang);
+    if (translated) api.sendWords({ id, translated, lang });
+    translateFails = 0;
+  } catch (err) {
+    translateFails++;
+    if (translateFails === 1 || translateFails % 10 === 0) toast(`Live translation: ${cleanErr(err)}`);
+  }
+}
+
+$('liveLanguages').innerHTML = LIVE_LANGUAGES.map((l) => `<option value="${l}"></option>`).join('');
+for (const id of ['liveLanguage']) $(id).addEventListener('keydown', (e) => e.stopPropagation());
+
 // ---------- quick slides: one-click messages ----------
 
 let quick = state.settings.quickSlides || DEFAULT_QUICK;
@@ -1144,6 +1179,8 @@ async function openSettings() {
   $('splitWords').value = state.settings.splitWords ?? 80;
   $('checkUpdates').checked = state.settings.checkUpdates !== false;
   $('reopenScreens').checked = state.settings.reopenScreens !== false;
+  $('liveWords').checked = !!state.settings.liveWords;
+  $('liveLanguage').value = state.settings.liveLanguage || '';
   drawBackupFolder();
   await fillTranslations();
   $('bibleConfirm').hidden = true;
@@ -1189,6 +1226,8 @@ $('settings').addEventListener('close', () => {
     splitWords: Math.max(0, Math.min(500, Math.round(+$('splitWords').value || 0))),
     checkUpdates: $('checkUpdates').checked,
     reopenScreens: $('reopenScreens').checked,
+    liveWords: $('liveWords').checked,
+    liveLanguage: $('liveLanguage').value.trim().slice(0, 40),
     ccliLicence: $('ccliLicence').value.trim(),
     lyricLines: Math.max(1, Math.min(8, Math.round(+$('lyricLines').value || 4))),
   }).then(() => {

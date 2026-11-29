@@ -72,6 +72,12 @@ The first time SAM Jet opens, a **Getting started** checklist shows the steps be
 - **Songs in two languages**: in the song editor, add the second-language lyrics with the same part names ([Verse 1], [Chorus]); both show on each slide.
 - Saying "read it in Yoruba / Igbo / Hausa" switches the Bible.
 
+## Live words: captions and translation
+
+- **Settings → Live words:** while SAM Jet is listening, the preacher's words go to members' phones (a **Live words** tab on the members' page), so members who are deaf or hard of hearing, or far from the speakers, can read along. It is off until you turn it on.
+- **Subtitles:** in Outputs, set **Subtitles** on an output (e.g. the livestream) to *As spoken* or *Translated*. The latest words show along the bottom for a few seconds, and step aside while a lower-third slide is up.
+- **Translation:** type a language (Yoruba, Igbo, Hausa, Nigerian Pidgin, French…) and, with the Anthropic key, each sentence or two is translated by Claude and shown on phones (members choose *As spoken* or the language) and on outputs set to *Translated*. Each passage is one short request, so a 40-minute sermon is a few hundred small requests on the church's Anthropic account.
+
 ## Prayer team
 
 - The prayer team opens `http://<this computer>:4316/prayer` on their phones (QR code in Outputs → Phones; same PIN as the remote). Prayer requests, questions and testimonies from members' phones appear as they arrive, and **Mark prayed for** marks them done here and in SAM Jet's Inbox.

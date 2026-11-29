@@ -647,6 +647,12 @@
       <label>Microphone or mixer input
         <select id="micInput"><option value="">Default input</option></select>
       </label>
+      <h3>Live words</h3>
+      <label class="toggle"><input type="checkbox" id="liveWords" /> <span>While listening, share the preacher’s words with members’ phones (<b>Live words</b>) and as subtitles on outputs set to show them</span></label>
+      <label>Translate the live words into <span class="hint-inline">needs the Anthropic key; each sentence or two is one short request</span>
+        <input id="liveLanguage" list="liveLanguages" placeholder="No translation (or type a language, e.g. Yoruba)" maxlength="40" />
+        <datalist id="liveLanguages"></datalist>
+      </label>
       <label class="toggle"><input type="checkbox" id="recordSermon" /> <span>Record the sermon audio while listening (saved in Documents &rsaquo; SAM Jet recordings)</span></label>
       <button type="button" id="openRecordings" class="btn ghost small">Open the recordings folder</button>
       <label>Auto mode sends verses detected with at least
