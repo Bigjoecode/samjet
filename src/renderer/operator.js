@@ -72,6 +72,11 @@ let media = null; // the Media tab
 function showTab(name) {
   document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.dataset.view === name));
   document.querySelectorAll('.view').forEach((v) => (v.hidden = v.id !== `view-${name}`));
+  // Pictures of slides drawn while a tab was hidden had no size: draw them again now it shows.
+  requestAnimationFrame(() => {
+    if (name === 'slides') slides?.refresh();
+    if (name === 'songs') songs?.refresh();
+  });
 }
 document.querySelectorAll('.tab').forEach((tab) => tab.addEventListener('click', () => showTab(tab.dataset.view)));
 const onScriptures = () => !$('view-scriptures').hidden;
@@ -1760,6 +1765,9 @@ makeResizable(document.querySelector('.workspace'), 'workspace');
 if (!state.settings.welcomed) { applySettings({ welcomed: true }); setTimeout(openStart, 800); }
 maybeCheckForUpdate();
 window.addEventListener('resize', () => {
+  // Slide pictures fit their new size (after the window or a column changes width).
+  clearTimeout(window.refitTimer);
+  window.refitTimer = setTimeout(() => { if (onSlides()) slides?.refresh(); if (onSongs()) songs?.refresh(); }, 150);
   renderSlide($('preview'), state.preview || { kind: 'blank' }, state.settings);
   renderSlide($('live'), state.live, state.settings);
 });

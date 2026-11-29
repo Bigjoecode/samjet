@@ -803,3 +803,14 @@ dialog.tuning #tuneSessions { margin-left: auto; margin-right: 10px; max-width: 
 .col-handle:hover::after, .col-handle.dragging::after { background: var(--gold); }
 body.col-resizing { cursor: col-resize; user-select: none; }
 body.col-resizing iframe, body.col-resizing video { pointer-events: none; }
+
+/* New deck window */
+dialog.new-deck-dialog { width: min(980px, 94vw); }
+.nd-tabs { margin: 4px 0 12px; flex-wrap: wrap; }
+.nd-pane { display: flex; flex-direction: column; gap: 10px; }
+.nd-pane[hidden] { display: none; }
+.nd-pane .hint { margin: 0; }
+.nd-text { width: 100%; min-height: 220px; resize: vertical; font-family: inherit; font-size: 15px; line-height: 1.5; padding: 12px 14px; }
+.nd-pane .celebrate .nd-text { min-height: 200px; }
+.nd-import { align-self: flex-start; padding: 14px 22px; font-size: 15px; }
+.nd-pane input[type=url] { width: 100%; }

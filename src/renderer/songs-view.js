@@ -620,6 +620,7 @@ export async function initSongs(ctx) {
   renderSetlist();
 
   return {
+    refresh: () => renderSlides(),
     onLive,
     onSpeech,
     handleKey,
