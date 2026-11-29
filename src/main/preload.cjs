@@ -28,6 +28,12 @@ contextBridge.exposeInMainWorld('samjet', {
   printReady: () => ipcRenderer.send('print:ready'),
   makeQr: (text) => ipcRenderer.invoke('qr:make', text),
   pickMedia: () => ipcRenderer.invoke('media:pick'),
+  report: {
+    log: (day, entry) => ipcRenderer.invoke('report:log', { day, entry }),
+    days: () => ipcRenderer.invoke('report:days'),
+    load: (day) => ipcRenderer.invoke('report:load', day),
+    remove: (day) => ipcRenderer.invoke('report:delete', day),
+  },
   media: {
     load: () => ipcRenderer.invoke('media:load'),
     save: (data) => ipcRenderer.invoke('media:save', data),

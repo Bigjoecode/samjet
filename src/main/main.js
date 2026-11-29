@@ -1,8 +1,8 @@
 // SAM Jet main process: windows, displays, settings and Bible files.
 import { app, BrowserWindow, dialog, ipcMain, net, protocol, screen, session, shell, systemPreferences } from 'electron';
 import crypto from 'node:crypto';
-import { pathToFileURL } from 'node:url';
 import fs from 'node:fs';
+import { Readable } from 'node:stream';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
@@ -408,7 +408,8 @@ ipcMain.on('output:stagemsg', (_e, msg) => hub.stageMessage(msg));
 
 // Pictures and videos for the Media tab. Each file is copied into userData/media,
 // named by its contents, and listed in media.json.
-const MEDIA_TYPES = { video: ['mp4', 'webm', 'mov', 'm4v'], image: ['jpg', 'jpeg', 'png', 'gif', 'webp'] };
+const MEDIA_MIME = { mp4: 'video/mp4', m4v: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp', mp3: 'audio/mpeg', m4a: 'audio/mp4', aac: 'audio/aac', wav: 'audio/wav', ogg: 'audio/ogg', flac: 'audio/flac' };
+const MEDIA_TYPES = { video: ['mp4', 'webm', 'mov', 'm4v'], image: ['jpg', 'jpeg', 'png', 'gif', 'webp'], audio: ['mp3', 'm4a', 'aac', 'wav', 'ogg', 'flac'] };
 async function storeMedia(src) {
   const hash = crypto.createHash('sha1');
   await new Promise((resolve, reject) => fs.createReadStream(src).on('data', (d) => hash.update(d)).on('end', resolve).on('error', reject));
@@ -426,9 +427,9 @@ ipcMain.handle('media:import', async (_e, given) => {
   let files = Array.isArray(given) ? given.filter((f) => typeof f === 'string') : null;
   if (!files?.length) {
     const res = await dialog.showOpenDialog(operatorWin, {
-      title: 'Add pictures and videos',
+      title: 'Add pictures, videos and music',
       properties: ['openFile', 'multiSelections'],
-      filters: [{ name: 'Pictures and videos', extensions: [...MEDIA_TYPES.video, ...MEDIA_TYPES.image] }],
+      filters: [{ name: 'Pictures, videos and music', extensions: [...MEDIA_TYPES.video, ...MEDIA_TYPES.image, ...MEDIA_TYPES.audio] }],
     });
     if (res.canceled) return [];
     files = res.filePaths;
@@ -436,7 +437,7 @@ ipcMain.handle('media:import', async (_e, given) => {
   const out = [];
   for (const f of files) {
     const ext = path.extname(f).slice(1).toLowerCase();
-    const type = MEDIA_TYPES.video.includes(ext) ? 'video' : MEDIA_TYPES.image.includes(ext) ? 'image' : null;
+    const type = Object.keys(MEDIA_TYPES).find((k) => MEDIA_TYPES[k].includes(ext)) || null;
     if (!type || !fs.existsSync(f) || !fs.statSync(f).isFile()) continue;
     try { out.push({ ...(await storeMedia(f)), type }); } catch (err) { console.warn('Could not add', f, err.message); }
   }
@@ -453,6 +454,32 @@ ipcMain.handle('media:forget', (_e, name) => {
   return true;
 });
 ipcMain.on('output:media', (_e, ctl) => hub.media(ctl));
+
+// ---------- service log (for the service report) ----------
+// One file a day in userData/services: what went on screen, and when.
+const SERVICES_DIR = () => path.join(app.getPath('userData'), 'services');
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const readDay = (day) => {
+  try { return JSON.parse(fs.readFileSync(path.join(SERVICES_DIR(), `${day}.json`), 'utf8')); } catch { return []; }
+};
+ipcMain.handle('report:log', (_e, { day, entry }) => {
+  if (!DAY.test(String(day)) || !entry || typeof entry.kind !== 'string') return false;
+  const list = readDay(day);
+  if (list.length >= 5000) return false;
+  list.push(entry);
+  fs.mkdirSync(SERVICES_DIR(), { recursive: true });
+  saveJson(path.join(SERVICES_DIR(), `${day}.json`), list);
+  return true;
+});
+ipcMain.handle('report:days', () => {
+  try { return fs.readdirSync(SERVICES_DIR()).map((f) => f.replace(/\.json$/, '')).filter((d) => DAY.test(d)).sort().reverse(); } catch { return []; }
+});
+ipcMain.handle('report:load', (_e, day) => (DAY.test(String(day)) ? readDay(day) : []));
+ipcMain.handle('report:delete', (_e, day) => {
+  if (!DAY.test(String(day))) return false;
+  fs.rmSync(path.join(SERVICES_DIR(), `${day}.json`), { force: true });
+  return true;
+});
 
 ipcMain.handle('media:pick', async () => {
   const res = await dialog.showOpenDialog(operatorWin, { title: 'Choose a background video', properties: ['openFile'], filters: [{ name: 'Video', extensions: ['mp4', 'webm', 'mov', 'm4v'] }] });
@@ -471,8 +498,20 @@ ipcMain.handle('media:pick', async () => {
 app.whenReady().then(async () => {
   protocol.handle('samjet-media', (req) => {
     const name = decodeURIComponent(new URL(req.url).pathname.replace(/^\//, ''));
-    if (!/^[a-f0-9]{16}\.(mp4|webm|mov|m4v|jpg|jpeg|png|gif|webp)$/.test(name)) return new Response('Not found', { status: 404 });
-    return net.fetch(pathToFileURL(path.join(MEDIA_DIR(), name)).toString());
+    if (!/^[a-f0-9]{16}\.(mp4|webm|mov|m4v|jpg|jpeg|png|gif|webp|mp3|m4a|aac|wav|ogg|flac)$/.test(name)) return new Response('Not found', { status: 404 });
+    const file = path.join(MEDIA_DIR(), name);
+    if (!fs.existsSync(file)) return new Response('Not found', { status: 404 });
+    // With its size and byte ranges, so players know the length and can seek.
+    const size = fs.statSync(file).size;
+    const type = MEDIA_MIME[name.split('.').pop()];
+    const range = req.headers.get('range')?.match(/bytes=(\d*)-(\d*)/);
+    if (range && size) {
+      const start = range[1] ? +range[1] : Math.max(0, size - +range[2]);
+      const end = range[1] && range[2] ? Math.min(+range[2], size - 1) : size - 1;
+      if (start >= size || start > end) return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${size}` } });
+      return new Response(Readable.toWeb(fs.createReadStream(file, { start, end })), { status: 206, headers: { 'Content-Type': type, 'Content-Range': `bytes ${start}-${end}/${size}`, 'Accept-Ranges': 'bytes', 'Content-Length': String(end - start + 1) } });
+    }
+    return new Response(Readable.toWeb(fs.createReadStream(file)), { status: 200, headers: { 'Content-Type': type, 'Content-Length': String(size), 'Accept-Ranges': 'bytes' } });
   });
   if (process.platform === 'darwin') await systemPreferences.askForMediaAccess('microphone').catch(() => {});
   // Allow the microphone for live transcription; nothing else.
