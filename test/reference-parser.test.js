@@ -109,3 +109,23 @@ test('a reference split by a pause: "James 1." then "verse 5"', () => {
   assert.equal(pendingContext('James 1 verse 5 says ask for wisdom'), null);
   assert.equal(pendingContext('I went to the market.'), null);
 });
+
+import { verseCounts } from '../src/shared/bible.js';
+
+test('Psalm numbers said the short way: "one one nine", "one twenty"', () => {
+  const counts = verseCounts(JSON.parse(fs.readFileSync(new URL('../data/bibles/KJV.json', import.meta.url), 'utf8')));
+  const say = (t) => findReferences(t, { mode: 'transcript', counts }).map((r) => r.label);
+  assert.deepEqual(say('psalm one one nine verse 8'), ['Psalms 119:8']);
+  assert.deepEqual(say('Psalm one nineteen verse eight'), ['Psalms 119:8']);
+  assert.deepEqual(say('Psalm one twenty verse two'), ['Psalms 120:2']);
+  assert.deepEqual(say('Psalm one twenty one verse one'), ['Psalms 121:1']);
+  assert.deepEqual(say('Psalm one thirty nine verse fourteen'), ['Psalms 139:14']);
+  assert.deepEqual(say('Psalm one fifty'), ['Psalms 150']);
+  assert.deepEqual(say('Psalm 1 20 verse 2'), ['Psalms 120:2']); // digits written the same way
+  // Readings that exist stay as they are.
+  assert.deepEqual(say('John three sixteen'), ['John 3:16']);
+  assert.deepEqual(say('Psalm one verse five'), ['Psalms 1:5']);
+  assert.deepEqual(say('Genesis one one'), ['Genesis 1:1']);
+  assert.deepEqual(say('Romans 8 28'), ['Romans 8:28']);
+  assert.deepEqual(say('Psalm twenty three verse one'), ['Psalms 23:1']);
+});

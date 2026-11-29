@@ -139,6 +139,32 @@ export function findReferences(text, opts = {}) {
   return findExact(fixed.text, opts).map((r) => ({ ...r, corrected: fixed.book }));
 }
 
+// ---------- chapter numbers written in pieces ----------
+
+const VERSE_AFTER = /^\s*[,.]?\s*(?:verses?\b|vv?\.|vs\.?|:)/;
+const SPLIT = {};
+/**
+ * A chapter said in pieces, as people say Psalm numbers: "one nineteen" or "one one nine"
+ * reach here as "1 19" and "1 1 9". They are joined into one chapter (119) when "verse"
+ * follows, or when the split reading doesn't exist but the joined chapter does
+ * ("Psalm 1 20": Psalm 1 has 6 verses, so it is Psalm 120). "John 3 16" stays John 3:16.
+ */
+function joinSplitChapter(text, mode, counts) {
+  const { lookup, alternation } = TABLES[mode];
+  SPLIT[mode] ||= new RegExp(`((?<![a-z])(${alternation})\\.?\\s*,?\\s*(?:chapter\\s*)?)([1-9])[\\s,]+(?:(\\d{2})|(\\d)[\\s,]+(\\d))(?![\\d:])`, 'gi');
+  return text.replace(SPLIT[mode], (all, head, form, a, two, b, c, offset) => {
+    const joined = +`${a}${two ?? `${b}${c}`}`;
+    const bookIndex = lookup.get(form.replace(/\s+/g, ' ').toLowerCase());
+    const chapters = counts?.[bookIndex];
+    if (chapters && joined > chapters.length) return all; // there is no such chapter
+    if (VERSE_AFTER.test(text.slice(offset + all.length))) return `${head}${joined}`;
+    if (!chapters) return all;
+    // No "verse" after: join only when the split reading doesn't exist.
+    const splitVerse = two != null ? +two : +b;
+    return splitVerse > chapters[+a - 1] ? `${head}${joined}` : all;
+  });
+}
+
 // ---------- a reference split by a pause ----------
 
 /**
@@ -199,7 +225,7 @@ export function correctBookName(text) {
 function findExact(text, opts = {}) {
   const mode = opts.mode || 'search';
   const { lookup } = TABLES[mode];
-  const normalized = wordsToDigits(text).toLowerCase().replace(/[’']/g, "'");
+  const normalized = joinSplitChapter(wordsToDigits(text).toLowerCase().replace(/[’']/g, "'"), mode, opts.counts);
   const results = [];
   const taken = [];
 
