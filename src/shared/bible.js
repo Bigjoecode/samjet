@@ -72,3 +72,19 @@ export function search(bible, query, limit = 60) {
 }
 
 export { BOOKS };
+
+/** A whole chapter, or the next/previous one when delta is ±1 (crossing books). */
+export function chapterPassage(bible, bookIndex, chapter, delta = 0) {
+  let b = bookIndex;
+  let c = chapter + delta;
+  if (c < 1) {
+    if (b === 0) return null;
+    b -= 1;
+    c = bible.books[b].length;
+  } else if (c > bible.books[b].length) {
+    if (b === bible.books.length - 1) return null;
+    b += 1;
+    c = 1;
+  }
+  return getPassage(bible, { bookIndex: b, chapter: c, verseStart: null, verseEnd: null });
+}

@@ -1,0 +1,49 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { voiceCommands } from '../src/shared/voice-commands.js';
+import { suggestExcerpts } from '../src/shared/excerpts.js';
+import { chapterPassage } from '../src/shared/bible.js';
+
+const kjv = JSON.parse(fs.readFileSync(new URL('../data/bibles/KJV.json', import.meta.url)));
+
+test('"next verse" and "back a verse" move the verse on screen', () => {
+  assert.deepEqual(voiceCommands('and the next verse says'), [{ type: 'step', delta: 1 }]);
+  assert.deepEqual(voiceCommands("let's go back a verse"), [{ type: 'step', delta: -1 }]);
+  assert.deepEqual(voiceCommands('this verse is powerful'), []);
+});
+
+test('naming a translation switches to it', () => {
+  const ids = (t) => voiceCommands(t).filter((c) => c.type === 'translation').map((c) => c.id);
+  assert.deepEqual(ids('read that in NLT'), ['NLT']);
+  assert.deepEqual(ids('let me read it from the Basic English.'), ['BBE']);
+  assert.deepEqual(ids('in the New King James version it says'), ['NKJV']);
+  assert.deepEqual(ids('look at it in the King James'), ['KJV']);
+  assert.deepEqual(ids('in the Amplified it says'), ['AMP']);
+  assert.deepEqual(ids('we were in the house of God'), []);
+  assert.deepEqual(ids('I read it in the newspaper'), []);
+});
+
+test('excerpts pick strong sermon lines and skip filler', () => {
+  const lines = [
+    'Good morning church, please be seated.',
+    'Turn with me to John chapter 3 verse 16.',
+    'Your past does not disqualify you from the future God has prepared for you.',
+    'Um, you know, I was, uh, driving here today.',
+    'Grace is not a reward for the good, it is a gift for the broken.',
+    'Amen? Say amen!',
+    'God never wastes a season of waiting.',
+  ];
+  const picks = suggestExcerpts(lines);
+  assert.ok(picks.includes('Your past does not disqualify you from the future God has prepared for you.'));
+  assert.ok(picks.includes('Grace is not a reward for the good, it is a gift for the broken.'));
+  assert.ok(picks.includes('God never wastes a season of waiting.'));
+  assert.equal(picks.length, 3);
+});
+
+test('chapters step across books', () => {
+  assert.equal(chapterPassage(kjv, 42, 3).reference, 'John 3:1-36');
+  assert.equal(chapterPassage(kjv, 42, 21, 1).reference, 'Acts 1:1-26');
+  assert.equal(chapterPassage(kjv, 43, 1, -1).reference, 'John 21:1-25');
+  assert.equal(chapterPassage(kjv, 0, 1, -1), null);
+});

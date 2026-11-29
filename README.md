@@ -7,25 +7,56 @@ SAM Jet listens to the sermon and spots Bible references as the preacher says th
 ## What it does (Phase 1)
 
 - **Live detection:** transcribes the sermon through Deepgram and finds references, including spoken numbers ("first Corinthians thirteen four to seven") and follow-ons ("and verse seventeen…").
+- **Quoted scripture:** finds verses the preacher quotes or paraphrases without giving a reference, such as "I can do all things through Christ who strengthens me". It works offline and checks the chosen Bible and the KJV. These show in Detected verses with a blue **Quoted** tag and a confidence score from 35% to 89%. They wait for the operator, so Auto mode only sends spoken references unless you lower its threshold.
 - **Bible search:** type a reference (`jn 3:16`, `1 cor 13`, `ps 23`) or words (`shepherd`).
 - **Preview → Live:** check a verse before it goes up. A queue lets you prepare verses before service.
 - **Output window:** goes full screen on the projector or second screen. There are three looks:
   - **Full screen:** for the projector.
   - **Lower third:** for a screen behind the preacher.
   - **Lower third on green:** for OBS. Add a *Window Capture* of "SAM Jet Output" and a *Chroma Key* filter.
+- **Timer:** press **Timer** (or `T`) to set up the run order for the service: Worship, Choir, Sermon and so on. Paste the order of service, or open a text file, PDF or photo of it. Press ▶ to start a part. While a timer runs, the bar under Live lets you pause, add or take off a minute, or go to the next part. The timer turns amber when time is short, and at zero it counts over or shows "Time up". It sits in the middle of the screen until scripture goes live, then glides into a corner and comes back when you clear. You can also open a **stage monitor** that shows only the timer, and choose the font, colours, corner and a transparent background for keying in OBS.
 - **Bibles included (public domain):** KJV (default), BSB, ASV, BBE, YLT, Darby and Webster.
+
+## The Scriptures screen
+
+- **Live transcript:** press Start listening. Hover any line and click **+ Excerpt** to turn it into a slide.
+- **Detections and Excerpts:** verses the preacher names, quotes or paraphrases, with **+ Queue** and **Present** buttons. Under Excerpts, **Find** picks the strongest lines said so far, or **Add your own**.
+- **Live display:** everything that has been on screen this service. Double-click to show one again.
+- **On screen:** what the room sees, with verse and chapter arrows and the Timer controls.
+- **The passage:** type a reference (`jn 3:16`) and the chapter opens with the verse picked. **Enter** once previews, **Enter** again goes live. **Tab** switches to searching by words. Click a verse to preview it, shift-click to take several together, double-click to show it.
+- **Preview and Queue:** check a verse in your theme before it goes up, and line up verses and excerpts for the service.
+- **Top bar:** **Live** (anything you preview goes straight to the screen), **Black** (black out everything, press again to bring it back) and **Clear** (take the words off, keep the background). Outputs, Timer and Settings sit on the right.
+- **Spoken commands:** "next verse" and "go back a verse" move the verse on screen. "Read that in the Basic English" switches translation (the 7 bundled Bibles; others show a message).
+- **Settings → Clear a verse automatically after** a number of seconds.
+
+## The Songs screen
+
+- **Bring your songs in** (press **+ Add songs**): SAM Jet can find EasyWorship 6/7 on this computer and read its whole song library. It also reads PowerPoint (.pptx), Word (.docx), PDF, text, ChordPro, OpenLyrics/OpenLP and ProPresenter 4–6 files, a whole folder at once, or lyrics you paste. Files can also be dropped on the library. Nothing is uploaded, and EasyWorship keeps working as before.
+- **Drafts:** imported songs arrive as drafts so you can check the words before saving them to the library (one at a time, or **Save all drafts**).
+- **Library:** search by title, author, CCLI number, or switch to **Lyrics** and type any line you remember. Double-click or `Enter` to present. Right-click to edit, add to the setlist or delete.
+- **Slides:** click a slide to present it. List or Grid view. Each part of the song is split into slides of up to 4 lines (change it in Settings).
+- **Keys:** `Space` / `PgDn` next slide, `PgUp` back, `1`–`9` that verse, `P` chorus, `O` bridge.
+- **Songs it hears:** while listening, SAM Jet recognises a library song being sung and suggests it. Present it with one click, then **Follow singers** turns the slides as the worship team moves on, through repeated choruses too. Your team can take over with the keys at any time.
+- **Setlist** (beside the Queue): plan Sunday's songs in order. When one song ends, the next is ready, and SAM Jet listens for the next setlist song first.
+- **CCLI:** add your church's CCLI licence number in Settings and the first slide of each song shows the song details and licence. Each song used is logged; export the log as a CSV for your CCLI report from Settings. SAM Jet does not license songs; your church's own licence still applies.
+- **Not yet:** ProPresenter 7 files (export them as text or ProPresenter 6), EasyWorship 2009 databases, searching for songs online, a built-in hymnal, and showing two languages together.
 
 ## Keyboard
 
 | Key | Action |
 | --- | --- |
 | `/` | Search |
-| `Enter` (in search) | Preview the top result (`Ctrl+Enter` sends it live) |
+| `Enter` `Enter` (in search) | Preview, then go live |
+| `Tab` (in search) | Switch between reference and word search |
 | `Space` | Send Preview live |
 | `←` `→` | Previous / next verse on screen |
-| `B` or `Esc` | Blank screen |
-| `L` | Show the SAM Jet logo |
+| `<` `>` | Previous / next chapter |
+| `1`–`9` | Show that verse of the chapter (type `1` `6` for verse 16) |
+| `C` or `Esc` | Clear the screen |
+| `B` | Black out (press again to undo) |
+| `L` | Live on/off |
 | `Q` | Add Preview to the queue |
+| `T` | Timer |
 
 ## Setting up at church
 
@@ -41,7 +72,7 @@ SAM Jet listens to the sermon and spots Bible references as the preacher says th
 
 ```bash
 npm install
-npm start          # run the app
+npm start          # run the app (works from VS Code terminals too)
 npm test           # reference detection and Bible tests
 npm run dist:win   # build a Windows installer (on Windows)
 npm run dist:mac   # build a Mac installer (on a Mac)

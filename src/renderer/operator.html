@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' wss://api.deepgram.com; media-src 'self' blob: mediastream:" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; connect-src 'self' wss://api.deepgram.com; media-src 'self' blob: mediastream:" />
   <title>SAM Jet</title>
   <link rel="stylesheet" href="slide.css" />
   <link rel="stylesheet" href="operator.css" />
@@ -10,53 +10,90 @@
 <body>
   <header class="topbar">
     <div class="brand"><span class="brand-sam">SAM</span><span class="brand-jet">JET</span></div>
-    <label class="field">Bible
-      <select id="translation"></select>
-    </label>
-    <label class="field">Theme
-      <select id="theme">
-        <option value="full">Full screen</option>
-        <option value="lower-third">Lower third</option>
-        <option value="green">Lower third on green (for OBS)</option>
-      </select>
-    </label>
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-view="scriptures" role="tab">Scriptures</button>
+      <button class="tab" data-view="slides" role="tab">Slides</button>
+      <button class="tab" data-view="songs" role="tab">Songs</button>
+    </nav>
     <div class="spacer"></div>
-    <label class="toggle" title="Send strong detections straight to the screen">
-      <input type="checkbox" id="auto" /> <span>Auto</span>
-    </label>
-    <label class="field">Screen
-      <select id="display"></select>
-    </label>
-    <button id="outputBtn" class="btn">Open output</button>
-    <button id="settingsBtn" class="btn ghost" title="Settings">Settings</button>
+    <div class="screen-controls">
+      <button id="liveLinkBtn" class="btn live-link" title="When on, anything you preview goes straight to the screen (L)"><span class="dot"></span>Live</button>
+      <button id="blackBtn" class="btn" title="Black out the screen (B)">Black</button>
+      <button id="clearBtn" class="btn clear" title="Clear the screen, keep the background (C or Esc)">Clear</button>
+    </div>
+    <div class="tools">
+      <button id="outputsBtn" class="tool" title="Screens, projector and theme"><span class="tool-icon">&#9634;</span>Outputs</button>
+      <button id="timerBtn" class="tool" title="Timer (T)"><span class="tool-icon">&#9201;</span>Timer</button>
+      <button id="settingsBtn" class="tool" title="Settings"><span class="tool-icon">&#9881;</span>Settings</button>
+    </div>
   </header>
 
-  <main class="grid">
-    <section class="panel" id="biblePanel">
-      <h2>Bible</h2>
-      <input id="search" type="search" placeholder="John 3:16, ps 23, or words like “shepherd”" autocomplete="off" spellcheck="false" />
-      <p class="hint">Press <kbd>/</kbd> to search, <kbd>Enter</kbd> to preview.</p>
-      <ol id="results" class="list"></ol>
-    </section>
-
-    <section class="panel" id="sermonPanel">
+  <div class="workspace">
+  <!-- ===================== Scriptures ===================== -->
+  <main class="view scriptures" id="view-scriptures">
+    <section class="panel p-transcript">
       <div class="panel-head">
-        <h2>Sermon</h2>
+        <h2>Live transcript</h2>
         <span id="listenStatus" class="status">Not listening</span>
-        <button id="listenBtn" class="btn gold">Start listening</button>
       </div>
       <div id="transcript" class="transcript" aria-live="polite">
-        <p class="empty">The sermon will appear here as the preacher speaks. Bible references light up in gold.</p>
+        <p class="empty">Press <b>Start</b> and SAM Jet listens to the sermon. When the preacher names a verse, it is ready on screen.</p>
       </div>
       <form id="testForm" class="testform">
-        <input id="testInput" placeholder="No microphone? Type a sentence to test, e.g. “turn to Romans eight twenty eight”" autocomplete="off" />
+        <input id="testInput" placeholder="No microphone? Type a sentence to test" autocomplete="off" />
       </form>
-      <h3>Detected verses</h3>
-      <ol id="detections" class="list detections"></ol>
+      <button id="listenBtn" class="btn gold listen">Start listening</button>
     </section>
 
-    <section class="panel" id="showPanel">
-      <div class="monitor-head">
+    <section class="panel p-detections">
+      <div class="panel-head">
+        <div class="subtabs">
+          <button class="subtab active" data-sub="detections">Detections</button>
+          <button class="subtab" data-sub="excerpts">Excerpts</button>
+        </div>
+        <label class="toggle small" title="Send strong spoken references straight to the screen"><input type="checkbox" id="auto" /> <span>Auto</span></label>
+        <button id="clearDetections" class="icon-btn" title="Clear the list">&times;</button>
+      </div>
+      <ol id="detections" class="list detections"></ol>
+      <div id="excerptsPane" class="excerpts" hidden>
+        <div class="btnrow">
+          <button id="findExcerpts" class="btn ghost" title="Pick the strongest lines said so far">&#10022; Find</button>
+          <button id="addExcerpt" class="btn ghost">+ Add your own</button>
+        </div>
+        <form id="excerptForm" class="excerpt-form" hidden>
+          <textarea id="excerptText" rows="3" placeholder="Type the line to show"></textarea>
+          <div class="btnrow"><button class="btn gold" type="submit">Add</button><button id="excerptCancel" class="btn ghost" type="button">Cancel</button></div>
+        </form>
+        <p class="hint">Find picks strong lines from the sermon so far. You can also click <b>+ Excerpt</b> on any transcript line.</p>
+        <ol id="excerpts" class="list"></ol>
+      </div>
+    </section>
+
+    <section class="panel p-history">
+      <div class="panel-head"><h2>Live display</h2><span class="hint-inline">What has been on screen</span></div>
+      <ol id="history" class="list history"></ol>
+    </section>
+
+
+    <section class="panel p-bible">
+      <div class="searchbar">
+        <select id="translation" title="Bible translation"></select>
+        <div class="mode" role="group" title="Tab switches between reference and keyword search">
+          <button id="modeRef" class="mode-btn active" title="Search by reference">Ref</button>
+          <button id="modeWords" class="mode-btn" title="Search by words">Words</button>
+        </div>
+        <input id="search" type="search" placeholder="John 3:16, ps 23, 1 cor 13:4-7" autocomplete="off" spellcheck="false" />
+        <button id="chPrev" class="btn ghost" title="Previous chapter">&lsaquo;</button>
+        <button id="chNext" class="btn ghost" title="Next chapter">&rsaquo;</button>
+      </div>
+      <p class="hint" id="bibleHint">Click a verse to preview it, double-click to show it. Shift-click shows several together. <kbd>Enter</kbd> twice goes live.</p>
+      <div class="chapter-head" id="chapterHead"></div>
+      <ol id="chapter" class="list chapter"></ol>
+      <ol id="results" class="list" hidden></ol>
+    </section>
+
+    <section class="panel p-preview">
+      <div class="panel-head">
         <h2>Preview</h2>
         <div class="btnrow">
           <button id="queueBtn" class="btn ghost" title="Add to queue (Q)">+ Queue</button>
@@ -64,22 +101,167 @@
         </div>
       </div>
       <div class="monitor" id="preview"></div>
+      <p class="hint">See it in your theme before it goes up.</p>
+    </section>
 
-      <div class="monitor-head">
-        <h2><span class="live-dot"></span>Live</h2>
-        <div class="btnrow">
-          <button id="prevBtn" class="btn ghost" title="Left arrow">‹ Verse</button>
-          <button id="nextBtn" class="btn ghost" title="Right arrow">Verse ›</button>
-          <button id="logoBtn" class="btn ghost" title="L">Logo</button>
-          <button id="blankBtn" class="btn ghost" title="B or Esc">Blank</button>
+  </main>
+
+  <!-- ===================== Slides & Songs (next rounds) ===================== -->
+  <main class="view placeholder" id="view-slides" hidden>
+    <div class="coming">
+      <h2>Slides</h2>
+      <p>Build decks for announcements, sermon points and offering, then present them page by page.</p>
+      <ul>
+        <li>Make a deck, or import PowerPoint and PDF</li>
+        <li>Click a page to preview, double-click to show it, drag to reorder</li>
+        <li>As the sermon reaches a page, SAM Jet suggests it</li>
+      </ul>
+      <p class="hint">Coming in a later round. Scriptures and the Timer work now.</p>
+    </div>
+  </main>
+
+  <main class="view songs" id="view-songs" hidden>
+    <section class="panel s-library">
+      <div class="panel-head">
+        <select id="songList" title="Which songs to show">
+          <option value="all">All songs</option>
+          <option value="setlist">Setlist</option>
+          <option value="drafts">Drafts</option>
+        </select>
+        <div class="spacer"></div>
+        <button id="addSongBtn" class="btn gold small" title="Add songs">+ Add songs</button>
+      </div>
+      <div class="searchbar">
+        <div class="mode" role="group">
+          <button id="songByTitle" class="mode-btn active" title="Search titles, authors and CCLI numbers">Title</button>
+          <button id="songByLyrics" class="mode-btn" title="Search any line of the lyrics">Lyrics</button>
+        </div>
+        <input id="songSearch" type="search" placeholder="Search songs" autocomplete="off" spellcheck="false" />
+      </div>
+      <p class="hint">Double-click or <kbd>Enter</kbd> to present. Right-click to edit, add to the setlist or delete. Drop files here to import.</p>
+      <ol id="songs" class="list songs-list"></ol>
+      <div id="songImport" class="song-import" hidden>
+        <h3>Where are your songs today?</h3>
+        <p class="hint">Pick one and SAM Jet reads them for you. Your files stay on this computer, and you check every song before it is saved.</p>
+        <button class="import-card highlight" data-import="easyworship"><b>Using EasyWorship on this computer?</b><span>Find its songs and bring them all in. EasyWorship keeps working as before.</span></button>
+        <div class="import-grid">
+          <button class="import-card" data-import="files" data-accept=".pptx"><b>PowerPoint slides</b><span>Decks with the words on slides (.pptx)</span></button>
+          <button class="import-card" data-import="files" data-accept=".docx,.pdf,.txt"><b>Word, PDF or text</b><span>Lyric sheets, songbooks, WhatsApp messages</span></button>
+          <button class="import-card" data-import="easyworship-pick"><b>EasyWorship</b><span>Choose the folder with Songs.db and SongWords.db (EasyWorship 6 or 7)</span></button>
+          <button class="import-card" data-import="files" data-accept=".pro4,.pro5,.pro6,.xml,.cho,.chopro,.chordpro"><b>ProPresenter, OpenLP, ChordPro</b><span>ProPresenter 4&ndash;6, OpenLyrics and ChordPro files</span></button>
+          <button class="import-card" data-import="paste"><b>Paste lyrics</b><span>Type or paste the words in yourself</span></button>
+          <button class="import-card" data-import="folder"><b>A whole folder</b><span>Every song file in a folder (a hymnal, a songbook)</span></button>
+        </div>
+        <input type="file" id="songFiles" multiple hidden />
+        <p id="importStatus" class="hint"></p>
+      </div>
+    </section>
+
+    <section class="panel s-slides">
+      <div class="panel-head">
+        <div class="song-title"><h2 id="songTitle">No song selected</h2><span id="songMeta" class="hint-inline"></span></div>
+        <label class="toggle small" title="Turn the slides as the worship team sings"><input type="checkbox" id="followToggle" checked /> <span>Follow singers</span></label>
+        <div class="mode" role="group">
+          <button id="slidesList" class="mode-btn active" title="See the words">List</button>
+          <button id="slidesGrid" class="mode-btn" title="See slide thumbnails">Grid</button>
         </div>
       </div>
-      <div class="monitor live" id="live"></div>
+      <div id="draftBar" class="draft-bar" hidden>
+        <span>This song is a draft. Check the words, then save it to your library.</span>
+        <button id="saveDraft" class="btn gold small">Save to library</button>
+      </div>
+      <div class="btnrow song-actions" id="songActions" hidden>
+        <button id="editSong" class="btn ghost small">Edit</button>
+        <button id="setlistAdd" class="btn ghost small">+ Setlist</button>
+        <span class="hint-inline">Click a slide to present. <kbd>Space</kbd> next, <kbd>PgUp</kbd> back, <kbd>1</kbd>&ndash;<kbd>9</kbd> verses, <kbd>P</kbd> chorus, <kbd>O</kbd> bridge</span>
+      </div>
+      <ol id="songSlides" class="song-slides"></ol>
+      <div id="noSong" class="empty-state">
+        <p><b>No song selected</b></p>
+        <p class="hint">Pick a song from the library to see its slides.</p>
+      </div>
+    </section>
 
-      <h3>Queue</h3>
-      <ol id="queue" class="list queue"><li class="empty">Queue verses before the service, or while the preacher is speaking.</li></ol>
+    <section class="panel s-heard">
+      <div class="panel-head">
+        <h2>Songs it hears</h2>
+        <span id="listenStatus2" class="status">Not listening</span>
+      </div>
+      <ol id="heard" class="list"></ol>
+      <button id="listenBtn2" class="btn gold listen">Start listening</button>
+    </section>
+
+    <section class="panel s-preview">
+      <div class="panel-head"><h2>Next slide</h2></div>
+      <div class="monitor" id="songPreview"></div>
+      <p class="hint" id="songPreviewHint">What comes next in the song.</p>
     </section>
   </main>
+  <aside class="side">
+    <section class="panel p-output">
+      <div class="panel-head">
+        <h2><span class="live-dot"></span>On screen</h2>
+        <span id="outputState" class="hint-inline">Output closed</span>
+      </div>
+      <div class="monitor-wrap">
+        <div class="monitor live" id="live"></div>
+        <div class="timer-layer" id="liveTimer"></div>
+      </div>
+      <div class="btnrow nav">
+        <button id="prevChapterBtn" class="btn ghost" title="Previous chapter (&lt;)">&laquo; Ch</button>
+        <button id="prevBtn" class="btn ghost" title="Previous verse (&larr;)">&lsaquo; Verse</button>
+        <button id="nextBtn" class="btn ghost" title="Next verse (&rarr;)">Verse &rsaquo;</button>
+        <button id="nextChapterBtn" class="btn ghost" title="Next chapter (&gt;)">Ch &raquo;</button>
+        <button id="logoBtn" class="btn ghost" title="Show the SAM Jet logo">Logo</button>
+      </div>
+      <div id="timerBar" class="timerbar" hidden>
+        <div class="tb-info">
+          <span id="tbName" class="tb-name"></span>
+          <span id="tbClock" class="tb-clock"></span>
+          <span id="tbNext" class="tb-next"></span>
+        </div>
+        <div class="btnrow">
+          <button id="tbPause" class="btn ghost">Pause</button>
+          <button id="tbMinus" class="btn ghost" title="Take off a minute">&minus;1 min</button>
+          <button id="tbPlus" class="btn ghost" title="Add a minute">+1 min</button>
+          <button id="tbNextBtn" class="btn ghost">Next part &rsaquo;</button>
+          <button id="tbStop" class="btn ghost" title="Stop the timer">Stop</button>
+        </div>
+      </div>
+    </section>
+    <section class="panel p-queue">
+      <div class="panel-head">
+        <div class="subtabs">
+          <button class="subtab qtab active" data-q="queue">Queue</button>
+          <button class="subtab qtab" data-q="setlist">Setlist</button>
+        </div>
+        <button id="clearQueue" class="btn ghost small">Clear all</button>
+      </div>
+      <ol id="queue" class="list queue"></ol>
+      <ol id="setlist" class="list setlist" hidden></ol>
+    </section>
+  </aside>
+  </div>
+
+  <dialog id="outputsDialog">
+    <form method="dialog" class="settings">
+      <div class="dialog-head"><h2>Outputs</h2><button value="close" class="icon-btn" title="Close">&times;</button></div>
+      <label>Projector or screen
+        <span class="inline"><select id="display"></select><button type="button" id="outputBtn" class="btn gold">Open output</button></span>
+      </label>
+      <label>Look
+        <select id="theme">
+          <option value="full">Full screen</option>
+          <option value="lower-third">Lower third</option>
+          <option value="green">Lower third on green (for OBS)</option>
+        </select>
+      </label>
+      <label>Text size on screen
+        <input id="fontScale" type="range" min="0.6" max="1.4" step="0.05" />
+      </label>
+      <p class="hint">For OBS: choose "Lower third on green", add a Window Capture of "SAM Jet Output", then a Chroma Key filter. The stage monitor for the preacher is under Timer.</p>
+    </form>
+  </dialog>
 
   <dialog id="settings">
     <form method="dialog" class="settings">
@@ -93,15 +275,138 @@
       <label>Auto mode sends verses detected with at least
         <span class="inline"><input id="threshold" type="number" min="50" max="100" step="1" /> % confidence</span>
       </label>
-      <label>Text size on screen
-        <input id="fontScale" type="range" min="0.6" max="1.4" step="0.05" />
+      <label>Clear a verse from the screen automatically after
+        <span class="inline"><input id="autoClear" type="number" min="0" max="600" step="5" /> seconds (0 = never)</span>
       </label>
+      <h3>Songs</h3>
+      <label>CCLI licence number (shown on each song's first slide)
+        <input id="ccliLicence" maxlength="20" placeholder="e.g. 1234567" />
+      </label>
+      <label>Lines on each lyric slide
+        <span class="inline"><input id="lyricLines" type="number" min="1" max="8" step="1" /> lines at most</span>
+      </label>
+      <button type="button" id="exportUsage" class="btn ghost">Export the song usage log (CSV)</button>
       <div class="btnrow end">
         <button value="cancel" class="btn ghost">Cancel</button>
         <button id="saveSettings" value="save" class="btn gold">Save</button>
       </div>
     </form>
   </dialog>
+
+  <dialog id="timerDialog" class="wide">
+    <form method="dialog" class="settings">
+      <div class="dialog-head">
+        <h2>Timer</h2>
+        <button value="close" class="icon-btn" title="Close">&times;</button>
+      </div>
+      <div class="cols">
+        <section>
+          <h3>Run order</h3>
+          <p class="hint">List the parts of your service, then press &#9654; to start one. &ldquo;Next part&rdquo; under Live moves to the next.</p>
+          <ol id="runOrder" class="runorder"></ol>
+          <div class="btnrow">
+            <button type="button" id="addPart" class="btn ghost">+ Add part</button>
+            <button type="button" id="clearParts" class="btn ghost">Clear list</button>
+          </div>
+
+          <h3>Bring in your order of service</h3>
+          <textarea id="runPaste" rows="5" placeholder="Paste it here, for example:&#10;9:00 Opening prayer&#10;9:15 Praise and worship&#10;Sermon - 45 mins"></textarea>
+          <div class="btnrow">
+            <button type="button" id="runImport" class="btn">Add to run order</button>
+            <label class="btn ghost file-btn">Open a file&hellip;<input type="file" id="runFile" accept=".txt,.pdf,image/*" hidden /></label>
+            <label class="toggle"><input type="checkbox" id="runReplace" checked /> <span>Replace the list</span></label>
+          </div>
+          <p id="runFileStatus" class="hint"></p>
+        </section>
+
+        <section>
+          <h3>Screen</h3>
+          <label class="toggle"><input type="checkbox" id="tShowMain" /> <span>Show on the main output (projector / OBS)</span></label>
+          <label>Stage monitor, timer only
+            <span class="inline"><select id="tStageDisplay"></select><button type="button" id="stageBtn" class="btn">Open</button></span>
+          </label>
+
+          <h3>Time</h3>
+          <label>Turn amber with
+            <span class="inline"><input id="tWarn" type="number" min="0" max="30" step="1" /> minutes left</span>
+          </label>
+          <label>At zero
+            <select id="tAtZero">
+              <option value="countOver">Count over (+1:05)</option>
+              <option value="timeUp">Show &ldquo;Time up&rdquo;</option>
+            </select>
+          </label>
+
+          <h3>Look</h3>
+          <label>Font
+            <select id="tFont">
+              <option value="system">Clean (Segoe UI)</option>
+              <option value="condensed">Condensed</option>
+              <option value="serif">Serif (Georgia)</option>
+              <option value="mono">Digital (monospace)</option>
+            </select>
+          </label>
+          <div class="swatches">
+            <label>Normal <input id="tColor" type="color" /></label>
+            <label>Time short <input id="tWarnColor" type="color" /></label>
+            <label>Over time <input id="tOverColor" type="color" /></label>
+          </div>
+          <label>Moves to this corner when the Word goes live
+            <select id="tCorner">
+              <option value="top-right">Top right</option>
+              <option value="top-left">Top left</option>
+              <option value="bottom-right">Bottom right</option>
+              <option value="bottom-left">Bottom left</option>
+            </select>
+          </label>
+          <label>Background
+            <select id="tBackground">
+              <option value="panel">Dark box</option>
+              <option value="transparent">Transparent (for NDI and livestream keying)</option>
+            </select>
+          </label>
+          <div class="monitor-wrap timer-sample">
+            <div class="monitor" id="timerSample"></div>
+            <div class="timer-layer" id="timerSampleLayer"></div>
+          </div>
+        </section>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="songDialog" class="wide">
+    <form method="dialog" class="settings" id="songForm">
+      <div class="dialog-head"><h2 id="songDialogTitle">Song</h2><button value="cancel" class="icon-btn" title="Close">&times;</button></div>
+      <div class="cols">
+        <section>
+          <label>Title <input id="sdTitle" required maxlength="120" /></label>
+          <label>Lyrics
+            <textarea id="sdLyrics" rows="16" spellcheck="false" placeholder="[Verse 1]&#10;First line&#10;Second line&#10;&#10;[Chorus]&#10;...&#10;&#10;(Chorus)"></textarea>
+          </label>
+        </section>
+        <section>
+          <label>Author <input id="sdAuthor" maxlength="120" /></label>
+          <label>CCLI song number <input id="sdCcli" maxlength="20" /></label>
+          <label>Copyright <input id="sdCopyright" maxlength="160" /></label>
+          <p class="hint">Start each part with a heading such as <b>[Verse 1]</b>, <b>[Chorus]</b>, <b>[Bridge]</b>. To sing a part again, write its name on its own line, for example <b>(Chorus)</b>. Chord lines and [G] chords are removed.</p>
+          <p id="sdSummary" class="hint"></p>
+        </section>
+      </div>
+      <div class="btnrow end">
+        <button type="button" id="sdDelete" class="btn ghost danger-text">Delete song</button>
+        <div class="spacer"></div>
+        <button value="cancel" class="btn ghost">Cancel</button>
+        <button value="save" class="btn gold" id="sdSave">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="ctxMenu" class="ctx-menu" hidden>
+    <button data-ctx="present">Present</button>
+    <button data-ctx="edit">Edit</button>
+    <button data-ctx="setlist">Add to setlist</button>
+    <button data-ctx="delete" class="danger-text">Delete</button>
+  </div>
 
   <div id="toast" class="toast" role="status"></div>
   <script type="module" src="operator.js"></script>

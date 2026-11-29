@@ -1,92 +1,246 @@
-import { search, getPassage, stepPassage, verseCounts } from '../shared/bible.js';
+import { search, getPassage, stepPassage, verseCounts, chapterPassage, BOOKS } from '../shared/bible.js';
 import { findReferences } from '../shared/reference-parser.js';
+import { voiceCommands } from '../shared/voice-commands.js';
+import { suggestExcerpts } from '../shared/excerpts.js';
 import { renderSlide } from './slide.js';
 import { Transcriber } from './transcriber.js';
+import { initSongs } from './songs-view.js';
+import { renderTimer } from './timer-view.js';
+import { DEFAULT_LOOK, adjust, newTimer, nextPart, parseRunOrder, pause, resume, startPart, stop, timerView } from '../shared/timer.js';
 
 const api = window.samjet;
 const $ = (id) => document.getElementById(id);
 
 const state = {
   settings: await api.getSettings(),
+  translations: [],
   bibles: new Map(),
   bible: null,
   counts: null,
+  mode: 'ref', // search by reference or by words
   results: [],
   selected: -1,
+  chapter: null, // the chapter shown in the passage list
+  sel: null, // { start, end } verses selected in it
+  anchor: null, // first verse of a shift-click range
+  enterArmed: null, // reference previewed by the first Enter; a second Enter sends it live
   preview: null,
   live: { kind: 'blank' },
+  beforeBlack: null,
+  liveLink: false, // when on, anything previewed goes straight to the screen
+  history: [],
   queue: [],
   detections: [],
+  excerpts: [],
+  transcriptLines: [],
   lastRef: null,
   transcriber: null,
   outputOpen: false,
+  stageOpen: false,
+  prevFinal: '',
+  matchSeq: 0,
 };
+state.look = { ...DEFAULT_LOOK, ...state.settings.timerLook };
+state.timer = newTimer(state.settings.runOrder || []);
+
+let songs = null; // the Songs tab, set up once the page has loaded
+
+// ---------- tabs ----------
+
+function showTab(name) {
+  document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.dataset.view === name));
+  document.querySelectorAll('.view').forEach((v) => (v.hidden = v.id !== `view-${name}`));
+}
+document.querySelectorAll('.tab').forEach((tab) => tab.addEventListener('click', () => showTab(tab.dataset.view)));
+const onScriptures = () => !$('view-scriptures').hidden;
+const onSongs = () => !$('view-songs').hidden;
 
 // ---------- Bible ----------
 
-async function useTranslation(id) {
+async function loadBible(id) {
   if (!state.bibles.has(id)) state.bibles.set(id, await api.loadBible(id));
-  state.bible = state.bibles.get(id);
-  state.counts = verseCounts(state.bible);
-  await api.setSettings({ translation: id });
-  // Re-render anything on screen in the new translation.
-  const swap = (p) => (p && p.kind === 'verse' ? getPassage(state.bible, p) : p);
-  setPreview(swap(state.preview));
-  if (state.live.kind === 'verse') goLive(swap(state.live));
-  state.queue = state.queue.map(swap);
-  renderQueue();
-  runSearch();
+  return state.bibles.get(id);
 }
 
-async function initBibles() {
-  const list = await api.listBibles();
-  $('translation').innerHTML = list.map((t) => `<option value="${t.id}" title="${t.name}">${t.id} · ${t.name}</option>`).join('');
-  const id = list.some((t) => t.id === state.settings.translation) ? state.settings.translation : 'KJV';
+async function useTranslation(id) {
+  state.bible = await loadBible(id);
+  state.counts = verseCounts(state.bible);
   $('translation').value = id;
+  await api.setSettings({ translation: id });
+  indexForMatching(id).then(() => indexForMatching('KJV'));
+  // Re-render anything showing scripture in the new translation.
+  const swap = (p) => (p && p.kind === 'verse' ? getPassage(state.bible, p) : p);
+  setPreview(swap(state.preview), { fromSwap: true });
+  if (state.live.kind === 'verse') goLive(swap(state.live), { quiet: true });
+  state.queue = state.queue.map(swap);
+  renderQueue();
+  if (state.chapter) showChapter(state.chapter.bookIndex, state.chapter.chapter);
+  if (state.mode === 'words') runSearch();
+}
+
+// Quoted-scripture matching runs in a worker. It searches the chosen translation
+// and the KJV, which many preachers quote from memory.
+const matcher = new Worker(new URL('./matcher-worker.js', import.meta.url), { type: 'module' });
+const indexed = new Set();
+async function indexForMatching(id) {
+  if (indexed.has(id)) return;
+  indexed.add(id);
+  matcher.postMessage({ type: 'index', bible: await loadBible(id) });
+}
+matcher.onmessage = ({ data }) => {
+  if (data.type !== 'matches') return;
+  for (const m of data.matches) onDetected(m);
+};
+
+async function initBibles() {
+  state.translations = await api.listBibles();
+  $('translation').innerHTML = state.translations.map((t) => `<option value="${t.id}" title="${esc(t.name)}">${t.id}</option>`).join('');
+  const id = state.translations.some((t) => t.id === state.settings.translation) ? state.settings.translation : 'KJV';
   await useTranslation(id);
+  if (!state.chapter) showChapter(42, 3); // John 3 to start with
 }
 $('translation').onchange = (e) => useTranslation(e.target.value);
 
+// ---------- the passage (chapter list) ----------
+
+function showChapter(bookIndex, chapter, select = null) {
+  const passage = chapterPassage(state.bible, bookIndex, chapter);
+  if (!passage) return;
+  const changed = !state.chapter || state.chapter.bookIndex !== bookIndex || state.chapter.chapter !== chapter;
+  state.chapter = passage;
+  if (changed) { state.sel = null; state.anchor = null; }
+  if (select) state.sel = select;
+  $('chapterHead').textContent = `${BOOKS[bookIndex].name} ${chapter} · ${state.bible.id}`;
+  $('chapter').innerHTML = passage.verses.map((v) => `<li data-v="${v.n}"><span class="vn">${v.n}</span><span>${esc(v.text)}</span></li>`).join('');
+  markChapter();
+  if (select) $('chapter').querySelector(`[data-v="${select.start}"]`)?.scrollIntoView({ block: 'center' });
+  else if (changed) $('chapter').scrollTop = 0;
+}
+
+function markChapter() {
+  if (!state.chapter) return;
+  const { bookIndex, chapter } = state.chapter;
+  const live = state.live.kind === 'verse' && state.live.bookIndex === bookIndex && state.live.chapter === chapter ? state.live : null;
+  for (const li of $('chapter').children) {
+    const n = +li.dataset.v;
+    li.classList.toggle('selected', !!state.sel && n >= state.sel.start && n <= state.sel.end);
+    li.classList.toggle('on-screen', !!live && n >= live.verseStart && n <= live.verseEnd);
+  }
+}
+
+function chapterSelection(start, end = start) {
+  const { bookIndex, chapter } = state.chapter;
+  return getPassage(state.bible, { bookIndex, chapter, verseStart: Math.min(start, end), verseEnd: Math.max(start, end) });
+}
+
+$('chapter').addEventListener('click', (e) => {
+  const li = e.target.closest('li[data-v]');
+  if (!li) return;
+  const n = +li.dataset.v;
+  if (e.shiftKey && state.anchor) {
+    state.sel = { start: Math.min(state.anchor, n), end: Math.max(state.anchor, n) };
+  } else {
+    state.anchor = n;
+    state.sel = { start: n, end: n };
+  }
+  markChapter();
+  setPreview(chapterSelection(state.sel.start, state.sel.end));
+});
+$('chapter').addEventListener('dblclick', (e) => {
+  const li = e.target.closest('li[data-v]');
+  if (!li) return;
+  const p = state.sel && +li.dataset.v >= state.sel.start && +li.dataset.v <= state.sel.end ? chapterSelection(state.sel.start, state.sel.end) : chapterSelection(+li.dataset.v);
+  goLive(p);
+});
+$('chPrev').onclick = () => browseChapter(-1);
+$('chNext').onclick = () => browseChapter(1);
+function browseChapter(delta) {
+  if (!state.chapter) return;
+  const p = chapterPassage(state.bible, state.chapter.bookIndex, state.chapter.chapter, delta);
+  if (p) showChapter(p.bookIndex, p.chapter);
+}
+
 // ---------- search ----------
 
+function setMode(mode) {
+  state.mode = mode;
+  $('modeRef').classList.toggle('active', mode === 'ref');
+  $('modeWords').classList.toggle('active', mode === 'words');
+  $('search').placeholder = mode === 'ref' ? 'John 3:16, ps 23, 1 cor 13:4-7' : 'Words, e.g. “shepherd” or “love is patient”';
+  $('chapter').hidden = $('chapterHead').hidden = mode === 'words';
+  $('results').hidden = mode === 'ref';
+  state.enterArmed = null;
+  runSearch();
+}
+$('modeRef').onclick = () => setMode('ref');
+$('modeWords').onclick = () => setMode('words');
+
+// Reference mode opens the chapter and selects the verse as you type.
+// Words mode lists matching verses.
 function runSearch() {
-  const q = $('search').value;
-  state.results = q.trim() ? search(state.bible, q) : [];
+  const q = $('search').value.trim();
+  if (state.mode === 'ref') {
+    if (!q) return;
+    const ref = findReferences(q, { mode: 'search', counts: state.counts })[0];
+    if (!ref) return;
+    const select = ref.verseStart ? { start: ref.verseStart, end: ref.verseEnd ?? ref.verseStart } : null;
+    showChapter(ref.bookIndex, ref.chapter, select);
+    if (select) setPreview(chapterSelection(select.start, select.end), { fromSearch: true });
+    return;
+  }
+  state.results = q ? search(state.bible, q) : [];
   state.selected = state.results.length ? 0 : -1;
   renderResults();
 }
 let searchTimer;
 $('search').addEventListener('input', () => {
+  state.enterArmed = null;
   clearTimeout(searchTimer);
   searchTimer = setTimeout(runSearch, 120);
 });
 $('search').addEventListener('keydown', (e) => {
-  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+  e.stopPropagation(); // keys typed here are not screen shortcuts
+  if (e.key === 'Tab') {
+    e.preventDefault();
+    setMode(state.mode === 'ref' ? 'words' : 'ref');
+  } else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && state.mode === 'words') {
     e.preventDefault();
     if (!state.results.length) return;
     state.selected = (state.selected + (e.key === 'ArrowDown' ? 1 : -1) + state.results.length) % state.results.length;
     renderResults();
     setPreview(state.results[state.selected]);
+    state.enterArmed = null;
   } else if (e.key === 'Enter') {
     e.preventDefault();
+    clearTimeout(searchTimer);
+    // First Enter previews, a second Enter on the same verse sends it live.
+    if (state.enterArmed && state.preview?.reference === state.enterArmed) {
+      goLive(state.preview);
+      state.enterArmed = null;
+      return;
+    }
     runSearch();
-    if (state.results[state.selected]) setPreview(state.results[state.selected]);
-    if (e.ctrlKey || e.metaKey) goLive(state.preview);
+    if (state.mode === 'words' && state.results[state.selected]) setPreview(state.results[state.selected]);
+    if (e.ctrlKey || e.metaKey) return goLive(state.preview);
+    state.enterArmed = state.preview?.reference || null;
   } else if (e.key === 'Escape') {
     $('search').blur();
   }
 });
 
-function passageItem(p, extra = '') {
-  const text = p.verses.map((v) => v.text).join(' ');
-  return `<div class="item-row"><span class="item-ref">${esc(p.reference)}</span>${extra}</div><div class="item-text">${esc(text)}</div>`;
+function itemHtml(s, extra = '') {
+  if (s.kind === 'text') {
+    return `<div class="item-row"><span class="item-ref">Excerpt</span>${extra}</div><div class="item-text">${esc(s.text)}</div>`;
+  }
+  const text = s.verses.map((v) => v.text).join(' ');
+  return `<div class="item-row"><span class="item-ref">${esc(s.reference)}</span>${extra}</div><div class="item-text">${esc(text)}</div>`;
 }
 
 function renderResults() {
   const ol = $('results');
-  if (!$('search').value.trim()) { ol.innerHTML = ''; return; }
+  if (!$('search').value.trim()) { ol.innerHTML = '<li class="empty">Type words to find a verse. Press <kbd>Tab</kbd> to go back to references.</li>'; return; }
   if (!state.results.length) { ol.innerHTML = '<li class="empty">Nothing found in this translation.</li>'; return; }
-  ol.innerHTML = state.results.map((p, i) => `<li data-i="${i}" class="${i === state.selected ? 'selected' : ''}">${passageItem(p)}</li>`).join('');
+  ol.innerHTML = state.results.map((p, i) => `<li data-i="${i}" class="${i === state.selected ? 'selected' : ''}">${itemHtml(p)}</li>`).join('');
   ol.querySelector('.selected')?.scrollIntoView({ block: 'nearest' });
 }
 $('results').addEventListener('click', (e) => {
@@ -103,65 +257,161 @@ $('results').addEventListener('dblclick', (e) => {
 
 // ---------- preview / live ----------
 
-function setPreview(p) {
+function setPreview(p, { fromSwap = false } = {}) {
   state.preview = p || null;
   renderSlide($('preview'), state.preview || { kind: 'blank' }, state.settings);
   $('goLiveBtn').disabled = !state.preview;
-  $('queueBtn').disabled = !state.preview || state.preview.kind !== 'verse';
+  $('queueBtn').disabled = !state.preview;
+  if (state.liveLink && state.preview && !fromSwap) goLive(state.preview);
 }
 
-function goLive(slide) {
+const sameSlide = (a, b) => a && b && a.kind === b.kind && (a.kind === 'text' ? a.text === b.text : a.reference === b.reference && a.translation === b.translation);
+
+let autoClearTimer;
+function goLive(slide, { quiet = false } = {}) {
   if (!slide) return;
+  if (slide.kind !== 'black') state.beforeBlack = null;
   state.live = slide;
-  if (slide.kind === 'verse') state.lastRef = slide;
+  if (slide.kind === 'verse') {
+    state.lastRef = slide;
+    if (!state.chapter || state.chapter.bookIndex !== slide.bookIndex || state.chapter.chapter !== slide.chapter) {
+      if (document.activeElement !== $('search')) showChapter(slide.bookIndex, slide.chapter);
+    }
+  }
+  if ((slide.kind === 'verse' || slide.kind === 'text') && !quiet && !sameSlide(state.history[0]?.slide, slide)) {
+    state.history.unshift({ slide, at: Date.now() });
+    state.history = state.history.slice(0, 60);
+  }
   renderSlide($('live'), slide, state.settings);
   api.show(slide);
-  $('prevBtn').disabled = $('nextBtn').disabled = slide.kind !== 'verse';
+  drawTimer();
+  markChapter();
+  renderHistory();
+  const verse = slide.kind === 'verse';
+  $('prevBtn').disabled = $('nextBtn').disabled = !(verse || slide.kind === 'lyrics');
+  $('prevChapterBtn').disabled = $('nextChapterBtn').disabled = !verse;
+  $('prevBtn').textContent = slide.kind === 'lyrics' ? '‹ Slide' : '‹ Verse';
+  $('nextBtn').textContent = slide.kind === 'lyrics' ? 'Slide ›' : 'Verse ›';
+  songs?.onLive(slide);
+  $('blackBtn').classList.toggle('on', slide.kind === 'black');
+  // Clear scripture automatically after the time set in Settings.
+  clearTimeout(autoClearTimer);
+  const after = +state.settings.autoClear || 0;
+  if (after > 0 && (verse || slide.kind === 'text')) autoClearTimer = setTimeout(() => sameSlide(state.live, slide) && goLive({ kind: 'blank' }), after * 1000);
+}
+
+function clearScreen() { goLive({ kind: 'blank' }); }
+function toggleBlack() {
+  if (state.live.kind === 'black') {
+    const back = state.beforeBlack || { kind: 'blank' };
+    state.beforeBlack = null;
+    goLive(back, { quiet: true });
+  } else {
+    const before = state.live;
+    goLive({ kind: 'black' });
+    state.beforeBlack = before;
+  }
+}
+function setLiveLink(on) {
+  state.liveLink = on;
+  $('liveLinkBtn').classList.toggle('on', on);
+  toast(on ? 'Live is on: anything you preview goes straight to the screen' : 'Live is off: preview first, then press Go live');
 }
 
 $('goLiveBtn').onclick = () => goLive(state.preview);
-$('blankBtn').onclick = () => goLive({ kind: 'blank' });
+$('clearBtn').onclick = clearScreen;
+$('blackBtn').onclick = toggleBlack;
+$('liveLinkBtn').onclick = () => setLiveLink(!state.liveLink);
 $('logoBtn').onclick = () => goLive({ kind: 'logo' });
 $('prevBtn').onclick = () => step(-1);
 $('nextBtn').onclick = () => step(1);
+$('prevChapterBtn').onclick = () => stepChapter(-1);
+$('nextChapterBtn').onclick = () => stepChapter(1);
+
 function step(delta) {
+  if (state.live.kind === 'lyrics') return songs?.step(delta);
   if (state.live.kind !== 'verse') return;
   const next = stepPassage(state.bible, state.live, delta);
   if (next) goLive(next);
 }
+// With a verse on screen, < and > show verse 1 of the previous or next chapter.
+// Otherwise they just move the passage list.
+function stepChapter(delta) {
+  if (state.live.kind !== 'verse') return browseChapter(delta);
+  const ch = chapterPassage(state.bible, state.live.bookIndex, state.live.chapter, delta);
+  if (ch) goLive(getPassage(state.bible, { bookIndex: ch.bookIndex, chapter: ch.chapter, verseStart: 1, verseEnd: 1 }));
+}
+
+// ---------- live display (history) ----------
+
+function renderHistory() {
+  const ol = $('history');
+  if (!state.history.length) {
+    ol.innerHTML = '<li class="empty">Verses and excerpts appear here once they have been on screen. Double-click one to show it again.</li>';
+    return;
+  }
+  ol.innerHTML = state.history
+    .map((h, i) => {
+      const time = new Date(h.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      return `<li data-i="${i}" class="${sameSlide(h.slide, state.live) ? 'current' : ''}">${itemHtml(h.slide, `<span class="badge">${time}</span>`)}</li>`;
+    })
+    .join('');
+}
+$('history').addEventListener('click', (e) => {
+  const li = e.target.closest('li[data-i]');
+  if (li) setPreview(state.history[+li.dataset.i].slide);
+});
+$('history').addEventListener('dblclick', (e) => {
+  const li = e.target.closest('li[data-i]');
+  if (li) goLive(state.history[+li.dataset.i].slide);
+});
 
 // ---------- queue ----------
 
 function renderQueue() {
   const ol = $('queue');
   if (!state.queue.length) {
-    ol.innerHTML = '<li class="empty">Queue verses before the service, or while the preacher is speaking.</li>';
+    ol.innerHTML = '<li class="empty">Line up verses and excerpts for the service, then present them in order. Press <kbd>Q</kbd> to add what is in Preview.</li>';
     return;
   }
   ol.innerHTML = state.queue
-    .map((p, i) => `<li data-i="${i}">${passageItem(p, `<button class="icon-btn" data-remove="${i}" title="Remove">×</button>`)}</li>`)
+    .map((p, i) => `<li data-i="${i}" class="${sameSlide(p, state.live) ? 'selected' : ''}">${itemHtml(p, `<button class="icon-btn" data-play="${i}" title="Present">&#9654;</button><button class="icon-btn" data-remove="${i}" title="Remove">&times;</button>`)}</li>`)
     .join('');
 }
 function addToQueue(p) {
-  if (!p || p.kind !== 'verse') return;
-  if (state.queue.some((q) => q.reference === p.reference)) return toast(`${p.reference} is already queued`);
+  if (!p || (p.kind !== 'verse' && p.kind !== 'text')) return;
+  if (state.queue.some((q) => sameSlide(q, p))) return toast('That is already in the queue');
   state.queue.push(p);
   renderQueue();
-  toast(`Queued ${p.reference}`);
+  toast(`Queued ${p.kind === 'text' ? 'excerpt' : p.reference}`);
 }
 $('queueBtn').onclick = () => addToQueue(state.preview);
+document.querySelectorAll('.qtab').forEach((b) =>
+  b.addEventListener('click', () => {
+    document.querySelectorAll('.qtab').forEach((t) => t.classList.toggle('active', t === b));
+    $('queue').hidden = b.dataset.q !== 'queue';
+    $('setlist').hidden = b.dataset.q !== 'setlist';
+  })
+);
+$('clearQueue').onclick = () => {
+  if (!$('setlist').hidden) return songs?.clearSetlist();
+  state.queue = [];
+  renderQueue();
+};
 $('queue').addEventListener('click', (e) => {
   const rm = e.target.closest('[data-remove]');
   if (rm) { state.queue.splice(+rm.dataset.remove, 1); renderQueue(); return; }
+  const play = e.target.closest('[data-play]');
+  if (play) { goLive(state.queue[+play.dataset.play]); renderQueue(); return; }
   const li = e.target.closest('li[data-i]');
   if (li) setPreview(state.queue[+li.dataset.i]);
 });
 $('queue').addEventListener('dblclick', (e) => {
   const li = e.target.closest('li[data-i]');
-  if (li) goLive(state.queue[+li.dataset.i]);
+  if (li) { goLive(state.queue[+li.dataset.i]); renderQueue(); }
 });
 
-// ---------- transcript & detection ----------
+// ---------- transcript, detection and spoken commands ----------
 
 const transcriptEl = $('transcript');
 let interimEl = null;
@@ -177,11 +427,51 @@ function handleSpeech({ text, isFinal }) {
   interimEl.innerHTML = html;
   interimEl.className = isFinal ? '' : 'interim';
   if (isFinal) {
+    interimEl.dataset.line = state.transcriptLines.length;
+    interimEl.insertAdjacentHTML('beforeend', '<button class="ex-btn" title="Make this line an excerpt">+ Excerpt</button>');
+    state.transcriptLines.push(text);
+    if (state.transcriptLines.length > 2000) state.transcriptLines.shift();
     interimEl = null;
     while (transcriptEl.children.length > 200) transcriptEl.firstChild.remove();
     refs.forEach(onDetected);
+    findQuotes(text);
+    runVoiceCommands(text);
+    songs?.onSpeech(text);
   }
   transcriptEl.scrollTop = transcriptEl.scrollHeight;
+}
+
+transcriptEl.addEventListener('click', (e) => {
+  const btn = e.target.closest('.ex-btn');
+  if (!btn) return;
+  const line = state.transcriptLines[+btn.closest('p').dataset.line];
+  if (line) addExcerpt(line);
+});
+
+function runVoiceCommands(text) {
+  for (const cmd of voiceCommands(text)) {
+    if (cmd.type === 'step' && state.live.kind === 'verse') {
+      step(cmd.delta);
+    } else if (cmd.type === 'translation' && cmd.id !== state.bible.id) {
+      if (state.translations.some((t) => t.id === cmd.id)) {
+        useTranslation(cmd.id);
+        toast(`Switched to ${cmd.id}, as the preacher asked`);
+      } else {
+        toast(`The preacher asked for ${cmd.id}, which isn't installed in SAM Jet`);
+      }
+    }
+  }
+}
+
+// Look for scripture quoted without a reference. The previous sentence is included
+// because Deepgram often splits a verse across two pieces of text.
+function findQuotes(text) {
+  const window = `${state.prevFinal} ${text}`.split(/\s+/).slice(-60).join(' ');
+  state.prevFinal = text;
+  // While a song is on screen the words are lyrics, which often echo scripture.
+  if (state.live.kind === 'lyrics') return;
+  const translations = [...new Set([state.bible.id, 'KJV'])];
+  matcher.postMessage({ type: 'match', seq: ++state.matchSeq, text: window, translations });
 }
 
 // Highlight the words that produced each reference. Matches are found in the
@@ -212,35 +502,103 @@ function onDetected(ref) {
   const now = Date.now();
   const dup = state.detections.find((d) => d.passage.reference === passage.reference && now - d.at < 60000);
   if (dup) return;
-  state.lastRef = passage;
-  state.detections.unshift({ passage, confidence: ref.confidence, at: now });
+  const quote = ref.kind === 'quote';
+  // A weak quote match should not redirect "verse 4" follow-ons.
+  if (!quote || ref.confidence >= 60) state.lastRef = passage;
+  state.detections.unshift({ passage, confidence: ref.confidence, quote, at: now });
   state.detections = state.detections.slice(0, 50);
   renderDetections();
   if (state.settings.autoMode && ref.confidence >= state.settings.autoThreshold) goLive(passage);
-  else setPreview(passage);
+  // Spoken references go to Preview. Quotes wait in the list for the operator.
+  else if (!quote) setPreview(passage);
 }
 
 function renderDetections() {
   const ol = $('detections');
   if (!state.detections.length) {
-    ol.innerHTML = '<li class="empty">Verses the preacher mentions will collect here.</li>';
+    ol.innerHTML = '<li class="empty">Verses the preacher names, quotes or paraphrases collect here. Present one, or add it to the queue for later.</li>';
     return;
   }
   ol.innerHTML = state.detections
     .map((d, i) => {
-      const cls = d.confidence >= 90 ? 'high' : d.confidence >= 75 ? 'mid' : '';
+      const cls = d.confidence >= 80 ? 'high' : d.confidence >= 60 ? 'mid' : 'low';
       const time = new Date(d.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-      return `<li data-i="${i}">${passageItem(d.passage, `<span class="badge ${cls}">${d.confidence}%</span><span class="badge">${time}</span>`)}</li>`;
+      const tags = `${d.quote ? '<span class="badge quote" title="Quoted or paraphrased without a reference">Quoted</span>' : ''}<span class="badge ${cls}">${d.confidence}%</span><span class="badge">${time}</span>`;
+      const actions = `<div class="item-actions"><button class="btn ghost" data-act="queue">+ Queue</button><button class="btn ghost" data-act="live">&#9654; Present</button></div>`;
+      return `<li data-i="${i}">${itemHtml(d.passage, tags)}${actions}</li>`;
     })
     .join('');
 }
 $('detections').addEventListener('click', (e) => {
   const li = e.target.closest('li[data-i]');
-  if (li) setPreview(state.detections[+li.dataset.i].passage);
+  if (!li) return;
+  const passage = state.detections[+li.dataset.i].passage;
+  const act = e.target.closest('[data-act]')?.dataset.act;
+  if (act === 'queue') addToQueue(passage);
+  else if (act === 'live') goLive(passage);
+  else setPreview(passage);
 });
 $('detections').addEventListener('dblclick', (e) => {
   const li = e.target.closest('li[data-i]');
-  if (li) goLive(state.detections[+li.dataset.i].passage);
+  if (li && !e.target.closest('[data-act]')) goLive(state.detections[+li.dataset.i].passage);
+});
+
+// ---------- excerpts ----------
+
+document.querySelectorAll('.subtab').forEach((b) =>
+  b.addEventListener('click', () => {
+    document.querySelectorAll('.subtab').forEach((t) => t.classList.toggle('active', t === b));
+    const ex = b.dataset.sub === 'excerpts';
+    $('detections').hidden = ex;
+    $('excerptsPane').hidden = !ex;
+  })
+);
+$('clearDetections').onclick = () => {
+  if ($('excerptsPane').hidden) { state.detections = []; renderDetections(); }
+  else { state.excerpts = []; renderExcerpts(); }
+};
+
+const excerptSlide = (text) => ({ kind: 'text', text, reference: text.slice(0, 40) });
+function addExcerpt(text, { quiet = false } = {}) {
+  text = text.trim().replace(/\s+/g, ' ');
+  if (!text) return;
+  if (state.excerpts.some((x) => x.text === text)) return quiet || toast('That line is already an excerpt');
+  state.excerpts.unshift(excerptSlide(text));
+  renderExcerpts();
+  if (!quiet) toast('Added to Excerpts');
+}
+function renderExcerpts() {
+  const ol = $('excerpts');
+  if (!state.excerpts.length) {
+    ol.innerHTML = '<li class="empty">No excerpts yet.</li>';
+    return;
+  }
+  ol.innerHTML = state.excerpts
+    .map((x, i) => `<li data-i="${i}">${itemHtml(x, `<button class="icon-btn" data-x-remove="${i}" title="Remove">&times;</button>`)}<div class="item-actions"><button class="btn ghost" data-x="queue">+ Queue</button><button class="btn ghost" data-x="live">&#9654; Present</button></div></li>`)
+    .join('');
+}
+$('excerpts').addEventListener('click', (e) => {
+  const li = e.target.closest('li[data-i]');
+  if (!li) return;
+  const i = +li.dataset.i;
+  if (e.target.closest('[data-x-remove]')) { state.excerpts.splice(i, 1); renderExcerpts(); return; }
+  const act = e.target.closest('[data-x]')?.dataset.x;
+  if (act === 'queue') addToQueue(state.excerpts[i]);
+  else if (act === 'live') goLive(state.excerpts[i]);
+  else setPreview(state.excerpts[i]);
+});
+$('findExcerpts').onclick = () => {
+  const picks = suggestExcerpts(state.transcriptLines.slice(-400), { exclude: state.excerpts.map((x) => x.text) });
+  picks.reverse().forEach((t) => addExcerpt(t, { quiet: true }));
+  toast(picks.length ? `Found ${picks.length} strong line${picks.length === 1 ? '' : 's'}` : 'No strong lines yet. Try again as the sermon goes on.');
+};
+$('addExcerpt').onclick = () => { $('excerptForm').hidden = false; $('excerptText').focus(); };
+$('excerptCancel').onclick = () => { $('excerptForm').hidden = true; $('excerptText').value = ''; };
+$('excerptForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  addExcerpt($('excerptText').value);
+  $('excerptText').value = '';
+  $('excerptForm').hidden = true;
 });
 
 $('testForm').addEventListener('submit', (e) => {
@@ -256,8 +614,12 @@ function setListenStatus(status, detail) {
   el.className = `status ${status}`;
   el.textContent = detail || { connecting: 'Connecting…', listening: 'Listening', stopped: 'Not listening', error: 'Error' }[status];
   const on = status === 'listening' || status === 'connecting';
-  $('listenBtn').textContent = on ? 'Stop listening' : 'Start listening';
-  $('listenBtn').className = `btn ${on ? 'danger' : 'gold'}`;
+  for (const id of ['listenBtn', 'listenBtn2']) {
+    $(id).textContent = on ? 'Stop listening' : 'Start listening';
+    $(id).className = `btn listen ${on ? 'danger' : 'gold'}`;
+  }
+  $('listenStatus2').className = el.className;
+  $('listenStatus2').textContent = el.textContent;
 }
 
 $('listenBtn').onclick = async () => {
@@ -283,7 +645,9 @@ $('listenBtn').onclick = async () => {
   }
 };
 
-// ---------- output window & displays ----------
+$('listenBtn2').onclick = () => $('listenBtn').onclick();
+
+// ---------- outputs ----------
 
 async function refreshDisplays() {
   const displays = await api.listDisplays();
@@ -301,18 +665,26 @@ $('display').onchange = async (e) => {
 $('outputBtn').onclick = () => (state.outputOpen ? api.closeOutput() : api.openOutput(+$('display').value));
 api.on('output:state', ({ open }) => {
   state.outputOpen = open;
+  if (open) api.sendTimer(state.timer);
   $('outputBtn').textContent = open ? 'Close output' : 'Open output';
   $('outputBtn').classList.toggle('gold', !open);
+  $('outputState').textContent = open ? 'Output open' : 'Output closed';
 });
+$('outputsBtn').onclick = () => {
+  $('theme').value = state.settings.theme;
+  $('fontScale').value = state.settings.fontScale;
+  $('outputsDialog').showModal();
+};
+$('theme').onchange = (e) => applySettings({ theme: e.target.value });
+$('fontScale').oninput = (e) => applySettings({ fontScale: +e.target.value });
 
-// ---------- theme, auto, settings ----------
+// ---------- settings ----------
 
 async function applySettings(patch) {
   state.settings = await api.setSettings(patch);
   renderSlide($('preview'), state.preview || { kind: 'blank' }, state.settings);
   renderSlide($('live'), state.live, state.settings);
 }
-$('theme').onchange = (e) => applySettings({ theme: e.target.value });
 $('auto').onchange = (e) => {
   applySettings({ autoMode: e.target.checked });
   toast(e.target.checked ? `Auto on: verses at ${state.settings.autoThreshold}%+ go straight to the screen` : 'Auto off: detected verses wait in Preview');
@@ -321,36 +693,288 @@ $('auto').onchange = (e) => {
 async function openSettings() {
   $('dgKey').value = state.settings.deepgramKey || '';
   $('threshold').value = state.settings.autoThreshold;
-  $('fontScale').value = state.settings.fontScale;
+  $('autoClear').value = state.settings.autoClear || 0;
+  $('ccliLicence').value = state.settings.ccliLicence || '';
+  $('lyricLines').value = state.settings.lyricLines || 4;
   $('settings').showModal();
   const inputs = await Transcriber.listInputs().catch(() => []);
   $('micInput').innerHTML = '<option value="">Default input</option>' + inputs.map((d) => `<option value="${esc(d.id)}">${esc(d.label)}</option>`).join('');
   $('micInput').value = state.settings.micDeviceId || '';
 }
 $('settingsBtn').onclick = openSettings;
+$('exportUsage').onclick = () => songs?.exportUsage();
 $('settings').addEventListener('close', () => {
   if ($('settings').returnValue !== 'save') return;
   applySettings({
     deepgramKey: $('dgKey').value.trim(),
     micDeviceId: $('micInput').value,
     autoThreshold: Math.max(50, Math.min(100, +$('threshold').value || 90)),
-    fontScale: +$('fontScale').value,
-  }).then(() => toast('Settings saved'));
+    autoClear: Math.max(0, Math.min(600, Math.round(+$('autoClear').value || 0))),
+    ccliLicence: $('ccliLicence').value.trim(),
+    lyricLines: Math.max(1, Math.min(8, Math.round(+$('lyricLines').value || 4))),
+  }).then(() => {
+    songs?.refresh();
+    toast('Settings saved');
+  });
+});
+
+// ---------- timer ----------
+
+function setTimer(t) {
+  state.timer = t;
+  api.sendTimer(t);
+  drawTimer();
+  renderRunOrder();
+}
+
+// Keep the run order saved so it can be prepared before the service.
+let saveRunTimer;
+function saveRunOrder() {
+  clearTimeout(saveRunTimer);
+  saveRunTimer = setTimeout(() => api.setSettings({ runOrder: state.timer.parts }).then((s) => (state.settings = s)), 400);
+}
+function setParts(parts) {
+  let t = { ...state.timer, parts };
+  if (t.index >= parts.length) t = stop(t);
+  setTimer(t);
+  saveRunOrder();
+}
+
+function drawTimer() {
+  const now = Date.now();
+  const view = timerView(state.timer, state.look, now);
+  const content = state.live.kind !== 'blank' && state.live.kind !== 'black';
+  $('liveTimer').classList.toggle('lower-third-live', content && state.settings.theme !== 'full');
+  renderTimer($('liveTimer'), state.timer, state.look, { placement: content ? 'corner' : 'center', visible: state.look.showOnMain !== false && state.live.kind !== 'black', now });
+  if ($('timerDialog').open) {
+    const sample = view.active ? state.timer : startPart(newTimer([{ name: 'Sermon', seconds: 2700 }]), 0, now);
+    renderTimer($('timerSampleLayer'), sample, state.look, { placement: 'center', now });
+  }
+  $('timerBar').hidden = !view.active;
+  if (!view.active) return;
+  $('tbName').textContent = view.name;
+  $('tbClock').textContent = view.text;
+  $('tbClock').className = `tb-clock ${view.phase}`;
+  $('tbNext').textContent = view.next ? `Next: ${view.next}` : 'Last part';
+  $('tbPause').textContent = view.running ? 'Pause' : 'Resume';
+  $('tbNextBtn').textContent = view.next ? 'Next part ›' : 'Finish';
+}
+setInterval(drawTimer, 250);
+
+$('tbPause').onclick = () => setTimer(state.timer.running ? pause(state.timer, Date.now()) : resume(state.timer, Date.now()));
+$('tbPlus').onclick = () => setTimer(adjust(state.timer, 60));
+$('tbMinus').onclick = () => setTimer(adjust(state.timer, -60));
+$('tbNextBtn').onclick = () => setTimer(nextPart(state.timer, Date.now()));
+$('tbStop').onclick = () => setTimer(stop(state.timer));
+
+function renderRunOrder() {
+  const ol = $('runOrder');
+  const parts = state.timer.parts;
+  if (!parts.length) {
+    ol.innerHTML = '<li class="empty">No parts yet. Add one, or paste your order of service below.</li>';
+    return;
+  }
+  // Don't redraw a row while someone is typing in it.
+  if (ol.contains(document.activeElement) && ol.children.length === parts.length) {
+    [...ol.children].forEach((li, i) => li.classList.toggle('current', i === state.timer.index));
+    return;
+  }
+  ol.innerHTML = parts
+    .map((p, i) => `<li data-i="${i}" class="${i === state.timer.index ? 'current' : ''}">
+      <button type="button" class="icon-btn play" data-run="start" title="Start this part">&#9654;</button>
+      <input class="rn-name" data-field="name" value="${esc(p.name)}" maxlength="60" />
+      <input class="rn-min" data-field="minutes" type="number" min="0" max="600" step="1" value="${Math.round(p.seconds / 6) / 10}" />
+      <span class="rn-unit">min</span>
+      <button type="button" class="icon-btn" data-run="up" title="Move up">&uarr;</button>
+      <button type="button" class="icon-btn" data-run="down" title="Move down">&darr;</button>
+      <button type="button" class="icon-btn" data-run="remove" title="Remove">&times;</button>
+    </li>`)
+    .join('');
+}
+
+$('runOrder').addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-run]');
+  if (!btn) return;
+  const i = +btn.closest('li').dataset.i;
+  const parts = [...state.timer.parts];
+  const action = btn.dataset.run;
+  if (action === 'start') {
+    setTimer(startPart(state.timer, i, Date.now()));
+    toast(`Timer started: ${parts[i].name}`);
+  } else if (action === 'remove') {
+    parts.splice(i, 1);
+    const t = state.timer;
+    // Keep the running part running if a different row is removed.
+    const index = i === t.index ? -1 : i < t.index ? t.index - 1 : t.index;
+    state.timer = index < 0 ? stop(t) : { ...t, index };
+    setParts(parts);
+  } else {
+    const j = action === 'up' ? i - 1 : i + 1;
+    if (j < 0 || j >= parts.length) return;
+    [parts[i], parts[j]] = [parts[j], parts[i]];
+    const t = state.timer;
+    state.timer = { ...t, index: t.index === i ? j : t.index === j ? i : t.index };
+    $('runOrder').innerHTML = '';
+    setParts(parts);
+  }
+});
+$('runOrder').addEventListener('input', (e) => {
+  const input = e.target.closest('[data-field]');
+  if (!input) return;
+  const i = +input.closest('li').dataset.i;
+  const parts = [...state.timer.parts];
+  if (input.dataset.field === 'name') parts[i] = { ...parts[i], name: input.value.slice(0, 60) };
+  else parts[i] = { ...parts[i], seconds: Math.max(0, Math.round((+input.value || 0) * 60)) };
+  setParts(parts);
+});
+$('addPart').onclick = () => {
+  $('runOrder').innerHTML = '';
+  setParts([...state.timer.parts, { name: 'New part', seconds: 300 }]);
+  const inputs = $('runOrder').querySelectorAll('.rn-name');
+  inputs[inputs.length - 1]?.select();
+};
+$('clearParts').onclick = () => {
+  state.timer = stop(state.timer);
+  setParts([]);
+};
+
+function importRunOrder(text) {
+  const parts = parseRunOrder(text);
+  if (!parts.length) {
+    toast('No service parts found in that text.');
+    return;
+  }
+  $('runOrder').innerHTML = '';
+  if ($('runReplace').checked) state.timer = stop(state.timer);
+  setParts($('runReplace').checked ? parts : [...state.timer.parts, ...parts]);
+  toast(`Added ${parts.length} part${parts.length === 1 ? '' : 's'} to the run order`);
+}
+$('runImport').onclick = () => {
+  importRunOrder($('runPaste').value);
+  $('runPaste').value = '';
+};
+$('runFile').onchange = async (e) => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  const status = $('runFileStatus');
+  try {
+    status.textContent = `Reading ${file.name}…`;
+    const text = await readOrderOfService(file);
+    $('runPaste').value = text.trim();
+    status.textContent = `Read ${file.name}. Check the text above, then press “Add to run order”.`;
+  } catch (err) {
+    status.textContent = err.message;
+  }
+};
+
+async function readOrderOfService(file) {
+  if (/\.txt$/i.test(file.name) || file.type.startsWith('text/')) return file.text();
+  if (/\.pdf$/i.test(file.name) || file.type === 'application/pdf') {
+    const { pdfToText } = await import('./pdf-text.js');
+    return pdfToText(await file.arrayBuffer());
+  }
+  if (file.type.startsWith('image/')) {
+    const { imageToText } = await import('./image-text.js');
+    return imageToText(file, (msg) => ($('runFileStatus').textContent = msg));
+  }
+  throw new Error('Choose a text file, a PDF or a photo.');
+}
+
+// Look settings
+const LOOK_FIELDS = {
+  tShowMain: ['showOnMain', 'checked'],
+  tWarn: ['warnSeconds', 'minutes'],
+  tAtZero: ['atZero', 'value'],
+  tFont: ['font', 'value'],
+  tColor: ['color', 'value'],
+  tWarnColor: ['warnColor', 'value'],
+  tOverColor: ['overColor', 'value'],
+  tCorner: ['corner', 'value'],
+  tBackground: ['background', 'value'],
+};
+for (const [id, [key, kind]] of Object.entries(LOOK_FIELDS)) {
+  $(id).addEventListener('input', () => {
+    const el = $(id);
+    const value = kind === 'checked' ? el.checked : kind === 'minutes' ? Math.max(0, +el.value || 0) * 60 : el.value;
+    state.look = { ...state.look, [key]: value };
+    api.setSettings({ timerLook: state.look }).then((s) => (state.settings = s));
+    drawTimer();
+  });
+}
+
+async function openTimer() {
+  for (const [id, [key, kind]] of Object.entries(LOOK_FIELDS)) {
+    const v = state.look[key];
+    if (kind === 'checked') $(id).checked = v !== false;
+    else if (kind === 'minutes') $(id).value = Math.round(v / 60);
+    else $(id).value = v;
+  }
+  const displays = await api.listDisplays();
+  $('tStageDisplay').innerHTML = displays.map((d) => `<option value="${d.id}">${esc(d.label)}</option>`).join('');
+  const saved = displays.find((d) => d.id === state.look.stageDisplayId);
+  $('tStageDisplay').value = String((saved || displays.find((d) => !d.primary) || displays[0]).id);
+  $('runOrder').innerHTML = '';
+  renderRunOrder();
+  $('timerDialog').showModal();
+  renderSlide($('timerSample'), { kind: 'blank' }, { ...state.settings, theme: state.look.background === 'transparent' ? 'green' : 'full' });
+  drawTimer();
+}
+$('timerBtn').onclick = openTimer;
+$('tBackground').addEventListener('input', () =>
+  renderSlide($('timerSample'), { kind: 'blank' }, { ...state.settings, theme: state.look.background === 'transparent' ? 'green' : 'full' })
+);
+
+$('tStageDisplay').onchange = (e) => {
+  state.look = { ...state.look, stageDisplayId: +e.target.value };
+  api.setSettings({ timerLook: state.look });
+  if (state.stageOpen) api.openStage(+e.target.value);
+};
+$('stageBtn').onclick = () => (state.stageOpen ? api.closeStage() : api.openStage(+$('tStageDisplay').value));
+api.on('stage:state', ({ open }) => {
+  state.stageOpen = open;
+  $('stageBtn').textContent = open ? 'Close' : 'Open';
+  if (open) api.sendTimer(state.timer);
 });
 
 // ---------- keyboard ----------
 
+// Number keys go to that verse of the chapter on screen (or shown). Typing
+// "1" then "6" quickly goes to verse 16.
+let digits = '';
+let digitTimer;
+function typeVerseNumber(d) {
+  digits += d;
+  clearTimeout(digitTimer);
+  digitTimer = setTimeout(() => {
+    const n = +digits;
+    digits = '';
+    const base = state.live.kind === 'verse' ? state.live : state.chapter;
+    if (!base || !n) return;
+    const p = getPassage(state.bible, { bookIndex: base.bookIndex, chapter: base.chapter, verseStart: n, verseEnd: n });
+    if (p && p.verses[0]?.text) goLive(p);
+    else toast(`${BOOKS[base.bookIndex].name} ${base.chapter} has no verse ${n}`);
+  }, 650);
+}
+
 document.addEventListener('keydown', (e) => {
-  const typing = /INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName) || $('settings').open;
-  if (typing) return;
+  const typing = /INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName) || document.querySelector('dialog[open]');
+  if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
   const k = e.key.toLowerCase();
+  if (k === 't') return openTimer();
+  if (k === 'c' || k === 'escape') return clearScreen();
+  if (k === 'b') return toggleBlack();
+  if (onSongs()) return songs?.handleKey(k, e);
+  if (!onScriptures()) return;
   if (k === '/') { e.preventDefault(); $('search').focus(); $('search').select(); }
   else if (k === ' ' || k === 'enter') { e.preventDefault(); goLive(state.preview); }
-  else if (k === 'b' || k === 'escape') goLive({ kind: 'blank' });
-  else if (k === 'l') goLive({ kind: 'logo' });
+  else if (k === 'l') setLiveLink(!state.liveLink);
   else if (k === 'q') addToQueue(state.preview);
   else if (k === 'arrowright') step(1);
   else if (k === 'arrowleft') step(-1);
+  else if (k === '<' || k === ',') stepChapter(-1);
+  else if (k === '>' || k === '.') stepChapter(1);
+  else if (/^[0-9]$/.test(k)) typeVerseNumber(k);
 });
 
 // ---------- helpers ----------
@@ -369,12 +993,17 @@ function toast(msg) {
 
 // ---------- start ----------
 
-$('theme').value = state.settings.theme;
 $('auto').checked = state.settings.autoMode;
 renderDetections();
+renderExcerpts();
+renderHistory();
+renderQueue();
 setPreview(null);
 goLive({ kind: 'blank' });
 await Promise.all([initBibles(), refreshDisplays()]);
+setMode('ref');
+songs = await initSongs({ api, $, esc, toast, state, goLive, showTab });
+api.sendTimer(state.timer);
 window.addEventListener('resize', () => {
   renderSlide($('preview'), state.preview || { kind: 'blank' }, state.settings);
   renderSlide($('live'), state.live, state.settings);

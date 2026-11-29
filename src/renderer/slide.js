@@ -6,9 +6,34 @@ export function renderSlide(container, slide, settings = {}) {
   container.classList.remove('theme-full', 'theme-lower-third', 'theme-green');
   container.classList.add('slide', `theme-${theme}`);
   container.innerHTML = '';
-  if (!slide || slide.kind === 'blank') return;
+  container.classList.toggle('slide-black', slide?.kind === 'black');
+  if (!slide || slide.kind === 'blank' || slide.kind === 'black') return;
   if (slide.kind === 'logo') {
     container.innerHTML = '<div class="slide-logo"><span class="mark">SAM</span><span class="jet">JET</span><small>Salvation Gospel Mission International</small></div>';
+    return;
+  }
+
+  if (slide.kind === 'lyrics') {
+    // A song slide: the lines, centred. The first slide carries the song details
+    // and CCLI notice when a licence number is set.
+    const box = el('div', 'slide-box slide-lyrics');
+    const body = el('div', 'slide-text');
+    for (const line of slide.lines) body.append(el('div', 'lyric-line', line));
+    box.append(body);
+    if (slide.index === 0 && slide.notice) box.append(el('div', 'slide-notice', slide.notice));
+    container.append(box);
+    fit(container, body, settings.fontScale || 1);
+    return;
+  }
+
+  if (slide.kind === 'text') {
+    // A line from the sermon (an excerpt), shown as a quote.
+    const box = el('div', 'slide-box slide-quote');
+    const body = el('div', 'slide-text', `“${slide.text}”`);
+    box.append(body);
+    if (slide.credit) box.append(el('div', 'slide-ref', null)).lastChild.append(el('span', 'ref-name', slide.credit));
+    container.append(box);
+    fit(container, body, settings.fontScale || 1);
     return;
   }
 

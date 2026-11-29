@@ -88,3 +88,72 @@
 .slide-logo .jet { color: #fff; font-size: 9cqh; letter-spacing: 0.5em; margin-right: -0.5em; }
 .slide-logo small { margin-top: 4cqh; color: rgba(255, 255, 255, 0.65); font-weight: 500; font-size: 2.8cqh; letter-spacing: 0.2em; text-transform: uppercase; }
 .theme-full .slide-logo { background: radial-gradient(60% 60% at 50% 50%, rgba(31, 79, 209, 0.45), transparent 70%); }
+
+/* ---------- service timer ---------- */
+.timer-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  container-type: size;
+  overflow: hidden;
+}
+.timer {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  scale: 1;
+  transform-origin: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 3cqh 5cqw 3.5cqh;
+  border-radius: 3cqh;
+  color: var(--timer-color, #fff);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  opacity: 1;
+  transition:
+    left 0.6s cubic-bezier(0.2, 0.8, 0.2, 1),
+    top 0.6s cubic-bezier(0.2, 0.8, 0.2, 1),
+    translate 0.6s cubic-bezier(0.2, 0.8, 0.2, 1),
+    scale 0.6s cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 0.3s,
+    color 0.4s;
+}
+.timer-panel { background: rgba(5, 7, 12, 0.82); box-shadow: 0 1cqh 4cqh rgba(0, 0, 0, 0.45); }
+.timer-clear { text-shadow: 0 0.4cqh 1.6cqh rgba(0, 0, 0, 0.75); }
+.timer-name {
+  font-size: 5cqh;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  opacity: 0.75;
+}
+.timer-clock { font-size: 26cqh; font-weight: 700; line-height: 1; letter-spacing: -0.02em; }
+.timer-warn { color: var(--timer-warn, #f5a524); }
+.timer-over { color: var(--timer-over, #e5484d); }
+.timer-paused .timer-clock { opacity: 0.55; }
+.timer-hidden { opacity: 0; scale: 0.9; }
+
+/* Glides into a corner while scripture or a slide is live. */
+.timer-corner { scale: 0.26; }
+.timer-top-left { left: 3cqw; top: 3cqh; translate: 0 0; transform-origin: top left; }
+.timer-top-right { left: 97cqw; top: 3cqh; translate: -100% 0; transform-origin: top right; }
+.timer-bottom-left { left: 3cqw; top: 97cqh; translate: 0 -100%; transform-origin: bottom left; }
+.timer-bottom-right { left: 97cqw; top: 97cqh; translate: -100% -100%; transform-origin: bottom right; }
+/* Keep out of the lower-third bar. */
+.lower-third-live .timer-bottom-left, .lower-third-live .timer-bottom-right { top: 62cqh; }
+
+/* Black: nothing at all on screen, not even the background. */
+.slide.slide-black { background: #000 !important; }
+.slide-quote .slide-text { font-style: italic; }
+.slide-lyrics .slide-text { flex-direction: column; flex-wrap: nowrap; justify-content: center; align-items: center; line-height: 1.3; }
+.theme-lower-third .slide-lyrics .slide-text, .theme-green .slide-lyrics .slide-text { align-items: flex-start; }
+.lyric-line { max-width: 100%; }
+.theme-full .slide-lyrics::before { display: none; }
+.slide-notice {
+  flex: none; margin-top: 2cqh; text-align: center;
+  font-family: system-ui, 'Segoe UI', sans-serif; font-size: 2.2cqh; color: rgba(255, 255, 255, 0.6); letter-spacing: 0.04em;
+}
+.theme-lower-third .slide-notice, .theme-green .slide-notice { text-align: left; margin-top: 0.8cqh; font-size: 1.9cqh; }
