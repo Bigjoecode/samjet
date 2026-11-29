@@ -1,5 +1,5 @@
 // SAM Jet main process: windows, displays, settings and Bible files.
-import { app, BrowserWindow, clipboard, dialog, ipcMain, net, protocol, screen, session, shell, systemPreferences } from 'electron';
+import { app, BrowserWindow, clipboard, dialog, ipcMain, net, powerSaveBlocker, protocol, screen, session, shell, systemPreferences } from 'electron';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import { Readable } from 'node:stream';
@@ -9,7 +9,7 @@ import { createRequire } from 'node:module';
 import { createHub, publicSettings } from './hub.js';
 import { checkBackup, makeBackup, restoreBackup, writeAuto } from './backup.js';
 import { buildSite } from '../shared/site-export.js';
-import { generate as studioGenerate, cancel as studioCancel } from './studio.js';
+import { generate as studioGenerate, cancel as studioCancel, findVerses } from './studio.js';
 import { deckToPptx, easyWorshipSongs, findEasyWorship, pptxPages, readBibleFile, songFilesIn, songFromFile } from './importers.js';
 import { layoutBible, suggestId } from '../shared/bible-import.js';
 import { findReferences } from '../shared/reference-parser.js';
@@ -91,8 +91,37 @@ const hub = createHub({
       return [];
     }
   },
-  onState: (st) => operatorWin?.webContents.send('output:state', st),
+  onState: (st) => {
+    operatorWin?.webContents.send('output:state', st);
+    rememberScreens(st);
+  },
 });
+
+// ---------- service-day reliability ----------
+// The screens that are open are remembered, so after a restart (or a crash) they
+// come back by themselves. While a screen is open the computer and projector don't sleep.
+const SESSION_FILE = () => path.join(app.getPath('userData'), 'session.json');
+let closing = false; // SAM Jet is closing: keep the list from before
+let restored = false; // nothing is saved until the screens from last time are back
+let awake = null;
+function rememberScreens(st) {
+  const any = st.open.length > 0 || st.stage;
+  if (any && awake == null) awake = powerSaveBlocker.start('prevent-display-sleep');
+  if (!any && awake != null) { powerSaveBlocker.stop(awake); awake = null; }
+  if (closing || !restored) return;
+  try { saveJson(SESSION_FILE(), { open: st.open, stage: st.stage, at: Date.now() }); } catch { /* not important */ }
+}
+function reopenScreens() {
+  if (restored) return;
+  restored = true;
+  let last = null;
+  try { last = JSON.parse(fs.readFileSync(SESSION_FILE(), 'utf8')); } catch { /* first start */ }
+  if (last && readSettings().reopenScreens !== false) {
+    const outputs = outputsFrom(readSettings());
+    for (const id of last.open || []) if (outputs.some((o) => o.id === id)) hub.openOutput(id);
+  }
+  rememberScreens(hub.status());
+}
 
 function createOperator() {
   operatorWin = new BrowserWindow({
@@ -109,8 +138,11 @@ function createOperator() {
   operatorWin.loadFile(path.join(ROOT, 'src/renderer/operator.html'));
   operatorWin.on('closed', () => {
     operatorWin = null;
+    closing = true; // the screens closing now is SAM Jet closing, not the team closing them
     hub.closeAll();
   });
+  // Open the screens again once the operator window is ready to drive them.
+  operatorWin.webContents.once('did-finish-load', () => setTimeout(reopenScreens, 1500));
 }
 
 // ---------- songs ----------
@@ -257,6 +289,11 @@ ipcMain.handle('studio:generate', async (_e, { jobId, request }) => {
   return studioGenerate({ jobId, apiKey, request, onText: (text) => operatorWin?.webContents.send('studio:chunk', { jobId, text }) });
 });
 ipcMain.handle('studio:cancel', (_e, jobId) => studioCancel(jobId));
+ipcMain.handle('studio:findVerses', async (_e, topic) => {
+  const apiKey = readSettings().anthropicKey;
+  if (!apiKey) throw new Error('Add an Anthropic API key in Settings to find verses with AI.');
+  return findVerses({ apiKey, topic });
+});
 ipcMain.handle('studio:exportText', async (_e, { title, text }) => {
   const res = await dialog.showSaveDialog(operatorWin, { title: 'Save as text', defaultPath: `${safeName(title)}.txt`, filters: [{ name: 'Text', extensions: ['txt', 'md'] }] });
   if (res.canceled || !res.filePath) return false;
@@ -319,7 +356,7 @@ ipcMain.handle('rec:folder', () => {
   fs.mkdirSync(RECORDINGS_DIR(), { recursive: true });
   return shell.openPath(RECORDINGS_DIR());
 });
-app.on('before-quit', () => { for (const r of recordings.values()) r.stream.end(); });
+app.on('before-quit', () => { closing = true; for (const r of recordings.values()) r.stream.end(); });
 
 // ---------- calendar (announcements) and members' website ----------
 
@@ -386,6 +423,21 @@ ipcMain.handle('backup:restore', () => {
   app.exit(0);
 });
 ipcMain.handle('backup:folder', () => path.join(app.getPath('userData'), 'backups'));
+ipcMain.handle('backup:pickFolder', async () => {
+  const res = await dialog.showOpenDialog(operatorWin, { title: 'Where should the daily backup also go?', properties: ['openDirectory', 'createDirectory'] });
+  if (res.canceled || !res.filePaths[0]) return null;
+  const dir = res.filePaths[0];
+  // Put today's backup there straight away, so the church can see it works.
+  const today = path.join(app.getPath('userData'), 'backups', `samjet-${new Date().toISOString().slice(0, 10)}.json`);
+  try {
+    if (!fs.existsSync(today)) writeAuto(app.getPath('userData'));
+    fs.copyFileSync(today, path.join(dir, path.basename(today)));
+  } catch (err) {
+    throw new Error(`SAM Jet can't write to that folder: ${err.message}`);
+  }
+  writeSettings({ backupFolder: dir });
+  return dir;
+});
 
 ipcMain.handle('lexicon:load', () => JSON.parse(fs.readFileSync(path.join(ROOT, 'data/lexicon/strongs.json'), 'utf8')));
 // Bibles that come with SAM Jet are in data/bibles; ones the church imports are
@@ -659,7 +711,12 @@ app.whenReady().then(async () => {
     writeSettings({ server: { ...DEFAULT_SETTINGS.server, ...(readSettings().server || {}), pin: String(crypto.randomInt(1000, 10000)) } });
   }
   // One automatic backup a day; the newest 14 are kept.
-  try { writeAuto(app.getPath('userData')); } catch (err) { console.warn('Automatic backup failed:', err.message); }
+  try {
+    const file = writeAuto(app.getPath('userData'));
+    // A copy in a folder the church chooses (a USB stick, OneDrive or Google Drive folder).
+    const extra = readSettings().backupFolder;
+    if (file && extra && fs.existsSync(extra)) fs.copyFileSync(file, path.join(extra, path.basename(file)));
+  } catch (err) { console.warn('Automatic backup failed:', err.message); }
   hub.startServers().then((r) => r.errors.length && console.warn(r.errors.join('; ')));
   screen.on('display-added', () => operatorWin?.webContents.send('displays:changed'));
   screen.on('display-removed', () => operatorWin?.webContents.send('displays:changed'));
