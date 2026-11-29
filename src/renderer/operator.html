@@ -25,6 +25,8 @@
       <button id="outputsBtn" class="tool" title="Screens, livestream and remote control"><span class="tool-icon">&#9634;</span>Outputs</button>
       <button id="themesBtn" class="tool" title="Theme Designer: how the words look on each screen"><span class="tool-icon">&#9998;</span>Themes</button>
       <button id="alertsBtn" class="tool" title="Show a message on every screen"><span class="tool-icon">&#9888;</span>Alerts</button>
+      <button id="planBtn" class="tool" title="Service plan: Sunday's order, run with one button"><span class="tool-icon">&#9776;</span>Plan</button>
+      <button id="inboxBtn" class="tool" title="Prayer requests and questions from members' phones"><span class="tool-icon">&#128229;<b id="inboxCount" class="count" hidden></b></span>Inbox</button>
       <button id="studioBtn" class="tool" title="Content Studio: notes, newsletters and devotionals from the sermon"><span class="tool-icon">&#128196;</span>Studio</button>
       <button id="timerBtn" class="tool" title="Timer (T)"><span class="tool-icon">&#9201;</span>Timer</button>
       <button id="settingsBtn" class="tool" title="Settings"><span class="tool-icon">&#9881;</span>Settings</button>
@@ -146,10 +148,18 @@
       <div class="panel-head">
         <input id="deckTitle" class="deck-title" placeholder="Deck title" maxlength="80" disabled />
         <button id="presentDeck" class="btn gold small" disabled>&#9654; Present</button>
+        <button id="loopDeck" class="btn ghost small" disabled title="Play the pages on a loop before the service, with a countdown">&#10227; Loop</button>
         <button id="exportPptx" class="btn ghost small" disabled title="Export to PowerPoint">PowerPoint</button>
         <button id="exportPdf" class="btn ghost small" disabled title="Export to PDF">PDF</button>
       </div>
       <p class="hint">Click a page to preview it, double-click to put it on screen, drag to reorder. <kbd>Space</kbd> next, <kbd>PgUp</kbd> back.</p>
+      <form id="loopPanel" class="loop-panel" hidden>
+        <b>Play this deck on a loop</b>
+        <label>Each page for <input id="loopSecs" type="number" min="3" max="300" value="10" /> seconds</label>
+        <label class="toggle"><input type="checkbox" id="loopCountdown" checked /> <span>Count down to the service at</span> <input id="loopAt" type="time" /></label>
+        <div class="btnrow"><button type="submit" class="btn gold small" id="loopStart">Start loop</button><button type="button" class="btn ghost small" id="loopCancel">Close</button></div>
+        <p class="hint">The countdown uses the Timer’s look. The loop stops when anything else goes on screen, or when the countdown reaches zero.</p>
+      </form>
       <ol id="pages" class="page-grid"></ol>
       <div id="noDeck" class="empty-state">
         <p><b>No deck selected</b></p>
@@ -216,7 +226,7 @@
           <button class="import-card" data-import="files" data-accept=".pptx"><b>PowerPoint slides</b><span>Decks with the words on slides (.pptx)</span></button>
           <button class="import-card" data-import="files" data-accept=".docx,.pdf,.txt"><b>Word, PDF or text</b><span>Lyric sheets, songbooks, WhatsApp messages</span></button>
           <button class="import-card" data-import="easyworship-pick"><b>EasyWorship</b><span>Choose the folder with Songs.db and SongWords.db (EasyWorship 6 or 7)</span></button>
-          <button class="import-card" data-import="files" data-accept=".pro4,.pro5,.pro6,.xml,.cho,.chopro,.chordpro"><b>ProPresenter, OpenLP, ChordPro</b><span>ProPresenter 4&ndash;6, OpenLyrics and ChordPro files</span></button>
+          <button class="import-card" data-import="files" data-accept=".pro,.pro4,.pro5,.pro6,.xml,.cho,.chopro,.chordpro"><b>ProPresenter, OpenLP, ChordPro</b><span>ProPresenter 4&ndash;7, OpenLyrics and ChordPro files</span></button>
           <button class="import-card" data-import="paste"><b>Paste lyrics</b><span>Type or paste the words in yourself</span></button>
           <button class="import-card" data-import="folder"><b>A whole folder</b><span>Every song file in a folder (a hymnal, a songbook)</span></button>
         </div>
@@ -283,6 +293,7 @@
         <button id="nextChapterBtn" class="btn ghost" title="Next chapter (&gt;)">Ch &raquo;</button>
         <button id="logoBtn" class="btn ghost" title="Show the SAM Jet logo">Logo</button>
       </div>
+      <button id="planNextBtn" class="btn gold plan-next" hidden title="Start the next item in the service plan (N)">Next ›</button>
       <div id="timerBar" class="timerbar" hidden>
         <div class="tb-info">
           <span id="tbName" class="tb-name"></span>
@@ -405,6 +416,36 @@
 
   <div id="themeMenu" class="ctx-menu" hidden></div>
 
+  <dialog id="planDialog" class="wide">
+    <form method="dialog" class="settings">
+      <div class="dialog-head"><h2>Service plan</h2><button value="close" class="icon-btn" title="Close">&times;</button></div>
+      <p class="hint">List Sunday’s order once. On Sunday, the <b>Next</b> button under On screen (or the <kbd>N</kbd> key) starts each item: it goes on screen and the Timer starts for its length.</p>
+      <ol id="planList" class="list setlist plan-list"></ol>
+      <div class="plan-add">
+        <select id="planType"><option value="song">Song</option><option value="scripture">Scripture</option><option value="deck">Slides</option><option value="part">Part (timer only)</option><option value="note">Reminder (not shown)</option></select>
+        <span id="planRefBox"></span>
+        <label class="inline"><input id="planMinutes" type="number" min="0" max="240" value="5" /> min</label>
+        <button type="button" id="planAdd" class="btn gold small">Add</button>
+      </div>
+      <div class="btnrow end">
+        <button type="button" id="planRestart" class="btn ghost small">Start again from the top</button>
+        <button type="button" id="planClear" class="btn ghost small danger-text">Clear plan</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="inbox" class="wide">
+    <form method="dialog" class="settings">
+      <div class="dialog-head"><h2>Inbox</h2><button value="close" class="icon-btn" title="Close">&times;</button></div>
+      <p class="hint">Prayer requests, questions and testimonies sent from the members’ phone page (Outputs → Phones). They stay on this computer.</p>
+      <div class="btnrow">
+        <select id="inboxFilter"><option value="open">Not done</option><option value="all">All</option><option value="prayer">Prayer requests</option><option value="question">Questions</option><option value="testimony">Testimonies</option></select>
+        <button type="button" id="inboxCopy" class="btn ghost small">Copy the list</button>
+      </div>
+      <ol id="inboxList" class="list inbox-list"></ol>
+    </form>
+  </dialog>
+
   <dialog id="studio" class="designer studio">
     <div class="dz-top">
       <h2 class="dz-title">Content Studio</h2>
@@ -462,6 +503,8 @@
       <label>Microphone or mixer input
         <select id="micInput"><option value="">Default input</option></select>
       </label>
+      <label class="toggle"><input type="checkbox" id="recordSermon" /> <span>Record the sermon audio while listening (saved in Documents &rsaquo; SAM Jet recordings)</span></label>
+      <button type="button" id="openRecordings" class="btn ghost small">Open the recordings folder</button>
       <label>Auto mode sends verses detected with at least
         <span class="inline"><input id="threshold" type="number" min="50" max="100" step="1" /> % confidence</span>
       </label>

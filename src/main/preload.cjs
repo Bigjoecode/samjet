@@ -28,6 +28,16 @@ contextBridge.exposeInMainWorld('samjet', {
   pickMedia: () => ipcRenderer.invoke('media:pick'),
   loadLexicon: () => ipcRenderer.invoke('lexicon:load'),
   loadInterlinear: (book) => ipcRenderer.invoke('interlinear:load', book),
+  requests: {
+    load: () => ipcRenderer.invoke('requests:load'),
+    save: (list) => ipcRenderer.invoke('requests:save', list),
+  },
+  recording: {
+    start: () => ipcRenderer.invoke('rec:start'),
+    chunk: (id, data) => ipcRenderer.invoke('rec:chunk', id, data),
+    stop: (id) => ipcRenderer.invoke('rec:stop', id),
+    folder: () => ipcRenderer.invoke('rec:folder'),
+  },
   backup: {
     save: (includeKeys) => ipcRenderer.invoke('backup:save', { includeKeys }),
     pick: () => ipcRenderer.invoke('backup:pick'),
@@ -54,7 +64,7 @@ contextBridge.exposeInMainWorld('samjet', {
     exportUsage: (csv) => ipcRenderer.invoke('songs:exportUsage', csv),
   },
   on: (channel, fn) => {
-    const allowed = ['studio:chunk', 'print:deck', 'remote:command', 'output:alert', 'output:show', 'output:settings', 'output:timer', 'output:state', 'stage:state', 'displays:changed'];
+    const allowed = ['requests:new', 'studio:chunk', 'print:deck', 'remote:command', 'output:alert', 'output:show', 'output:settings', 'output:timer', 'output:state', 'stage:state', 'displays:changed'];
     if (!allowed.includes(channel)) return;
     ipcRenderer.on(channel, (_e, data) => fn(data));
   },

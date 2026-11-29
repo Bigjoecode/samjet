@@ -583,5 +583,7 @@ export async function initSongs(ctx) {
     clearSetlist: () => { S.setlist = []; save(); renderSetlist(); renderLibrary(); renderSlides(); },
     refresh: () => { S.slides = byId(S.selectedId) ? slidesFor(byId(S.selectedId)) : []; if (S.live) S.live.slides = slidesFor(byId(S.live.songId)); renderSlides(); },
     get liveSong() { return S.live; },
+    list: () => S.songs,
+    presentSong: (id) => { if (byId(id)) { select(id); present(0); } },
   };
 }

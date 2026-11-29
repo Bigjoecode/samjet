@@ -146,6 +146,138 @@ export function proPresenterSong(xml, fileName) {
   };
 }
 
+// ---------- ProPresenter 7 (.pro, Google protobuf) ----------
+//
+// ProPresenter 7 saves songs as protobuf with no published schema. This reads the
+// wire format generically: every slide's text is RTF, kept inside a "cue" that has
+// an ID; each group ("Verse 1", "Chorus") lists the IDs of its cues in order.
+
+const UUID = /^[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}$/i;
+
+/** Parses protobuf bytes into [{ field, type, value }] (nested messages parsed when they look valid). */
+export function readProtobuf(buf, depth = 0) {
+  const fields = [];
+  let i = 0;
+  const varint = () => {
+    let result = 0;
+    let shift = 0;
+    for (;;) {
+      if (i >= buf.length) throw new Error('truncated');
+      const b = buf[i++];
+      result += (b & 0x7f) * 2 ** shift;
+      if (b < 0x80) return result;
+      shift += 7;
+      if (shift > 63) throw new Error('bad varint');
+    }
+  };
+  while (i < buf.length) {
+    const key = varint();
+    const field = Math.floor(key / 8);
+    const type = key % 8;
+    if (field === 0) throw new Error('bad field');
+    if (type === 0) fields.push({ field, type, value: varint() });
+    else if (type === 1) { i += 8; fields.push({ field, type }); }
+    else if (type === 5) { i += 4; fields.push({ field, type }); }
+    else if (type === 2) {
+      const len = varint();
+      if (i + len > buf.length) throw new Error('truncated');
+      const bytes = buf.subarray(i, i + len);
+      i += len;
+      const entry = { field, type, bytes };
+      if (depth < 40 && len > 0) {
+        try { entry.children = readProtobuf(bytes, depth + 1); } catch { /* a string or raw bytes */ }
+      }
+      fields.push(entry);
+    } else throw new Error(`unsupported wire type ${type}`);
+  }
+  if (i !== buf.length) throw new Error('trailing bytes');
+  return fields;
+}
+
+const asText = (bytes) => {
+  const t = bytes.toString('utf8');
+  return /^[\x09\x0a\x0d\x20-\x7e -￿]*$/.test(t) && !t.includes('�') ? t : null;
+};
+
+export function proPresenter7Song(buf, fileName = 'Song') {
+  let root;
+  try {
+    root = readProtobuf(buf);
+  } catch {
+    throw new Error('This ProPresenter 7 file could not be read.');
+  }
+  const cues = new Map(); // cue id -> slide text
+  const groups = []; // { name, ids }
+  let title = '';
+
+  // A message holding only a UUID string, as ProPresenter stores IDs.
+  const uuidOf = (entry) => {
+    if (!entry.children || entry.children.length !== 1) return null;
+    const t = entry.children[0].bytes && asText(entry.children[0].bytes);
+    return t && UUID.test(t) ? t.toUpperCase() : null;
+  };
+  // All RTF found below a message.
+  const rtfBelow = (list, out = []) => {
+    for (const e of list) {
+      if (e.type !== 2) continue;
+      if (e.bytes.subarray(0, 5).toString('latin1') === '{\\rtf') out.push(rtfToText(e.bytes.toString('latin1')));
+      else if (e.children) rtfBelow(e.children, out);
+    }
+    return out;
+  };
+  // A short readable string directly in a message (a name): no control characters, not an ID or RTF.
+  const nameIn = (list) => {
+    for (const e of list) {
+      if (e.type !== 2) continue;
+      const t = asText(e.bytes);
+      if (t && t.length <= 60 && /[a-z]/i.test(t) && !/[\x00-\x1f]/.test(t) && !UUID.test(t) && !t.startsWith('{\\rtf')) return t.trim();
+    }
+    return null;
+  };
+
+  // Cues: messages with an ID of their own and slide text somewhere inside.
+  // Text boxes inside a slide have IDs too, so only the outermost one counts as a
+  // slide on its own; groups point at the cue's ID either way.
+  const findCues = (list, inside) => {
+    for (const e of list) {
+      if (!e.children) continue;
+      const id = e.children.map(uuidOf).find(Boolean);
+      const rtf = id ? rtfBelow(e.children).filter(Boolean) : [];
+      if (id && rtf.length) {
+        if (!cues.has(id)) cues.set(id, { text: rtf.join('\n'), top: !inside });
+        findCues(e.children, true);
+      } else findCues(e.children, inside);
+    }
+  };
+  findCues(root, false);
+
+  // Groups: a name and a list of cue IDs, with no slide text of their own.
+  const findGroups = (list) => {
+    for (const e of list) {
+      if (!e.children) continue;
+      const ids = e.children.map(uuidOf).filter((id) => id && cues.has(id));
+      if (ids.length && !rtfBelow(e.children).length) {
+        const name = nameIn(e.children) || e.children.map((c) => (c.children && !uuidOf(c) ? nameIn(c.children) : null)).find(Boolean);
+        if (name) { groups.push({ name, ids }); continue; }
+      }
+      findGroups(e.children);
+    }
+  };
+  findGroups(root);
+  title = nameIn(root) || fileName;
+
+  if (!cues.size) throw new Error('No lyrics found in this ProPresenter 7 file.');
+  const used = new Set();
+  const blocks = groups.map((g) => {
+    g.ids.forEach((id) => used.add(id));
+    return `[${g.name}]\n${g.ids.map((id) => cues.get(id).text).join('\n')}`;
+  });
+  // Slides not in any group keep their place at the end (only whole slides, not their text boxes).
+  const loose = [...cues].filter(([id, c]) => c.top && !used.has(id)).map(([, c]) => c.text);
+  if (loose.length) blocks.push(loose.join('\n\n'));
+  return { title: title === 'Song' ? fileName : title, text: blocks.join('\n\n') };
+}
+
 // ---------- one file ----------
 
 const SUPPORTED = /\.(txt|text|cho|chopro|chordpro|crd|docx|pptx|pro4|pro5|pro6|xml)$/i;
@@ -155,7 +287,7 @@ export const isSongFile = (name) => SUPPORTED.test(name) || /\.(pdf|pro)$/i.test
 export function songFromFile(name, buf) {
   const base = path.basename(name).replace(/\.[^.]+$/, '').replace(/[_]+/g, ' ').trim();
   const ext = path.extname(name).toLowerCase();
-  if (ext === '.pro') throw new Error(`ProPresenter 7 files can't be read yet. In ProPresenter, export the song as text or as a ProPresenter 6 file.`);
+  if (ext === '.pro') return { ...proPresenter7Song(buf, base), source: 'ProPresenter 7' };
   if (ext === '.docx') return { title: base, text: docxText(buf), source: 'Word' };
   if (ext === '.pptx') return { title: base, text: pptxText(buf), source: 'PowerPoint' };
   if (/^\.pro[456]$/.test(ext)) return { ...proPresenterSong(buf.toString('utf8'), base), source: 'ProPresenter' };

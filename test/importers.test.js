@@ -102,3 +102,36 @@ test('decks go out to PowerPoint and come back in', async () => {
   assert.equal(pages[2].layout, 'image');
   assert.match(pages[2].image, /^data:image\/png;base64,/);
 });
+
+// A tiny protobuf writer, laid out like ProPresenter 7: a presentation with a
+// name, cue groups that list cue IDs, and cues whose slides hold RTF text in
+// text boxes that have IDs of their own.
+function pb(fields) {
+  const varint = (n) => { const out = []; while (n > 127) { out.push((n & 127) | 128); n = Math.floor(n / 128); } out.push(n); return Buffer.from(out); };
+  return Buffer.concat(fields.map(([field, value]) => {
+    const bytes = Buffer.isBuffer(value) ? value : Buffer.from(value);
+    return Buffer.concat([varint(field * 8 + 2), varint(bytes.length), bytes]);
+  }));
+}
+const id = (s) => pb([[1, s]]);
+const ID = (n) => `0000000${n}-AAAA-BBBB-CCCC-DDDDDDDDDDDD`;
+const cue = (n, rtf) => pb([[1, id(ID(n))], [3, pb([[2, pb([[1, pb([[1, id(ID(n + 50))], [3, pb([[3, rtf]])]])]])]])]]);
+const group = (name, n, cues) => pb([[1, pb([[1, id(ID(n))], [2, name]])], ...cues.map((c) => [2, id(ID(c))])]);
+
+test('ProPresenter 7 songs: groups, slides and the title', async () => {
+  const { proPresenter7Song } = await import('../src/main/importers.js');
+  const file = pb([
+    [3, 'River Song'],
+    [12, group('Verse 1', 8, [1, 2])],
+    [12, group('Chorus', 9, [3])],
+    [13, cue(1, String.raw`{\rtf1\ansi Morning breaks across the river\par Every hill is gold}`)],
+    [13, cue(2, String.raw`{\rtf1\ansi Lantern light along the water}`)],
+    [13, cue(3, String.raw`{\rtf1\ansi Lift your voice and sing it louder}`)],
+  ]);
+  const s = proPresenter7Song(file, 'river');
+  assert.equal(s.title, 'River Song');
+  const { sections } = parseLyrics(s.text);
+  assert.deepEqual(sections.map((x) => x.label), ['Verse 1', 'Chorus']);
+  assert.deepEqual(sections[0].lines, ['Morning breaks across the river', 'Every hill is gold', 'Lantern light along the water']);
+  assert.throws(() => proPresenter7Song(Buffer.from('not a pro file at all'), 'x'), /could not be read|No lyrics/);
+});
