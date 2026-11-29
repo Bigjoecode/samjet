@@ -73,13 +73,19 @@ const KEEP_IN_TRANSCRIPT = new Set(['job', 'psalm', 'psalms', 'proverb', 'song o
 
 function escapeRe(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
 
+// Names that are the same as a book without a number ("john") stay that book.
+const PLAIN_NAMES = new Set(BOOKS.filter((b) => !b.num).flatMap((b) => b.aliases));
+
 function buildBookTable(mode) {
   const entries = []; // { form, bookIndex }
+  const bare = new Set(); // "corinthians" with no number: 1 Corinthians, or 2 if only that fits
   BOOKS.forEach((b, bookIndex) => {
     for (const alias of b.aliases) {
       const allowed = mode === 'search' || KEEP_IN_TRANSCRIPT.has(alias) || (!SEARCH_ONLY.has(alias) && alias.length >= 4);
       if (!allowed) continue;
       if (b.num) {
+        // Said without a number ("Corinthians 8 verse 9"): the first book of the set.
+        if (b.num === 1 && alias.length >= 4 && !PLAIN_NAMES.has(alias)) { entries.push({ form: alias, bookIndex }); bare.add(alias); }
         for (const p of PREFIX_FORMS[b.num]) {
           // Roman "i john" etc. only with a full name, so "I am" or "I Sam" in speech stay safe
           if (/^i+$/.test(p) && (alias.length < 4 || mode === 'transcript')) continue;
@@ -96,7 +102,7 @@ function buildBookTable(mode) {
   const lookup = new Map();
   for (const e of entries) if (!lookup.has(e.form)) lookup.set(e.form, e.bookIndex);
   const alternation = [...lookup.keys()].map((f) => escapeRe(f).replace(/ /g, '\\s+')).join('|');
-  return { lookup, alternation };
+  return { lookup, alternation, bare };
 }
 
 const TABLES = { search: buildBookTable('search'), transcript: buildBookTable('transcript') };
@@ -224,15 +230,24 @@ export function correctBookName(text) {
 
 function findExact(text, opts = {}) {
   const mode = opts.mode || 'search';
-  const { lookup } = TABLES[mode];
+  const { lookup, bare } = TABLES[mode];
   const normalized = joinSplitChapter(wordsToDigits(text).toLowerCase().replace(/[’']/g, "'"), mode, opts.counts);
   const results = [];
   const taken = [];
 
   for (const m of normalized.matchAll(REGEX[mode])) {
     const form = m[1].replace(/\s+/g, ' ').toLowerCase();
-    const bookIndex = lookup.get(form);
+    let bookIndex = lookup.get(form);
     if (bookIndex === undefined) continue;
+    // No number said: the first book, unless the chapter and verse only exist in the second.
+    if (bare.has(form) && opts.counts) {
+      const fits = (bi) => {
+        const ch = opts.counts[bi]?.[+m[2] - 1];
+        const v = m[3] || m[4] || m[5];
+        return ch != null && (!v || +v <= ch);
+      };
+      if (!fits(bookIndex) && BOOKS[bookIndex + 1]?.num === 2 && fits(bookIndex + 1)) bookIndex += 1;
+    }
     const chapter = +m[2];
     const verse = m[3] || m[4] || m[5];
     const verseStart = verse ? +verse : null;

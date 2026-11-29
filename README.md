@@ -4,6 +4,10 @@ Live scripture presentation for **Salvation Gospel Mission International (SGMI)*
 
 SAM Jet listens to the sermon and spots Bible references as the preacher says them, for example "John chapter three verse sixteen" or "Romans 8:28". The operator sees each verse in Preview and puts it on the projector or the livestream with one key.
 
+## Arranging the screen
+
+Drag the edge between two columns (Scriptures, Slides, Songs, Media, and the *On screen* side) to make one wider: a gold line shows the edge you are holding. SAM Jet remembers the widths on this computer. Double-click an edge to go back to the usual layout.
+
 ## Help and updates
 
 - **Help:** press `F1` (or Settings → *Help guide*) for this guide inside SAM Jet, with a search box.
@@ -16,6 +20,7 @@ The first time SAM Jet opens, a **Getting started** checklist shows the steps be
 ## What it does
 
 - **Live detection:** transcribes the sermon through Deepgram and finds references, including spoken numbers ("first Corinthians thirteen four to seven") and follow-ons ("and verse seventeen…").
+- **The way preachers say it:** "Corinthians 8 verse 9" without a number means 1 Corinthians (or 2 Corinthians when the chapter and verse only exist there), the same for Thessalonians, Timothy, Peter, Samuel, Kings and Chronicles; Psalm numbers said short ("one one nine", "one twenty"); and a reference split by a pause ("James 1." … "verse 5").
 - **Bible stories (AI):** with the Anthropic key, SAM Jet also finds the passages the preacher talks about without a reference, such as a Bible story retold in their own words ("Moses saw an Egyptian beating a Hebrew and killed him" → Exodus 2:11-12). They show in Detections with a purple **Story** tag and the reason; a line above Detections shows that it is working (or why not). Short sentences count ("David faced Goliath."). Settings → **Test AI with a Bible story** checks the key at once. Each sentence or two of speech is one short request; Settings can turn it off.
 - **Quoted scripture:** finds verses the preacher quotes or paraphrases without giving a reference, such as "I can do all things through Christ who strengthens me". It works offline and checks the chosen Bible and the KJV. These show in Detected verses with a blue **Quoted** tag and a confidence score from 35% to 89%. They wait for the operator, so Auto mode only sends spoken references unless you lower its threshold.
 - **Bible search:** type a reference (`jn 3:16`, `1 cor 13`, `ps 23`) or words (`shepherd`). Spelling mistakes in book names are forgiven (`mattew 5`, `galations 2:20`, `jhon 3:16`).
@@ -79,6 +84,17 @@ The first time SAM Jet opens, a **Getting started** checklist shows the steps be
 - **Two languages on screen**: Settings → *Second Bible shown under each verse*, e.g. KJV with Yoruba underneath.
 - **Songs in two languages**: in the song editor, add the second-language lyrics with the same part names ([Verse 1], [Chorus]); both show on each slide.
 - Saying "read it in Yoruba / Igbo / Hausa" switches the Bible.
+
+## Tuning with the pastor's recordings
+
+Make detection better and better with your own pastor's messages:
+
+1. Under the transcript, press **Practise with a recording** and choose a recorded message (MP3, M4A, WAV, or a video). SAM Jet listens to it exactly as on Sunday (Deepgram), at 1×, 1.25× or 1.5×, with **Hear it** to play it through the speakers too. Practice stays out of the service report, the Sermons library and the live words.
+2. Mark each detection **✓ right** or **✗ wrong**, and on a transcript line where it missed something, press **+ Missed verse** and type the verse (e.g. Psalm 119:8). The **Tuning** window shows every line with its time in the recording, and can be opened again later.
+3. **Copy report** (or **Save report…**) and send it to the SAM Jet team: it has the pastor's exact words for each miss and wrong detection, so the rules can be fixed and tested with them.
+4. After each update, open the session and press **Check again with this version**: detection runs on the same words again (no audio, no cost) and shows which misses are now caught.
+
+**Words to listen for** (Settings): add the pastor's name, the church's name, places and Yoruba, Igbo or Hausa words he uses, one per line; Deepgram listens out for them, live and in practice.
 
 ## Sermon library
 

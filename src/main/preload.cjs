@@ -43,6 +43,14 @@ contextBridge.exposeInMainWorld('samjet', {
   loadHelp: () => ipcRenderer.invoke('help:load'),
   installUpdate: () => ipcRenderer.invoke('update:install'),
   restartToUpdate: () => ipcRenderer.invoke('update:restart'),
+  appVersion: () => ipcRenderer.invoke('app:version'),
+  practice: {
+    save: (s) => ipcRenderer.invoke('practice:save', s),
+    list: () => ipcRenderer.invoke('practice:list'),
+    load: (id) => ipcRenderer.invoke('practice:load', id),
+    remove: (id) => ipcRenderer.invoke('practice:delete', id),
+    exportReport: (name, text) => ipcRenderer.invoke('practice:exportReport', { name, text }),
+  },
   library: {
     load: () => ipcRenderer.invoke('library:load'),
     recording: (name, show = false) => ipcRenderer.invoke('library:recording', { name, show }),

@@ -9,6 +9,8 @@ import { initSlides } from './slides-view.js';
 import { initMedia } from './media-view.js';
 import { initReport } from './report-view.js';
 import { initLibrary } from './library-view.js';
+import { initPractice } from './practice-view.js';
+import { makeResizable } from './resize.js';
 import { guideHtml, guideSections, searchGuide } from '../shared/guide.js';
 import { dayKey, isRepeat } from '../shared/service-report.js';
 import { DEFAULT_QUICK, quickSlide } from '../shared/announce.js';
@@ -558,6 +560,9 @@ function handleSpeech({ text, isFinal }) {
   if (isFinal) {
     interimEl.dataset.line = state.transcriptLines.length;
     interimEl.insertAdjacentHTML('beforeend', '<button class="ex-btn" title="Make this line an excerpt">+ Excerpt</button>');
+    // Practice: this line is kept for tuning, with a place to add a verse SAM Jet missed.
+    const tline = practice?.onLine(text);
+    if (tline != null) { interimEl.dataset.tline = tline; interimEl.insertAdjacentHTML('beforeend', '<button class="ex-btn miss-btn" title="SAM Jet missed a verse here">+ Missed verse</button>'); }
     state.transcriptLines.push(text);
     if (state.transcriptLines.length > 2000) state.transcriptLines.shift();
     interimEl = null;
@@ -569,8 +574,8 @@ function handleSpeech({ text, isFinal }) {
     songs?.onSpeech(text);
     slides?.onSpeech(text);
     words?.onSpeech(text);
-    studio?.recordLine(text);
-    shareWords(text);
+    // Practice runs stay out of the sermon library and the live words.
+    if (!practice?.active()) { studio?.recordLine(text); shareWords(text); }
   }
   transcriptEl.scrollTop = transcriptEl.scrollHeight;
 }
@@ -695,7 +700,7 @@ function onDetected(ref) {
   // A weak quote match should not redirect "verse 4" follow-ons.
   if (!quote || ref.confidence >= 60) state.lastRef = passage;
   if (!quote || ref.confidence >= 75) studio?.noteReference(passage);
-  state.detections.unshift({ passage, confidence: ref.confidence, quote, story: ref.kind === 'story', why: ref.why, at: now });
+  state.detections.unshift({ passage, confidence: ref.confidence, quote, story: ref.kind === 'story', why: ref.why, at: now, tune: practice?.onDetection(passage.reference, ref) || null });
   state.detections = state.detections.slice(0, 50);
   renderDetections();
   if (state.settings.autoMode && ref.confidence >= state.settings.autoThreshold) goLive(passage);
@@ -714,7 +719,8 @@ function renderDetections() {
       const cls = d.confidence >= 80 ? 'high' : d.confidence >= 60 ? 'mid' : 'low';
       const time = new Date(d.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
       const tags = `${d.story ? '<span class="badge story" title="A Bible story or passage the preacher is talking about, found with AI">Story</span>' : d.quote ? '<span class="badge quote" title="Quoted or paraphrased without a reference">Quoted</span>' : ''}<span class="badge ${cls}">${d.confidence}%</span><span class="badge">${time}</span>`;
-      const actions = `<div class="item-actions"><button class="btn ghost" data-act="queue">+ Queue</button><button class="btn ghost" data-act="live">&#9654; Present</button></div>`;
+      const marks = d.tune ? `<button class="btn ghost tune-mark ${d.mark === 'right' ? 'on-right' : ''}" data-act="right" title="Right">✓</button><button class="btn ghost tune-mark ${d.mark === 'wrong' ? 'on-wrong' : ''}" data-act="wrong" title="Wrong">✗</button>` : '';
+      const actions = `<div class="item-actions"><button class="btn ghost" data-act="queue">+ Queue</button><button class="btn ghost" data-act="live">&#9654; Present</button>${marks}</div>`;
       return `<li data-i="${i}">${itemHtml(d.why ? { ...d.passage, why: d.why } : d.passage, tags)}${actions}</li>`;
     })
     .join('');
@@ -831,6 +837,7 @@ $('listenBtn').onclick = async () => {
   state.transcriber = new Transcriber({
     apiKey: state.settings.deepgramKey,
     deviceId: state.settings.micDeviceId,
+    keyterms: state.settings.listenWords || [],
     onText: handleSpeech,
     onStatus: setListenStatus,
   });
@@ -971,6 +978,38 @@ $('captionList').addEventListener('click', (e) => {
   if (act === 'show') goLive({ kind: 'caption', name: captions[i].name, role: captions[i].role, reference: captions[i].name });
   if (act === 'remove') { captions.splice(i, 1); applySettings({ captions }); renderCaptions(); }
 });
+
+// ---------- practice with a recording, and tuning ----------
+
+const practice = initPractice({ api, $, esc, toast, state, onText: handleSpeech, onStatus: setListenStatus, version: await api.appVersion() });
+// ✓ / ✗ on a detection while practising.
+$('detections').addEventListener('click', (e) => {
+  const act = e.target.closest('[data-act]')?.dataset.act;
+  if (act !== 'right' && act !== 'wrong') return;
+  e.stopImmediatePropagation();
+  const d = state.detections[+e.target.closest('li[data-i]')?.dataset.i];
+  if (!d?.tune) return;
+  d.mark = d.mark === act ? null : act;
+  practice.mark(d.tune, act);
+  renderDetections();
+}, true);
+// "+ Missed verse" on a transcript line while practising.
+$('transcript').addEventListener('click', (e) => {
+  const b = e.target.closest('.miss-btn');
+  if (!b) return;
+  e.stopImmediatePropagation();
+  const p = b.closest('p[data-tline]');
+  const input = Object.assign(document.createElement('input'), { className: 'miss-input', placeholder: 'Which verse? e.g. Psalm 119:8' });
+  b.replaceWith(input);
+  input.focus();
+  input.addEventListener('keydown', (ev) => {
+    ev.stopPropagation();
+    if (ev.key === 'Escape') input.remove();
+    if (ev.key !== 'Enter') return;
+    const label = practice.addMissed(+p.dataset.tline, input.value.trim());
+    if (label) { input.replaceWith(Object.assign(document.createElement('span'), { className: 'miss-tag', textContent: `missed: ${label}` })); toast(`Noted: SAM Jet should have caught ${label} here`); }
+  });
+}, true);
 
 // Settings → test the AI with a short story, so the church sees at once that the key works.
 $('aiTest').onclick = async () => {
@@ -1337,6 +1376,7 @@ async function openSettings() {
   $('checkUpdates').checked = state.settings.checkUpdates !== false;
   $('reopenScreens').checked = state.settings.reopenScreens !== false;
   $('liveWords').checked = !!state.settings.liveWords;
+  $('listenWords').value = (state.settings.listenWords || []).join('\n');
   $('aiStories').checked = state.settings.aiStories !== false;
   $('liveLanguage').value = state.settings.liveLanguage || '';
   drawBackupFolder();
@@ -1385,6 +1425,7 @@ $('settings').addEventListener('close', () => {
     checkUpdates: $('checkUpdates').checked,
     reopenScreens: $('reopenScreens').checked,
     liveWords: $('liveWords').checked,
+    listenWords: $('listenWords').value.split('\n').map((w) => w.trim()).filter(Boolean).slice(0, 50),
     aiStories: $('aiStories').checked,
     liveLanguage: $('liveLanguage').value.trim().slice(0, 40),
     ccliLicence: $('ccliLicence').value.trim(),
@@ -1712,6 +1753,9 @@ studio = await initStudio({ api, $, esc, toast, state, applySettings, openSettin
 api.sendTimer(state.timer);
 renderQuick();
 fillLookPick();
+// Drag the edges between columns to make them wider or narrower.
+for (const [id, key] of [['view-scriptures', 'scriptures'], ['view-slides', 'slides'], ['view-songs', 'songs'], ['view-media', 'media']]) makeResizable($(id), key);
+makeResizable(document.querySelector('.workspace'), 'workspace');
 // The first time SAM Jet opens, show the checklist.
 if (!state.settings.welcomed) { applySettings({ welcomed: true }); setTimeout(openStart, 800); }
 maybeCheckForUpdate();
