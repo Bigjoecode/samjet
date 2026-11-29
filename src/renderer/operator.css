@@ -794,3 +794,12 @@ dialog.tuning #tuneSessions { margin-left: auto; margin-right: 10px; max-width: 
 .tune-chip.wrong button[data-mark=wrong] { color: var(--red); }
 .tune-chip.missed { border-style: dashed; border-color: var(--gold); color: var(--gold); }
 .tune-miss input { font-size: 12px; padding: 3px 8px; width: 230px; }
+
+/* Column edges you can drag */
+.resizable { position: relative; }
+.col-handles { position: absolute; inset: 0; pointer-events: none; z-index: 20; }
+.col-handle { position: absolute; top: 0; bottom: 0; width: 8px; cursor: col-resize; pointer-events: auto; }
+.col-handle::after { content: ''; position: absolute; top: 0; bottom: 0; left: 3px; width: 2px; background: transparent; transition: background 0.15s; }
+.col-handle:hover::after, .col-handle.dragging::after { background: var(--gold); }
+body.col-resizing { cursor: col-resize; user-select: none; }
+body.col-resizing iframe, body.col-resizing video { pointer-events: none; }

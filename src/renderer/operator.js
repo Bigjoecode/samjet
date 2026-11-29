@@ -10,6 +10,7 @@ import { initMedia } from './media-view.js';
 import { initReport } from './report-view.js';
 import { initLibrary } from './library-view.js';
 import { initPractice } from './practice-view.js';
+import { makeResizable } from './resize.js';
 import { guideHtml, guideSections, searchGuide } from '../shared/guide.js';
 import { dayKey, isRepeat } from '../shared/service-report.js';
 import { DEFAULT_QUICK, quickSlide } from '../shared/announce.js';
@@ -1752,6 +1753,9 @@ studio = await initStudio({ api, $, esc, toast, state, applySettings, openSettin
 api.sendTimer(state.timer);
 renderQuick();
 fillLookPick();
+// Drag the edges between columns to make them wider or narrower.
+for (const [id, key] of [['view-scriptures', 'scriptures'], ['view-slides', 'slides'], ['view-songs', 'songs'], ['view-media', 'media']]) makeResizable($(id), key);
+makeResizable(document.querySelector('.workspace'), 'workspace');
 // The first time SAM Jet opens, show the checklist.
 if (!state.settings.welcomed) { applySettings({ welcomed: true }); setTimeout(openStart, 800); }
 maybeCheckForUpdate();

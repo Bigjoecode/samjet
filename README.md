@@ -4,6 +4,10 @@ Live scripture presentation for **Salvation Gospel Mission International (SGMI)*
 
 SAM Jet listens to the sermon and spots Bible references as the preacher says them, for example "John chapter three verse sixteen" or "Romans 8:28". The operator sees each verse in Preview and puts it on the projector or the livestream with one key.
 
+## Arranging the screen
+
+Drag the edge between two columns (Scriptures, Slides, Songs, Media, and the *On screen* side) to make one wider: a gold line shows the edge you are holding. SAM Jet remembers the widths on this computer. Double-click an edge to go back to the usual layout.
+
 ## Help and updates
 
 - **Help:** press `F1` (or Settings → *Help guide*) for this guide inside SAM Jet, with a search box.
