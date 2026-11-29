@@ -75,13 +75,12 @@ export async function initSlides(ctx) {
         renderSlide(li.querySelector('.thumb'), d.pages[0] ? slideFor(d, 0) : { kind: 'blank' }, { ...settings(), theme: 'full' });
       });
     }
-    if (!D.decks.length) $('newDeck').hidden = false;
   }
 
   function selectDeck(id) {
     D.deckId = id;
     D.pageIndex = deck() ? 0 : -1;
-    $('newDeck').hidden = true;
+    if ($('newDeckDialog').open) $('newDeckDialog').close();
     renderDecks();
     renderPages();
     renderEditor();
@@ -375,10 +374,15 @@ export async function initSlides(ctx) {
     selectDeck(d.id);
     return d;
   }
-  $('newDeckBtn').onclick = () => {
-    $('newDeck').hidden = !$('newDeck').hidden;
-    if (!$('newDeck').hidden) $('deckNotes').focus();
-  };
+  // New deck: a window with a tab for each way to start.
+  function newDeckTab(name) {
+    document.querySelectorAll('.nd-tabs [data-nd]').forEach((b) => b.classList.toggle('active', b.dataset.nd === name));
+    document.querySelectorAll('.nd-pane').forEach((p) => (p.hidden = p.dataset.pane !== name));
+    $('newDeckDialog').querySelector(`.nd-pane[data-pane="${name}"] textarea, .nd-pane[data-pane="${name}"] input[type=url]`)?.focus();
+  }
+  document.querySelectorAll('.nd-tabs [data-nd]').forEach((b) => (b.onclick = () => newDeckTab(b.dataset.nd)));
+  $('newDeckDialog').addEventListener('keydown', (e) => e.stopPropagation());
+  $('newDeckBtn').onclick = () => { $('newDeckDialog').showModal(); newDeckTab('notes'); };
   $('buildDeck').onclick = () => {
     const pages = pagesFromNotes($('deckNotes').value, { isReference });
     if (!pages.length) return toast('Type or paste your notes first');
@@ -570,7 +574,6 @@ export async function initSlides(ctx) {
   renderPages();
   renderEditor();
   renderSuggestion();
-  if (D.decks.length) $('newDeck').hidden = true;
 
   /** A deck from sermon notes written in the Content Studio. */
   function buildFromNotes(title, notes) {

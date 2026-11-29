@@ -150,35 +150,6 @@
       <input id="deckSearch" type="search" placeholder="Search decks" autocomplete="off" spellcheck="false" />
       <p class="hint">Double-click a deck to present it. Right-click to rename, duplicate, export or delete.</p>
       <ol id="decks" class="deck-grid"></ol>
-      <div id="newDeck" class="new-deck" hidden>
-        <h3>Start from your sermon notes</h3>
-        <textarea id="deckNotes" rows="10" spellcheck="false" placeholder="The Captain of Our Salvation&#10;Hebrews 2:10&#10;&#10;1. He leads the way&#10;- He goes before us&#10;- He knows the road ahead&#10;&#10;2. He finishes what he starts&#10;Philippians 1:6&#10;&#10;Response: Follow the Captain"></textarea>
-        <p class="hint">The first line is the title. Headings (<b>1.</b>, <b>Point 2:</b>, <b>#</b>, <b>Response:</b>) start a page, bullets fill it, a Bible reference on its own line becomes a scripture page with the verse, and a line in quotation marks becomes a quote.</p>
-        <div class="btnrow">
-          <button id="buildDeck" class="btn gold">Build deck</button>
-          <button id="blankDeck" class="btn ghost">Blank deck</button>
-          <label class="btn ghost file-btn">Import PowerPoint, PDF or pictures&hellip;<input type="file" id="deckFiles" accept=".pptx,.pdf,image/*" multiple hidden /></label>
-        </div>
-        <p id="deckStatus" class="hint"></p>
-        <h3>Announcements from text</h3>
-        <p class="hint">Paste the bulletin or the announcements from WhatsApp. Each numbered or bulleted item, or each paragraph, becomes a slide; the words before a colon become its heading.</p>
-        <textarea id="annText" rows="5" spellcheck="false" placeholder="1. Youth Conference: Saturday 4pm at the main auditorium&#10;2. Choir rehearsal holds on Thursday by 6pm&#10;3. Thanksgiving service next Sunday"></textarea>
-        <div class="btnrow"><button type="button" id="annBuild" class="btn gold small">Make announcement slides</button></div>
-        <h3>Celebrations this week</h3>
-        <div class="celebrate">
-          <label>Birthdays <textarea id="celBirthdays" rows="4" placeholder="One name per line"></textarea></label>
-          <label>Wedding anniversaries <textarea id="celAnniversaries" rows="4" placeholder="e.g. Mr &amp; Mrs Okafor"></textarea></label>
-        </div>
-        <div class="btnrow"><button type="button" id="celBuild" class="btn gold small">Make celebration slides</button></div>
-        <h3>Announcements from your calendar</h3>
-        <p class="hint">Paste your church calendar’s iCal address (Google Calendar: Settings → your calendar → <i>Secret address in iCal format</i>), or open an <b>.ics</b> file. SAM Jet makes a slide for each event in the coming weeks.</p>
-        <input id="calUrl" type="url" placeholder="https://calendar.google.com/calendar/ical/…/basic.ics" autocomplete="off" />
-        <div class="btnrow">
-          <label class="inline">Next <input id="calDays" type="number" min="1" max="120" value="21" /> days</label>
-          <button type="button" id="calBuild" class="btn gold small">Build announcements</button>
-          <button type="button" id="calFile" class="btn ghost small">Open .ics file&hellip;</button>
-        </div>
-      </div>
     </section>
 
     <section class="panel d-pages">
@@ -556,6 +527,59 @@
         <button type="button" id="planRestart" class="btn ghost small">Start again from the top</button>
         <button type="button" id="planClear" class="btn ghost small danger-text">Clear plan</button>
       </div>
+    </form>
+  </dialog>
+
+  <dialog id="newDeckDialog" class="wide new-deck-dialog">
+    <form method="dialog" class="settings">
+      <div class="dialog-head"><h2>New deck</h2><button value="close" class="icon-btn" title="Close">&times;</button></div>
+      <div class="subtabs nd-tabs" role="tablist">
+        <button type="button" class="subtab active" data-nd="notes">Sermon notes</button>
+        <button type="button" class="subtab" data-nd="import">PowerPoint, PDF or pictures</button>
+        <button type="button" class="subtab" data-nd="ann">Announcements</button>
+        <button type="button" class="subtab" data-nd="cel">Celebrations</button>
+        <button type="button" class="subtab" data-nd="cal">From the calendar</button>
+      </div>
+
+      <section class="nd-pane" data-pane="notes">
+        <p class="hint">Paste or type the sermon outline. The first line is the title. Headings (<b>1.</b>, <b>Point 2:</b>, <b>#</b>, <b>Response:</b>) start a page and bullets fill it. A Bible reference on its own line becomes a scripture page with the verse, and a line in quotation marks becomes a quote.</p>
+        <textarea id="deckNotes" class="nd-text" rows="14" spellcheck="false" placeholder="The Captain of Our Salvation&#10;Hebrews 2:10&#10;&#10;1. He leads the way&#10;- He goes before us&#10;- He knows the road ahead&#10;&#10;2. He finishes what he starts&#10;Philippians 1:6&#10;&#10;Response: Follow the Captain"></textarea>
+        <div class="btnrow">
+          <button type="button" id="buildDeck" class="btn gold">Build deck</button>
+          <button type="button" id="blankDeck" class="btn ghost">Start a blank deck</button>
+        </div>
+      </section>
+
+      <section class="nd-pane" data-pane="import" hidden>
+        <p class="hint">A <b>PowerPoint</b> brings its text and the first picture on each slide. A <b>PDF</b> brings each page exactly as printed. <b>Pictures</b> become one page each.</p>
+        <label class="btn gold file-btn nd-import">Choose PowerPoint, PDF or pictures&hellip;<input type="file" id="deckFiles" accept=".pptx,.pdf,image/*" multiple hidden /></label>
+        <p id="deckStatus" class="hint"></p>
+      </section>
+
+      <section class="nd-pane" data-pane="ann" hidden>
+        <p class="hint">Paste the bulletin or the announcements from WhatsApp. Each numbered or bulleted item, or each paragraph, becomes a slide, and the words before a colon become its heading.</p>
+        <textarea id="annText" class="nd-text" rows="12" spellcheck="false" placeholder="1. Youth Conference: Saturday 4pm at the main auditorium&#10;2. Choir rehearsal holds on Thursday by 6pm&#10;3. Thanksgiving service next Sunday"></textarea>
+        <div class="btnrow"><button type="button" id="annBuild" class="btn gold">Make announcement slides</button></div>
+      </section>
+
+      <section class="nd-pane" data-pane="cel" hidden>
+        <p class="hint">This week’s celebrants, one per line. Each list becomes <i>Happy Birthday</i> or <i>Happy Wedding Anniversary</i> slides with up to 8 names each.</p>
+        <div class="celebrate">
+          <label>Birthdays <textarea id="celBirthdays" class="nd-text" rows="10" placeholder="Ada Obi&#10;Tunde Bakare"></textarea></label>
+          <label>Wedding anniversaries <textarea id="celAnniversaries" class="nd-text" rows="10" placeholder="Mr &amp; Mrs Okafor"></textarea></label>
+        </div>
+        <div class="btnrow"><button type="button" id="celBuild" class="btn gold">Make celebration slides</button></div>
+      </section>
+
+      <section class="nd-pane" data-pane="cal" hidden>
+        <p class="hint">Paste your church calendar’s iCal address (Google Calendar: Settings → your calendar → <i>Secret address in iCal format</i>), or open an <b>.ics</b> file. SAM Jet makes a slide for each event in the coming weeks.</p>
+        <input id="calUrl" type="url" placeholder="https://calendar.google.com/calendar/ical/…/basic.ics" autocomplete="off" />
+        <div class="btnrow">
+          <label class="inline">Next <input id="calDays" type="number" min="1" max="120" value="21" /> days</label>
+          <button type="button" id="calBuild" class="btn gold">Build announcements</button>
+          <button type="button" id="calFile" class="btn ghost">Open .ics file&hellip;</button>
+        </div>
+      </section>
     </form>
   </dialog>
 
