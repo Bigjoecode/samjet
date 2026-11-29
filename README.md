@@ -43,7 +43,7 @@ SAM Jet listens to the sermon and spots Bible references as the preacher says th
 
 ## Sunday tools
 
-- **Service plan** (Plan in the top bar): list Sunday's order once (songs, scriptures, slide decks, parts like the offering or announcements, and reminders), each with a length. On Sunday the **Next** button under On screen, or the `N` key, starts each item: it goes on screen and the Timer starts for its length.
+- **Service plan** (Plan in the top bar): list Sunday's order once (songs, scriptures, slide decks, parts like the offering or announcements, and reminders), each with a length. On Sunday the **Next** button under On screen, or the `N` key, starts each item: it goes on screen and the Timer starts for its length. **Save this plan as…** keeps it (e.g. *Sunday service*, *Midweek service*, *Night vigil*); next time pick it and press **Use this plan**, then change anything for that day without touching the saved one.
 - **Pre-service loop** (Slides → open a deck → **Loop**): the pages play by themselves every few seconds, with an optional **countdown to the service** on the Timer. The loop stops when anything else goes on screen or when the countdown reaches zero.
 - **Sermon recording** (Settings): while SAM Jet listens, it also records the sermon audio to *Documents › SAM Jet recordings* (Opus/WebM, about 30 MB an hour), saved piece by piece so a crash loses only seconds.
 - **Inbox**: prayer requests, questions for the pastor and testimonies sent from the members' phone page arrive here (with a count on the button). They stay on this computer. Each phone can send up to five a minute. **Show on screen** puts a question or testimony up as a quote, e.g. for a Q&A time.
@@ -110,13 +110,13 @@ SAM Jet listens to the sermon and spots Bible references as the preacher says th
 
 ## The Songs screen
 
-- **Bring your songs in** (press **+ Add songs**): SAM Jet can find EasyWorship 6/7 on this computer and read its whole song library. It also reads PowerPoint (.pptx), Word (.docx), PDF, text, ChordPro, OpenLyrics/OpenLP and ProPresenter 4–7 files, a whole folder at once, or lyrics you paste. Files can also be dropped on the library. Nothing is uploaded, and EasyWorship keeps working as before.
+- **Bring your songs in** (press **+ Add songs**): SAM Jet can find EasyWorship 6/7 on this computer and read its whole song library. It also reads CCLI **SongSelect** downloads (.usr and the lyrics .txt, keeping the CCLI number, writers and copyright out of the words), **OpenSong** songs (with their chords and key), PowerPoint (.pptx), Word (.docx), PDF, text, ChordPro, OpenLyrics/OpenLP and ProPresenter 4–7 files, a whole folder at once, or lyrics you paste. Files can also be dropped on the library. Nothing is uploaded, and EasyWorship keeps working as before.
 - **Drafts:** imported songs arrive as drafts so you can check the words before saving them to the library (one at a time, or **Save all drafts**).
 - **Library:** search by title, author, CCLI number, or switch to **Lyrics** and type any line you remember. Double-click or `Enter` to present. Right-click to edit, add to the setlist or delete.
 - **Slides:** click a slide to present it. List or Grid view. Each part of the song is split into slides of up to 4 lines (change it in Settings).
 - **Keys:** `Space` / `PgDn` next slide, `PgUp` back, `1`–`9` that verse, `P` chorus, `O` bridge.
 - **Songs it hears:** while listening, SAM Jet recognises a library song being sung and suggests it. Present it with one click, then **Follow singers** turns the slides as the worship team moves on, through repeated choruses too. Your team can take over with the keys at any time.
-- **Setlist** (beside the Queue): plan Sunday's songs in order. When one song ends, the next is ready, and SAM Jet listens for the next setlist song first.
+- **Setlist** (beside the Queue): plan Sunday's songs in order. Each song shows the key the band plays it in, and **Copy** puts the list with keys on the clipboard for the band's WhatsApp group. When one song ends, the next is ready, and SAM Jet listens for the next setlist song first.
 - **CCLI:** add your church's CCLI licence number in Settings and the first slide of each song shows the song details and licence. Each song used is logged; export the log as a CSV for your CCLI report from Settings. SAM Jet does not license songs; your church's own licence still applies.
 - **Chords for the band:** songs keep their chords, whether written inline in ChordPro style (`[G]Amazing [D]grace`) or on a line above the words. The words on the projector never show chords. Musicians see them on a stage display with **Chords** ticked (Outputs), or on their own phones and tablets at `http://<this computer>:4316/band` (QR code in Outputs → Phones). Use the **Key − / +** buttons beside the song title to transpose for the band; the words don't change.
 - **Not yet:** EasyWorship 2009 databases, searching for songs online, and a built-in hymnal.

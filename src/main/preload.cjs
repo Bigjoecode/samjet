@@ -33,6 +33,7 @@ contextBridge.exposeInMainWorld('samjet', {
   makeQr: (text) => ipcRenderer.invoke('qr:make', text),
   pickMedia: () => ipcRenderer.invoke('media:pick'),
   checkUpdate: () => ipcRenderer.invoke('update:check'),
+  copyText: (text) => ipcRenderer.invoke('clipboard:text', text),
   captureSlide: (slide, save) => ipcRenderer.invoke('capture:slide', { slide, save }),
   saveAttendance: (d) => ipcRenderer.invoke('ushers:save', d),
   openUpdate: (url) => ipcRenderer.invoke('update:open', url),

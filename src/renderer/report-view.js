@@ -59,7 +59,7 @@ export function initReport(ctx) {
   $('reportDay').onchange = (e) => show(e.target.value);
   $('reportCopy').onclick = async () => {
     if (!report) return;
-    await navigator.clipboard.writeText(reportText(report, church())).catch(() => {});
+    await api.copyText(reportText(report, church()));
     toast('Copied the report. Paste it into WhatsApp, email or the church records.');
   };
   $('reportPdf').onclick = async () => {

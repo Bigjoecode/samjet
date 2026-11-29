@@ -281,8 +281,59 @@ export function proPresenter7Song(buf, fileName = 'Song') {
 
 // ---------- one file ----------
 
-const SUPPORTED = /\.(txt|text|cho|chopro|chordpro|crd|docx|pptx|pro4|pro5|pro6|xml)$/i;
-export const isSongFile = (name) => SUPPORTED.test(name) || /\.(pdf|pro)$/i.test(name);
+const SUPPORTED = /\.(txt|text|cho|chopro|chordpro|crd|docx|pptx|pro4|pro5|pro6|xml|usr)$/i;
+// OpenSong keeps each song in a file with no extension.
+export const isSongFile = (name) => SUPPORTED.test(name) || /\.(pdf|pro)$/i.test(name) || (!path.extname(name) && !path.basename(name).startsWith('.'));
+
+// ---------- CCLI SongSelect and OpenSong ----------
+
+/** A SongSelect .usr file: Fields and Words split by "/t", lines by "/n". */
+export function songSelectUsr(text, base) {
+  const get = (k) => text.match(new RegExp(`^${k}=(.*)$`, 'mi'))?.[1]?.trim() || '';
+  const fields = get('Fields').split('/t');
+  const words = get('Words').split('/t');
+  if (!words.some(Boolean)) throw new Error('No words in this SongSelect file');
+  const parts = words
+    .map((w, i) => ({ label: (fields[i] || `Verse ${i + 1}`).trim(), lines: w.split('/n').map((l) => l.trim()).filter(Boolean) }))
+    .filter((p) => p.lines.length)
+    .map((p) => `[${p.label}]\n${p.lines.join('\n')}`);
+  const ccli = text.match(/^\[S\s+A?(\d+)\]/mi)?.[1] || get('CCLI').replace(/\D/g, '');
+  return { title: get('Title') || base, author: get('Author').replace(/\s*\|\s*/g, ', '), copyright: get('Copyright').replace(/\s*\|\s*/g, ', '), ccli, key: get('Keys').split(/[,;\s]/)[0] || '', text: parts.join('\n\n') };
+}
+
+/** SongSelect's plain-text download: the song, then "CCLI Song # ...", the writers, © and licence lines. */
+export function songSelectText(text, base) {
+  const lines = text.replace(/\r/g, '').split('\n');
+  const at = lines.findIndex((l) => /^\s*CCLI Song\s*#\s*\d+/i.test(l));
+  if (at < 0) return null;
+  const ccli = lines[at].match(/\d+/)[0];
+  const tail = lines.slice(at + 1).map((l) => l.trim()).filter(Boolean);
+  const author = tail.find((l) => !/^©|^\(c\)|copyright|CCLI|SongSelect|terms of use|licen[cs]e/i.test(l)) || '';
+  const copyright = tail.filter((l) => /^©|^\(c\)/i.test(l)).join(' ').replace(/^©\s*|^\(c\)\s*/i, '');
+  const body = lines.slice(0, at);
+  const first = body.findIndex((l) => l.trim());
+  const title = body[first]?.trim() || base;
+  return { title, author: author.replace(/\s*\|\s*/g, ', '), copyright, ccli, text: body.slice(first + 1).join('\n').trim() };
+}
+
+const OPENSONG_LABEL = { V: 'Verse', C: 'Chorus', B: 'Bridge', P: 'Pre-Chorus', T: 'Tag', I: 'Intro', E: 'Ending' };
+/** An OpenSong song (XML): [V1] / [C] markers, lyric lines start with a space, chord lines with a dot. */
+export function openSongSong(xml, base) {
+  const tag = (t) => xmlText(xml.match(new RegExp(`<${t}>([\\s\\S]*?)</${t}>`))?.[1] || '').trim();
+  const lyrics = tag('lyrics');
+  if (!lyrics) throw new Error('No lyrics in this OpenSong file');
+  const out = [];
+  for (const raw of lyrics.replace(/\r/g, '').split('\n')) {
+    const marker = raw.match(/^\[\s*([A-Za-z])\s*(\d*)\s*\]/);
+    if (marker) {
+      const label = OPENSONG_LABEL[marker[1].toUpperCase()] || 'Verse';
+      out.push('', `[${label}${marker[2] && (label === 'Verse' || marker[2] !== '1') ? ` ${marker[2]}` : ''}]`);
+    } else if (raw.startsWith('.')) out.push(raw.slice(1)); // chords above the words
+    else if (raw.startsWith(';')) continue; // a comment
+    else out.push(raw.replace(/^[ \d]/, '').replace(/\|+/g, ' ').replace(/_/g, ''));
+  }
+  return { title: tag('title') || base, author: tag('author'), copyright: tag('copyright'), ccli: tag('ccli'), key: tag('key'), text: out.join('\n').trim() };
+}
 
 /** Reads one song file. PDFs are read in the operator window instead. */
 export function songFromFile(name, buf) {
@@ -293,6 +344,9 @@ export function songFromFile(name, buf) {
   if (ext === '.pptx') return { title: base, text: pptxText(buf), source: 'PowerPoint' };
   if (/^\.pro[456]$/.test(ext)) return { ...proPresenterSong(buf.toString('utf8'), base), source: 'ProPresenter' };
   const text = buf.toString('utf8').replace(/^\uFEFF/, '');
+  if (ext === '.usr') return { ...songSelectUsr(text, base), source: 'SongSelect' };
+  if ((ext === '.xml' || !ext) && /<song\b/i.test(text) && /<lyrics>/i.test(text) && !/openlyrics/i.test(text)) return { ...openSongSong(text, base), source: 'OpenSong' };
+  if (!ext) throw new Error('Not a song file SAM Jet understands.');
   if (ext === '.xml') {
     // OpenLyrics (used by OpenLP and others)
     if (!/<song\b[^>]*openlyrics/i.test(text)) throw new Error(`Not a song file SAM Jet understands.`);
@@ -307,6 +361,8 @@ export function songFromFile(name, buf) {
     });
     return { title, author, ccli, text: verses.join('\n\n'), source: 'OpenLyrics' };
   }
+  const fromSongSelect = /\.(txt|text)$/.test(ext) && songSelectText(text, base);
+  if (fromSongSelect) return { ...fromSongSelect, source: 'SongSelect' };
   const title = text.match(/\{(?:title|t)\s*:\s*([^}]+)\}/i)?.[1]?.trim();
   return { title: title || base, text, source: /\.(cho|chopro|chordpro|crd)$/.test(ext) ? 'ChordPro' : 'Text' };
 }
