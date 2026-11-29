@@ -517,6 +517,7 @@ ipcMain.handle('media:forget', (_e, name) => {
   return true;
 });
 ipcMain.on('output:media', (_e, ctl) => hub.media(ctl));
+ipcMain.on('output:plan', (_e, p) => hub.plan(p));
 
 // ---------- updates ----------
 // Asks GitHub for the newest published release. Nothing about the church is sent.

@@ -16,6 +16,7 @@ contextBridge.exposeInMainWorld('samjet', {
   restartServer: () => ipcRenderer.invoke('server:restart'),
   sendAlert: (alert) => ipcRenderer.send('output:alert', alert),
   sendNext: (next) => ipcRenderer.send('output:next', next),
+  sendPlan: (plan) => ipcRenderer.send('output:plan', plan),
   sendStageMessage: (msg) => ipcRenderer.send('output:stagemsg', msg),
   show: (slide) => ipcRenderer.send('output:show', slide),
   sendTimer: (timer) => ipcRenderer.send('output:timer', timer),

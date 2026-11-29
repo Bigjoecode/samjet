@@ -669,3 +669,9 @@ dialog.designer[open] { display: flex; }
 .bible-confirm .btnrow label { flex: 1; }
 
 .update-tool { color: var(--gold); }
+
+.songs-theme { display: flex; align-items: center; gap: 6px; margin-top: 4px; font-size: 11px; color: var(--muted); }
+.songs-theme select { flex: 1; font-size: 12px; }
+.tool[hidden] { display: none; }
+/* Anything marked hidden stays hidden, whatever its display style. */
+[hidden] { display: none !important; }

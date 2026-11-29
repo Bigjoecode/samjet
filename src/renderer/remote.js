@@ -30,6 +30,15 @@ $('pinForm').addEventListener('submit', async (e) => {
   checkPin();
 });
 
+async function send(cmd) {
+  try {
+    await call(`/api/control/${cmd}`);
+    navigator.vibrate?.(15);
+    $('msg').textContent = '';
+  } catch (err) {
+    if (err.message !== 'pin') $('msg').textContent = `Couldn’t reach SAM Jet: ${err.message}`;
+  }
+}
 document.querySelectorAll('[data-cmd]').forEach((b) =>
   b.addEventListener('click', async () => {
     try {
@@ -60,6 +69,27 @@ events.addEventListener('show', (e) => {
   const s = JSON.parse(e.data) || {};
   const label = { blank: 'Nothing on screen', black: 'Screen is black', logo: 'Logo' }[s.kind];
   $('ref').textContent = label ? '' : s.reference || '';
-  $('text').textContent = label || (s.kind === 'verse' ? s.verses.map((v) => v.text).join(' ') : s.kind === 'lyrics' ? s.lines.join(' / ') : s.kind === 'text' ? s.text : s.title || '');
+  $('text').textContent = label || (s.kind === 'verse' ? s.verses.map((v) => v.text).join(' ') : s.kind === 'lyrics' ? s.lines.join(' / ') : s.kind === 'text' ? s.text : s.kind === 'media' ? s.label : s.title || '');
+  // Video buttons while a video is on screen.
+  $('videoRow').hidden = !(s.kind === 'media' && s.mediaType === 'video');
+});
+events.addEventListener('next', (e) => {
+  const n = JSON.parse(e.data);
+  const what = n ? [n.label, n.plan && !n.label ? n.plan : ''].filter(Boolean).join(' ') : '';
+  $('next').hidden = !what;
+  $('next').innerHTML = what ? `Next: <b>${esc(what)}</b>` : '';
+});
+// The service plan: tap an item to start it.
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+events.addEventListener('plan', (e) => {
+  const p = JSON.parse(e.data);
+  const items = p?.items || [];
+  $('planBox').hidden = !items.length;
+  $('planNext').hidden = !items.length || p.current >= items.length - 1;
+  $('plan').innerHTML = items.map((it, i) => `<li><button type="button" data-i="${i}" class="${i === p.current ? 'current' : ''}"><span class="n">${i + 1}</span>${esc(it.label)}<small>${esc(it.type)}${it.minutes ? ` · ${it.minutes} min` : ''}</small></button></li>`).join('');
+});
+$('plan').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-i]');
+  if (b) send(`planitem?i=${b.dataset.i}`);
 });
 checkPin();

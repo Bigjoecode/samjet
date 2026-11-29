@@ -109,13 +109,14 @@ export function outputsFrom(settings) {
       name: String(o.name || `Output ${i + 1}`).slice(0, 40),
       displayId: o.displayId ?? null,
       themeId: o.themeId || 'full',
+      lyricsThemeId: o.lyricsThemeId || '', // songs can have their own look; '' = the same theme
       shows: SHOWS[o.shows] ? o.shows : 'all',
       // Video sound plays from the first screen and from OBS outputs, unless changed.
       sound: typeof o.sound === 'boolean' ? o.sound : i === 0 || o.displayId === 'none',
       chords: !!o.chords, // stage display: chords over the lyrics, for musicians
     }));
   }
-  return [{ ...DEFAULT_OUTPUTS[0], displayId: settings.outputDisplayId ?? null, themeId: settings.theme || 'full', sound: true, chords: false }];
+  return [{ ...DEFAULT_OUTPUTS[0], displayId: settings.outputDisplayId ?? null, themeId: settings.theme || 'full', lyricsThemeId: '', sound: true, chords: false }];
 }
 
 // ---------- canvas themes (Theme Designer) ----------

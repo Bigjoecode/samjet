@@ -38,7 +38,7 @@ export function applyTheme(container, look) {
 
 export function renderSlide(container, slide, settings = {}) {
   // An output passes its own theme as settings.look; everything else uses the main theme.
-  const look = settings.look || findTheme(settings.themes, settings.theme || 'full');
+  const look = settings.look || findTheme(settings.themes, (slide?.kind === 'lyrics' && settings.lyricsTheme) || settings.theme || 'full');
   settings = { ...settings, fontScale: (settings.fontScale || 1) * look.textScale };
   applyTheme(container, look);
   // A background video keeps playing from slide to slide instead of restarting.

@@ -26,6 +26,16 @@
     input { flex: 1; min-width: 0; font: inherit; font-size: 18px; padding: 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); }
     .msg { color: var(--muted); font-size: 14px; min-height: 20px; margin-top: 10px; }
     .pin { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px; }
+    .next { color: var(--muted); font-size: 14px; margin-top: 8px; border-top: 1px solid var(--line); padding-top: 6px; }
+    .next b { color: var(--text); }
+    .row { display: flex; gap: 10px; margin: 0 0 14px; }
+    .row button { flex: 1; padding: 14px 8px; }
+    h2 { font-size: 12px; letter-spacing: 0.1em; color: var(--muted); margin: 18px 0 8px; }
+    .plan { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+    .plan button { width: 100%; text-align: left; padding: 12px 14px; display: flex; gap: 10px; align-items: baseline; font-weight: 600; }
+    .plan button small { color: var(--muted); font-weight: 400; margin-left: auto; white-space: nowrap; }
+    .plan button.current { border-color: var(--gold); box-shadow: inset 4px 0 0 var(--gold); }
+    .plan .n { color: var(--muted); min-width: 1.4em; }
     [hidden] { display: none !important; }
   </style>
 </head>
@@ -37,7 +47,7 @@
     <p id="pinMsg" class="msg"></p>
   </div>
   <div id="app" hidden>
-    <div class="live"><small>ON SCREEN</small><div id="ref" class="ref"></div><div id="text" class="text">Nothing on screen</div></div>
+    <div class="live"><small>ON SCREEN</small><div id="ref" class="ref"></div><div id="text" class="text">Nothing on screen</div><div id="next" class="next" hidden></div></div>
     <div class="grid">
       <button class="big" data-cmd="prev">&lsaquo; Back</button>
       <button class="big gold" data-cmd="next">Next &rsaquo;</button>
@@ -46,8 +56,20 @@
       <button data-cmd="logo">Logo</button>
       <button data-cmd="live">Live on/off</button>
     </div>
+    <div id="videoRow" class="row" hidden>
+      <button data-cmd="play">&#9654; Play</button>
+      <button data-cmd="pause">&#10074;&#10074; Pause</button>
+    </div>
+    <div class="row">
+      <button id="planNext" class="gold" data-cmd="plan" hidden>Next in plan &rsaquo;</button>
+      <button data-cmd="fade" title="Fade the background music out">&#9835; Fade music</button>
+    </div>
     <form id="goForm"><input id="ref2" placeholder="John 3:16, ps 23:1" autocomplete="off" /><button class="gold">Show</button></form>
     <p id="msg" class="msg"></p>
+    <div id="planBox" hidden>
+      <h2>SERVICE PLAN &middot; tap an item to start it</h2>
+      <ol id="plan" class="plan"></ol>
+    </div>
   </div>
   <script type="module" src="remote.js"></script>
 </body>
