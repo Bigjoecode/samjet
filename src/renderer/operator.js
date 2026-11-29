@@ -213,6 +213,8 @@ function runSearch() {
     if (select) setPreview(chapterSelection(select.start, select.end), { fromSearch: true });
     return;
   }
+  if (state.aiTopic && state.aiTopic === q) return renderResults(); // keep the AI's passages
+  state.aiTopic = null;
   state.results = q ? search(state.bible, q) : [];
   state.selected = state.results.length ? 0 : -1;
   renderResults();
@@ -261,17 +263,52 @@ function itemHtml(s, extra = '') {
     return `<div class="item-row"><span class="item-ref">Excerpt</span>${extra}</div><div class="item-text">${esc(s.text)}</div>`;
   }
   const text = s.verses.map((v) => v.text).join(' ');
-  return `<div class="item-row"><span class="item-ref">${esc(s.reference)}</span>${extra}</div><div class="item-text">${esc(text)}</div>`;
+  return `<div class="item-row"><span class="item-ref">${esc(s.reference)}</span>${extra}</div>${s.why ? `<div class="item-why">${esc(s.why)}</div>` : ''}<div class="item-text">${esc(text)}</div>`;
 }
 
 function renderResults() {
   const ol = $('results');
-  if (!$('search').value.trim()) { ol.innerHTML = '<li class="empty">Type words to find a verse. Press <kbd>Tab</kbd> to go back to references.</li>'; return; }
-  if (!state.results.length) { ol.innerHTML = '<li class="empty">Nothing found in this translation.</li>'; return; }
-  ol.innerHTML = state.results.map((p, i) => `<li data-i="${i}" class="${i === state.selected ? 'selected' : ''}">${itemHtml(p)}</li>`).join('');
+  const q = $('search').value.trim();
+  if (!q) { ol.innerHTML = '<li class="empty">Type words to find a verse, or a topic such as <i>faith in hard times</i>. Press <kbd>Tab</kbd> to go back to references.</li>'; return; }
+  // Verses on a topic, found with AI (needs the Anthropic key from Settings).
+  const ask = state.aiTopic === q
+    ? `<li class="ai-row">${state.aiBusy ? 'Finding passages on this topic…' : `Passages on “${esc(q)}” suggested by AI, shown from your Bible. <button type="button" class="btn ghost small" data-ai="words">Back to word matches</button>`}</li>`
+    : `<li class="ai-row"><button type="button" class="btn ghost small" data-ai="ask" ${state.settings.anthropicKey ? '' : 'title="Add an Anthropic API key in Settings first"'}>&#10024; Find passages on this topic with AI</button></li>`;
+  if (!state.results.length) { ol.innerHTML = `${ask}<li class="empty">${state.aiTopic === q ? (state.aiBusy ? '' : 'No passages found.') : 'No verse has these words in this translation.'}</li>`; return; }
+  ol.innerHTML = ask + state.results.map((p, i) => `<li data-i="${i}" class="${i === state.selected ? 'selected' : ''}">${itemHtml(p)}</li>`).join('');
   ol.querySelector('.selected')?.scrollIntoView({ block: 'nearest' });
 }
+async function findOnTopic(topic) {
+  if (!state.settings.anthropicKey) return toast('Add an Anthropic API key in Settings to find passages with AI');
+  state.aiTopic = topic;
+  state.aiBusy = true;
+  state.results = [];
+  renderResults();
+  try {
+    const found = await api.studio.findVerses(topic);
+    if ($('search').value.trim() !== topic) return; // the operator typed something else meanwhile
+    // Only passages that exist in this Bible are shown, with its own words.
+    const seen = new Set();
+    state.results = found.map((f) => {
+      const ref = findReferences(f.reference, { mode: 'search', counts: state.counts })[0];
+      const p = ref && getPassage(state.bible, ref.verseStart ? ref : { ...ref, verseStart: 1, verseEnd: 1 });
+      if (!p || !p.verses.some((v) => v.text) || seen.has(p.reference)) return null;
+      seen.add(p.reference);
+      return { ...p, why: f.why };
+    }).filter(Boolean);
+    state.selected = state.results.length ? 0 : -1;
+  } catch (err) {
+    state.aiTopic = null;
+    toast(String(err.message || err).replace(/^Error invoking remote method '[^']+': (Error: )?/, ''));
+  } finally {
+    state.aiBusy = false;
+    renderResults();
+  }
+}
 $('results').addEventListener('click', (e) => {
+  const ai = e.target.closest('[data-ai]')?.dataset.ai;
+  if (ai === 'ask') return findOnTopic($('search').value.trim());
+  if (ai === 'words') { state.aiTopic = null; return runSearch(); }
   const li = e.target.closest('li[data-i]');
   if (!li) return;
   state.selected = +li.dataset.i;
@@ -910,6 +947,26 @@ async function capture(save) {
 $('pictureCopy').onclick = () => capture(false);
 $('pictureSave').onclick = () => capture(true);
 
+// ---------- backup folder ----------
+
+function drawBackupFolder() {
+  const dir = state.settings.backupFolder;
+  $('backupFolderNote').textContent = dir ? `Each day's backup is also copied to ${dir}` : 'For example a USB stick, or a OneDrive or Google Drive folder, so the backups are safe if this computer fails.';
+  $('backupFolderOff').hidden = !dir;
+}
+$('backupFolderBtn').onclick = async () => {
+  try {
+    const dir = await api.backup.pickFolder();
+    if (!dir) return;
+    state.settings = await api.getSettings();
+    drawBackupFolder();
+    toast(`Today's backup is in ${dir}`);
+  } catch (err) {
+    toast(String(err.message || err).replace(/^Error invoking remote method '[^']+': (Error: )?/, ''));
+  }
+};
+$('backupFolderOff').onclick = async () => { await applySettings({ backupFolder: '' }); drawBackupFolder(); };
+
 // ---------- updates ----------
 
 let update = null;
@@ -1008,6 +1065,8 @@ async function openSettings() {
   $('autoClear').value = state.settings.autoClear || 0;
   $('splitWords').value = state.settings.splitWords ?? 80;
   $('checkUpdates').checked = state.settings.checkUpdates !== false;
+  $('reopenScreens').checked = state.settings.reopenScreens !== false;
+  drawBackupFolder();
   await fillTranslations();
   $('bibleConfirm').hidden = true;
   $('anthropicKey').value = state.settings.anthropicKey || '';
@@ -1051,6 +1110,7 @@ $('settings').addEventListener('close', () => {
     autoClear: Math.max(0, Math.min(600, Math.round(+$('autoClear').value || 0))),
     splitWords: Math.max(0, Math.min(500, Math.round(+$('splitWords').value || 0))),
     checkUpdates: $('checkUpdates').checked,
+    reopenScreens: $('reopenScreens').checked,
     ccliLicence: $('ccliLicence').value.trim(),
     lyricLines: Math.max(1, Math.min(8, Math.round(+$('lyricLines').value || 4))),
   }).then(() => {
@@ -1305,6 +1365,7 @@ document.addEventListener('keydown', (e) => {
   const typing = /INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName) || document.querySelector('dialog[open]');
   if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
   const k = e.key.toLowerCase();
+  if (e.key === '?') return $('keysDialog').showModal();
   if (k === 't') return openTimer();
   if (k === 'c' || k === 'escape') return clearScreen();
   if (k === 'b') return toggleBlack();

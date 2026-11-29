@@ -675,3 +675,14 @@ dialog.designer[open] { display: flex; }
 .tool[hidden] { display: none; }
 /* Anything marked hidden stays hidden, whatever its display style. */
 [hidden] { display: none !important; }
+
+/* Passages on a topic (AI) */
+.ai-row { list-style: none; padding: 6px 4px 8px; color: var(--muted); font-size: 12px; cursor: default; }
+.item-why { color: var(--gold); font-size: 12px; margin: 2px 0; }
+
+/* Keyboard keys (press ?) */
+.keys-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 4px 24px; max-height: 70vh; overflow-y: auto; }
+.keys-grid h3 { margin: 10px 0 4px; }
+.keys-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.keys-table td { padding: 4px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.keys-table td:first-child { white-space: nowrap; width: 1%; }

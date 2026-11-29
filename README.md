@@ -28,6 +28,7 @@ SAM Jet listens to the sermon and spots Bible references as the preacher says th
 - **Top bar:** **Live** (anything you preview goes straight to the screen), **Black** (black out everything, press again to bring it back) and **Clear** (take the words off, keep the background). Outputs, Timer and Settings sit on the right.
 - **Spoken commands:** "next verse" and "go back a verse" move the verse on screen. "Read that in the Basic English" switches translation (the 7 bundled Bibles; others show a message).
 - **Settings → Clear a verse automatically after** a number of seconds.
+- **Passages on a topic (AI):** in **Words** search, type a topic such as *faith in hard times* and press **Find passages on this topic with AI**. Claude (with the Anthropic key from Settings) suggests passages and why each fits; SAM Jet shows only those that exist in your chosen Bible, in its own words, ready to preview and show.
 - **Long passages in parts:** a passage of more than about 80 words (Psalm 23:1-6, say) goes on screen in parts split between verses, so the words stay big. Press `→` for the next part. Change the length, or turn it off with 0, in Settings.
 
 ## Outputs, themes, alerts and remote control
@@ -71,6 +72,13 @@ SAM Jet listens to the sermon and spots Bible references as the preacher says th
 - Ushers open `http://<this computer>:4316/ushers` on their phones (QR code in Outputs → Phones; same PIN as the remote). They count **men, women and children** with big + / − buttons and add **first timers' names** (and where they are from). **Save to SAM Jet** sends it; the latest save for the day counts, so several ushers can update it.
 - The figures go into the **service report**. **Report → Welcome them on screen** puts up a welcome slide with the first timers' names.
 - Only names are kept: the page asks ushers not to type phone numbers.
+
+## On Sunday: reliability
+
+- **Screens come back by themselves:** SAM Jet remembers which screens were open. If it is restarted, or closes unexpectedly, they open again when it starts (Settings → *On Sunday* can turn this off).
+- **No sleeping:** while a screen is open, the computer and projector are kept awake (no screen saver or sleep in the middle of the sermon).
+- **Backups somewhere safe:** Settings → Backup → **Also keep the daily backup in a folder…** copies each day's backup to a folder you choose, such as a USB stick or a OneDrive or Google Drive folder. Backups never contain the API keys.
+- Press **?** for every keyboard key.
 
 ## Backup
 

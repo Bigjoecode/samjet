@@ -32,7 +32,7 @@
       <button id="studioBtn" class="tool" title="Content Studio: notes, newsletters and devotionals from the sermon"><span class="tool-icon">&#128196;</span>Studio</button>
       <button id="timerBtn" class="tool" title="Timer (T)"><span class="tool-icon">&#9201;</span>Timer</button>
       <button id="updateBtn" class="tool update-tool" hidden title="A new version of SAM Jet is ready to download"><span class="tool-icon">&#11015;</span>Update</button>
-      <button id="settingsBtn" class="tool" title="Settings"><span class="tool-icon">&#9881;</span>Settings</button>
+      <button id="settingsBtn" class="tool" title="Settings (press ? for the keyboard keys)"><span class="tool-icon">&#9881;</span>Settings</button>
     </div>
   </header>
 
@@ -518,6 +518,19 @@
     </form>
   </dialog>
 
+  <dialog id="keysDialog" class="wide">
+    <form method="dialog" class="settings">
+      <div class="dialog-head"><h2>Keyboard</h2><button value="close" class="icon-btn" title="Close">&times;</button></div>
+      <div class="keys-grid">
+        <section><h3>Everywhere</h3><table class="keys-table"><tr><td><kbd>C or Esc</kbd></td><td>Clear the screen (keep the background)</td></tr><tr><td><kbd>B</kbd></td><td>Black out, press again to come back</td></tr><tr><td><kbd>T</kbd></td><td>Timer</td></tr><tr><td><kbd>N</kbd></td><td>Start the next item in the service plan</td></tr><tr><td><kbd>?</kbd></td><td>This list</td></tr></table></section>
+        <section><h3>Scriptures</h3><table class="keys-table"><tr><td><kbd>/</kbd></td><td>Search</td></tr><tr><td><kbd>Enter</kbd> <kbd>Enter</kbd></td><td>Preview, then show it</td></tr><tr><td><kbd>Tab (in search)</kbd></td><td>References or words (and topics with AI)</td></tr><tr><td><kbd>Space</kbd></td><td>Show what is in Preview</td></tr><tr><td><kbd>← →</kbd></td><td>Previous / next verse, or part of a long passage</td></tr><tr><td><kbd>< ></kbd></td><td>Previous / next chapter</td></tr><tr><td><kbd>1–9</kbd></td><td>That verse of the chapter (type 1 6 for verse 16)</td></tr><tr><td><kbd>L</kbd></td><td>Live on/off: preview goes straight to the screen</td></tr><tr><td><kbd>Q</kbd></td><td>Add Preview to the queue</td></tr></table></section>
+        <section><h3>Songs</h3><table class="keys-table"><tr><td><kbd>Space or PgDn</kbd></td><td>Next slide</td></tr><tr><td><kbd>PgUp</kbd></td><td>Back</td></tr><tr><td><kbd>1–9</kbd></td><td>That verse</td></tr><tr><td><kbd>P</kbd></td><td>Chorus</td></tr><tr><td><kbd>O</kbd></td><td>Bridge</td></tr></table></section>
+        <section><h3>Slides</h3><table class="keys-table"><tr><td><kbd>Space or PgDn</kbd></td><td>Next page</td></tr><tr><td><kbd>PgUp</kbd></td><td>Back</td></tr></table></section>
+        <section><h3>Media</h3><table class="keys-table"><tr><td><kbd>Enter</kbd></td><td>Show the selected picture or video</td></tr><tr><td><kbd>Space</kbd></td><td>Pause or play the video</td></tr><tr><td><kbd>R</kbd></td><td>Video from the start</td></tr><tr><td><kbd>F</kbd></td><td>Fade out the music</td></tr><tr><td><kbd>← →</kbd></td><td>Choose another item</td></tr></table></section>
+      </div>
+    </form>
+  </dialog>
+
   <dialog id="reportDialog" class="wide">
     <form method="dialog" class="settings">
       <div class="dialog-head"><h2>Service report</h2><button value="close" class="icon-btn" title="Close">&times;</button></div>
@@ -640,6 +653,9 @@
         <span class="inline"><input id="lyricLines" type="number" min="1" max="8" step="1" /> lines at most</span>
       </label>
       <button type="button" id="exportUsage" class="btn ghost">Export the song usage log (CSV)</button>
+      <h3>On Sunday</h3>
+      <label class="toggle"><input type="checkbox" id="reopenScreens" /> <span>Open the screens that were open last time when SAM Jet starts (also after a crash or a restart)</span></label>
+      <p class="hint">While a screen is open, SAM Jet keeps this computer and the projector from going to sleep.</p>
       <h3>Updates</h3>
       <label class="toggle"><input type="checkbox" id="checkUpdates" /> <span>Tell me when a new version of SAM Jet is out (asks GitHub once a day)</span></label>
       <div class="btnrow"><button type="button" id="checkNow" class="btn ghost small">Check now</button><span id="updateStatus" class="hint-inline"></span></div>
@@ -649,6 +665,8 @@
         <button type="button" id="backupSave" class="btn ghost">Back up everything&hellip;</button>
         <button type="button" id="backupPick" class="btn ghost">Restore from a backup&hellip;</button>
       </div>
+      <div class="btnrow"><button type="button" id="backupFolderBtn" class="btn ghost small">Also keep the daily backup in a folder&hellip;</button><button type="button" id="backupFolderOff" class="btn ghost small" hidden>Stop</button></div>
+      <p id="backupFolderNote" class="hint"></p>
       <label class="toggle"><input type="checkbox" id="backupKeys" /> <span>Include the Deepgram and Anthropic keys in the backup file (keep that file private)</span></label>
       <p id="backupStatus" class="hint"></p>
       <div class="btnrow end">

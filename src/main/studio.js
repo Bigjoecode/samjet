@@ -95,6 +95,56 @@ export async function generate({ jobId, apiKey, request, onText }) {
   }
 }
 
+// ---------- verses on a topic ----------
+
+const TOPIC_SYSTEM = `You help a church media team find Bible passages on a topic during a service or while preparing one.
+Give the passages a preacher would most likely turn to for the topic, best first. Prefer well-known passages and short ranges (one to about six verses).
+Use standard English book names and chapter:verse references, for example "Romans 8:28" or "Psalm 23:1-4". Only the 66 books of the Protestant canon.
+For each passage, say in one short sentence why it fits the topic. Do not quote the verse text: the church's own Bible shows it.`;
+
+const TOPIC_SCHEMA = {
+  type: 'object',
+  properties: {
+    passages: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: { reference: { type: 'string' }, why: { type: 'string' } },
+        required: ['reference', 'why'],
+        additionalProperties: false,
+      },
+    },
+  },
+  required: ['passages'],
+  additionalProperties: false,
+};
+
+/** Bible passages on a topic ("faith in hard times"): [{ reference, why }]. */
+export async function findVerses({ apiKey, topic, count = 10 }) {
+  const client = new Anthropic({ apiKey });
+  try {
+    const message = await client.beta.messages.create({
+      model: 'claude-opus-5-5',
+      max_tokens: 16000,
+      // If the model declines, the API retries on a fallback model in the same call.
+      betas: ['server-side-fallback-2026-07-01'],
+      fallbacks: 'default',
+      // A quick lookup: low effort keeps it fast; the answer comes back as JSON.
+      output_config: { effort: 'low', format: { type: 'json_schema', schema: TOPIC_SCHEMA } },
+      system: TOPIC_SYSTEM,
+      messages: [{ role: 'user', content: `Topic: ${String(topic).slice(0, 300)}
+Give up to ${count} passages.` }],
+    });
+    if (message.stop_reason === 'refusal') throw new Error('Claude declined this topic. Try other words.');
+    const text = message.content.filter((b) => b.type === 'text').map((b) => b.text).join('');
+    const passages = JSON.parse(text).passages;
+    return Array.isArray(passages) ? passages.slice(0, 20).map((p) => ({ reference: String(p.reference || ''), why: String(p.why || '') })) : [];
+  } catch (err) {
+    if (err instanceof SyntaxError) throw new Error('The answer could not be read. Try again.');
+    throw new Error(friendlyError(err));
+  }
+}
+
 export function cancel(jobId) {
   jobs.get(jobId)?.abort();
 }

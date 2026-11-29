@@ -72,11 +72,13 @@ contextBridge.exposeInMainWorld('samjet', {
     pick: () => ipcRenderer.invoke('backup:pick'),
     restore: () => ipcRenderer.invoke('backup:restore'),
     folder: () => ipcRenderer.invoke('backup:folder'),
+    pickFolder: () => ipcRenderer.invoke('backup:pickFolder'),
   },
   studio: {
     load: () => ipcRenderer.invoke('studio:load'),
     save: (data) => ipcRenderer.invoke('studio:save', data),
     generate: (jobId, request) => ipcRenderer.invoke('studio:generate', { jobId, request }),
+    findVerses: (topic) => ipcRenderer.invoke('studio:findVerses', topic),
     cancel: (jobId) => ipcRenderer.invoke('studio:cancel', jobId),
     exportText: (title, text) => ipcRenderer.invoke('studio:exportText', { title, text }),
     exportPdf: (title, html) => ipcRenderer.invoke('studio:exportPdf', { title, html }),
