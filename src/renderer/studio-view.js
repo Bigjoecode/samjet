@@ -295,6 +295,12 @@ export async function initStudio(ctx) {
   $('stSearch').addEventListener('input', renderList);
   $('stSearch').addEventListener('keydown', (e) => e.stopPropagation());
   $('stClose').onclick = () => $('studio').close();
+  $('stExportSite').onclick = async () => {
+    const published = S.contents.filter((c) => c.published).length;
+    if (!published) return toast('Publish something to members first (open a piece and press Publish to members)');
+    const res = await api.exportSite(Object.fromEntries(Object.entries(KINDS).map(([k, v]) => [k, v.label])));
+    if (res) toast(`Website saved with ${res.pages} page${res.pages === 1 ? '' : 's'}. Upload the folder to any web host to share it beyond the church Wi-Fi.`);
+  };
   $('studioBtn').onclick = () => { renderList(); renderEditor(); $('studio').showModal(); };
 
   return { recordLine, noteReference, startSession, endSession };

@@ -64,6 +64,15 @@ export function renderSlide(container, slide, settings = {}) {
     return;
   }
 
+  if (slide.kind === 'caption') {
+    // A speaker's name and role, as a lower third.
+    const box = el('div', 'caption-box');
+    box.append(el('div', 'caption-name', slide.name || ''));
+    if (slide.role) box.append(el('div', 'caption-role', slide.role));
+    container.append(box);
+    return;
+  }
+
   // Scripture, lyrics and excerpts are laid out by the theme's canvas elements.
   if (slide.kind === 'verse' || slide.kind === 'lyrics' || slide.kind === 'text' || slide.kind === 'sample') {
     renderCanvas(container, slide, look, { scale: settings.fontScale || 1, designing: settings.designing });

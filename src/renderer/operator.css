@@ -602,3 +602,15 @@ dialog.designer[open] { display: flex; }
 #planRefBox { flex: 1; min-width: 180px; display: flex; }
 #planRefBox > * { flex: 1; }
 .plan-add .inline input { width: 64px; }
+
+#calUrl { width: 100%; background: var(--panel-2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; font: inherit; }
+#calDays { width: 64px; background: var(--panel-2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; font: inherit; }
+#stExportSite { align-self: flex-start; }
+
+.stage-tools { display: flex; gap: 6px; margin-top: 8px; }
+.stage-tools input { flex: 1; min-width: 0; background: var(--panel-2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; font: inherit; font-size: 13px; }
+.caption-panel { margin-top: 8px; padding: 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); }
+.caption-panel[hidden] { display: none; }
+.caption-panel .list { max-height: 160px; }
+.caption-panel form input { flex: 1; min-width: 0; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; font: inherit; font-size: 13px; }
+.caption-panel .hint { margin: 6px 0 0; }

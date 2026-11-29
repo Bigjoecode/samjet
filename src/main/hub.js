@@ -37,7 +37,7 @@ export function publicSettings(s) {
 export function createHub({ ROOT, preload, readSettings, onCommand, onState, mediaDir, getPublished = () => [], onRequest = () => {} }) {
   const recent = new Map(); // phone address -> times of its last requests (rate limit)
   // history: what has been on screen today, for members who join late.
-  const state = { slide: { kind: 'blank' }, timer: null, alert: null, history: [] };
+  const state = { slide: { kind: 'blank' }, timer: null, alert: null, history: [], next: null, stageMessage: null };
   const windows = new Map(); // output id -> BrowserWindow
   let stageWin = null;
   const clients = new Set(); // web outputs listening for updates
@@ -56,6 +56,8 @@ export function createHub({ ROOT, preload, readSettings, onCommand, onState, med
     w.webContents.send('output:show', state.slide);
     if (state.timer) w.webContents.send('output:timer', state.timer);
     w.webContents.send('output:alert', state.alert);
+    w.webContents.send('output:next', state.next);
+    w.webContents.send('output:stagemsg', state.stageMessage);
   }
   const report = () => onState({ open: [...windows.keys()], stage: !!stageWin, clients: clients.size, server: server ? address() : null });
 
@@ -191,7 +193,7 @@ export function createHub({ ROOT, preload, readSettings, onCommand, onState, med
     }
     if (p === '/events') {
       res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
-      const first = { settings: publicSettings(readSettings()), show: state.slide, timer: state.timer, alert: state.alert };
+      const first = { settings: publicSettings(readSettings()), show: state.slide, timer: state.timer, alert: state.alert, next: state.next, stagemsg: state.stageMessage };
       for (const [type, data] of Object.entries(first)) if (data !== undefined) res.write(`event: ${type}\ndata: ${JSON.stringify(data)}\n\n`);
       clients.add(res);
       report();
@@ -306,6 +308,8 @@ export function createHub({ ROOT, preload, readSettings, onCommand, onState, med
     },
     timer(t) { state.timer = t; send('timer', t); },
     alert(a) { state.alert = a; send('alert', a); },
+    next(n) { state.next = n; send('next', n); },
+    stageMessage(m) { state.stageMessage = m; send('stagemsg', m); },
     settingsChanged() { send('settings', publicSettings(readSettings())); },
     openOutput,
     closeOutput,

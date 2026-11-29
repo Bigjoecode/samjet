@@ -141,6 +141,14 @@
           <label class="btn ghost file-btn">Import PowerPoint, PDF or pictures&hellip;<input type="file" id="deckFiles" accept=".pptx,.pdf,image/*" multiple hidden /></label>
         </div>
         <p id="deckStatus" class="hint"></p>
+        <h3>Announcements from your calendar</h3>
+        <p class="hint">Paste your church calendar’s iCal address (Google Calendar: Settings → your calendar → <i>Secret address in iCal format</i>), or open an <b>.ics</b> file. SAM Jet makes a slide for each event in the coming weeks.</p>
+        <input id="calUrl" type="url" placeholder="https://calendar.google.com/calendar/ical/…/basic.ics" autocomplete="off" />
+        <div class="btnrow">
+          <label class="inline">Next <input id="calDays" type="number" min="1" max="120" value="21" /> days</label>
+          <button type="button" id="calBuild" class="btn gold small">Build announcements</button>
+          <button type="button" id="calFile" class="btn ghost small">Open .ics file&hellip;</button>
+        </div>
       </div>
     </section>
 
@@ -292,6 +300,17 @@
         <button id="nextBtn" class="btn ghost" title="Next verse (&rarr;)">Verse &rsaquo;</button>
         <button id="nextChapterBtn" class="btn ghost" title="Next chapter (&gt;)">Ch &raquo;</button>
         <button id="logoBtn" class="btn ghost" title="Show the SAM Jet logo">Logo</button>
+      </div>
+      <div class="stage-tools">
+        <input id="stageMsg" placeholder="Message to the stage display, e.g. 5 minutes" maxlength="80" autocomplete="off" />
+        <button id="stageMsgSend" class="btn ghost small">Send</button>
+        <button id="stageMsgClear" class="btn ghost small" title="Take the message off">&times;</button>
+        <button id="captionBtn" class="btn ghost small" title="Speaker name captions for the livestream">Caption</button>
+      </div>
+      <div id="captionPanel" class="caption-panel" hidden>
+        <ol id="captionList" class="list"></ol>
+        <form id="captionForm" class="btnrow"><input id="capName" placeholder="Name, e.g. Pastor John Doe" maxlength="60" /><input id="capRole" placeholder="Role, e.g. Senior Pastor" maxlength="60" /><button class="btn gold small">Add</button></form>
+        <p class="hint">Captions show on outputs set to Everything or Scripture only. Press <b>Clear</b> to take one off.</p>
       </div>
       <button id="planNextBtn" class="btn gold plan-next" hidden title="Start the next item in the service plan (N)">Next ›</button>
       <div id="timerBar" class="timerbar" hidden>
@@ -467,6 +486,7 @@
           <button type="button" class="subtab" data-st="transcripts">Transcripts</button>
         </div>
         <input id="stSearch" type="search" placeholder="Search" autocomplete="off" />
+        <button type="button" id="stExportSite" class="btn ghost small" title="Writes a small website of everything you have published to members, to put online anywhere">Export members’ website&hellip;</button>
         <ol id="stList" class="st-list"></ol>
       </section>
       <section class="st-right" id="stEditor"></section>

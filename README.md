@@ -45,6 +45,11 @@ SAM Jet listens to the sermon and spots Bible references as the preacher says th
 - **Sermon recording** (Settings): while SAM Jet listens, it also records the sermon audio to *Documents › SAM Jet recordings* (Opus/WebM, about 30 MB an hour), saved piece by piece so a crash loses only seconds.
 - **Inbox**: prayer requests, questions for the pastor and testimonies sent from the members' phone page arrive here (with a count on the button). They stay on this computer. Each phone can send up to five a minute.
 
+- **Stage display** (Outputs → Shows → *Stage display*): a plain screen for the preacher or worship leader with the time, the Timer, what is on screen **now** in large text, what comes **next** (the next verse, lyric slide, page or plan item), and messages typed under On screen (*Message to the stage display*, e.g. "5 minutes").
+- **Speaker captions** (Caption under On screen): save the names and roles of the pastor, guest ministers and worship leader, then show one as a lower third on the livestream. Captions appear on outputs set to Everything or Scripture only.
+- **Announcements from your calendar** (Slides → + New deck): paste the church calendar's iCal address (Google Calendar: Settings → your calendar → *Secret address in iCal format*) or open an .ics file, and SAM Jet makes a slide for each event in the coming weeks, ready to Loop before the service. The calendar is fetched only when you press the button.
+- **Members' website** (Studio → *Export members' website*): writes a small website of everything published to members (sermon notes, devotionals) into a folder. SAM Jet does not upload it: put the folder on any web host (for example Netlify Drop or GitHub Pages) to share beyond the church Wi-Fi.
+
 ## Phones: members follow along, media team remote
 
 - Turn on **Outputs → Allow other computers on the church network**, then look under **Outputs → Phones**.

@@ -322,6 +322,7 @@ function goLive(slide, { quiet = false } = {}) {
   $('nextBtn').textContent = `${steps || 'Verse'} ›`;
   songs?.onLive(slide);
   slides?.onLive(slide);
+  sendNext(slide);
   if (!$('wordPane').hidden) words?.refresh();
   $('blackBtn').classList.toggle('on', slide.kind === 'black');
   // Clear scripture automatically after the time set in Settings.
@@ -759,6 +760,53 @@ $('inboxCopy').onclick = async () => {
 };
 renderInbox();
 
+// ---------- stage display: what comes next, messages, captions ----------
+
+function sendNext(slide) {
+  let next = null;
+  if (slide.kind === 'verse') {
+    const p = stepPassage(state.bible, slide, 1);
+    if (p) next = { label: p.reference, text: p.verses.map((v) => v.text).join(' ') };
+  } else if (slide.kind === 'lyrics' || slide.kind === 'page') {
+    next = (slide.kind === 'lyrics' ? songs?.peekNext() : slides?.peekNext()) || null;
+  }
+  const planNext = !$('planNextBtn').hidden && !$('planNextBtn').disabled ? $('planNextBtn').textContent.replace(/^Next: | ›$/g, '') : '';
+  api.sendNext(next || planNext ? { ...(next || { label: '', text: '' }), plan: planNext } : null);
+}
+$('stageMsgSend').onclick = () => {
+  const text = $('stageMsg').value.trim();
+  if (!text) return;
+  api.sendStageMessage({ text, at: Date.now() });
+  toast('Message sent to the stage display');
+};
+$('stageMsg').addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') $('stageMsgSend').click(); });
+$('stageMsgClear').onclick = () => { api.sendStageMessage(null); $('stageMsg').value = ''; };
+
+let captions = state.settings.captions || [];
+function renderCaptions() {
+  $('captionList').innerHTML = captions.length
+    ? captions.map((c, i) => `<li data-i="${i}"><div class="item-row"><span class="item-ref">${esc(c.name)}</span><span class="hint-inline">${esc(c.role || '')}</span><button type="button" class="btn gold small" data-c="show">Show</button><button type="button" class="icon-btn" data-c="remove" title="Remove">&times;</button></div></li>`).join('')
+    : '<li class="empty">Add the people who speak, e.g. the pastor, guest ministers and the worship leader.</li>';
+}
+$('captionBtn').onclick = () => { $('captionPanel').hidden = !$('captionPanel').hidden; renderCaptions(); };
+$('captionForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const name = $('capName').value.trim();
+  if (!name) return;
+  captions.push({ name, role: $('capRole').value.trim() });
+  applySettings({ captions });
+  $('capName').value = $('capRole').value = '';
+  renderCaptions();
+});
+for (const id of ['capName', 'capRole']) $(id).addEventListener('keydown', (e) => e.stopPropagation());
+$('captionList').addEventListener('click', (e) => {
+  const act = e.target.closest('[data-c]')?.dataset.c;
+  const i = +e.target.closest('li[data-i]')?.dataset.i;
+  if (!act || Number.isNaN(i)) return;
+  if (act === 'show') goLive({ kind: 'caption', name: captions[i].name, role: captions[i].role, reference: captions[i].name });
+  if (act === 'remove') { captions.splice(i, 1); applySettings({ captions }); renderCaptions(); }
+});
+
 // ---------- remote control (Stream Deck, Companion, OSC) ----------
 
 api.on('remote:command', (msg) => {
@@ -1147,7 +1195,7 @@ function stopCountdown() {
   countdownEnd = null;
   setTimer(newTimer(state.settings.runOrder || []));
 }
-slides = await initSlides({ api, $, esc, toast, state, goLive, showTab, startCountdown, stopCountdown });
+slides = await initSlides({ api, $, esc, toast, state, goLive, showTab, startCountdown, stopCountdown, applySettings });
 await initOutputs({ api, $, esc, toast, state, applySettings, onStageState, goLive });
 initDesigner({ api, $, esc, toast, state, applySettings });
 words = initWordStudy({ api, $, esc, toast, state, goLive, addToQueue, showPane });
