@@ -16,8 +16,9 @@ The first time SAM Jet opens, a **Getting started** checklist shows the steps be
 ## What it does
 
 - **Live detection:** transcribes the sermon through Deepgram and finds references, including spoken numbers ("first Corinthians thirteen four to seven") and follow-ons ("and verse seventeen…").
+- **Bible stories (AI):** with the Anthropic key, SAM Jet also finds the passages the preacher talks about without a reference, such as a Bible story retold in their own words ("Moses saw an Egyptian beating a Hebrew and killed him" → Exodus 2:11-12). They show in Detections with a purple **Story** tag and the reason. Each minute or so of speech is one short request; Settings can turn it off.
 - **Quoted scripture:** finds verses the preacher quotes or paraphrases without giving a reference, such as "I can do all things through Christ who strengthens me". It works offline and checks the chosen Bible and the KJV. These show in Detected verses with a blue **Quoted** tag and a confidence score from 35% to 89%. They wait for the operator, so Auto mode only sends spoken references unless you lower its threshold.
-- **Bible search:** type a reference (`jn 3:16`, `1 cor 13`, `ps 23`) or words (`shepherd`).
+- **Bible search:** type a reference (`jn 3:16`, `1 cor 13`, `ps 23`) or words (`shepherd`). Spelling mistakes in book names are forgiven (`mattew 5`, `galations 2:20`, `jhon 3:16`).
 - **Preview → Live:** check a verse before it goes up. A queue lets you prepare verses before service.
 - **Output window:** goes full screen on the projector or second screen. There are three looks:
   - **Full screen:** for the projector.

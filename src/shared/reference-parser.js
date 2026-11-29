@@ -131,6 +131,53 @@ const RELATIVE_RE = new RegExp(`(?<![a-z])(?:(?:chapter\\s*${NUM}\\s*,?\\s*)?ver
  * @param {object} [opts.lastRef] previous reference, so "verse 17" on its own follows on from it
  */
 export function findReferences(text, opts = {}) {
+  const found = findExact(text, opts);
+  if (found.length || (opts.mode || 'search') !== 'search' || opts.fuzzy === false) return found;
+  // Typed searches forgive spelling: "mattew 5" -> Matthew 5, "galations 2:20" -> Galatians 2:20.
+  const fixed = correctBookName(text);
+  if (!fixed) return found;
+  return findExact(fixed.text, opts).map((r) => ({ ...r, corrected: fixed.book }));
+}
+
+// ---------- spelling mistakes in typed book names ----------
+
+/** Edit distance, counting a swapped pair of letters as one ("mathew", "jhon"). */
+function distance(a, b) {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + cost);
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+    }
+  }
+  return d[a.length][b.length];
+}
+const FULL_NAMES = BOOKS.flatMap((b, bookIndex) => b.aliases.filter((a) => a.length >= 4).map((alias) => ({ alias, bookIndex, num: b.num || null })));
+
+/**
+ * "mattew 5" -> { text: 'matthew 5', book: 'Matthew' }, or null when no book name is close.
+ * Short words need to be closer: one wrong letter up to 5 letters, two up to 8, three beyond.
+ */
+export function correctBookName(text) {
+  const m = String(text).toLowerCase().match(/^\s*((?:[1-3]|first|second|third|i{1,3})\s*)?([a-z][a-z ]*?[a-z])\s*(\d.*)?$/);
+  if (!m) return null;
+  const prefix = (m[1] || '').trim();
+  const word = m[2].replace(/\s+/g, ' ');
+  const num = prefix ? ({ 1: 1, first: 1, i: 1, 2: 2, second: 2, ii: 2, 3: 3, third: 3, iii: 3 })[prefix] : null;
+  const allowed = word.length <= 5 ? 1 : word.length <= 8 ? 2 : 3;
+  let best = null;
+  for (const c of FULL_NAMES) {
+    if (num && c.num !== num) continue;
+    const d = distance(word, c.alias);
+    if (d <= allowed && (!best || d < best.d || (d === best.d && c.alias.length > best.alias.length))) best = { ...c, d };
+  }
+  if (!best || best.d === 0) return null;
+  return { text: `${prefix ? `${prefix} ` : ''}${best.alias} ${m[3] || ''}`.trim(), book: BOOKS[best.bookIndex].name };
+}
+
+function findExact(text, opts = {}) {
   const mode = opts.mode || 'search';
   const { lookup } = TABLES[mode];
   const normalized = wordsToDigits(text).toLowerCase().replace(/[’']/g, "'");

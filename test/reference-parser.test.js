@@ -69,3 +69,20 @@ test('references as Deepgram writes them, with a comma', () => {
   assert.deepEqual(spoken('Please turn with me to Romans chapter eight, verse 28.'), ['Romans 8:28']);
   assert.deepEqual(labels('1 cor 13, 4-7'), ['1 Corinthians 13:4-7']);
 });
+
+import { correctBookName } from '../src/shared/reference-parser.js';
+
+test('typed book names forgive spelling mistakes', () => {
+  const first = (q) => findReferences(q, { mode: 'search' })[0];
+  assert.equal(first('mattew 5').label, 'Matthew 5');
+  assert.equal(first('mattew 5').corrected, 'Matthew');
+  assert.equal(first('galations 2:20').label, 'Galatians 2:20');
+  assert.equal(first('phillipians 4:13').label, 'Philippians 4:13');
+  assert.equal(first('jhon 3:16').label, 'John 3:16');
+  assert.equal(first('1 corintians 13:4').label, '1 Corinthians 13:4');
+  assert.equal(first('revelations 21').label, 'Revelation 21');
+  assert.equal(first('John 3:16').corrected, undefined); // right already
+  assert.equal(correctBookName('hello world'), null); // nothing close
+  // Speech is never "corrected", so ordinary words don't become books.
+  assert.deepEqual(findReferences('the mattew 5 thing', { mode: 'transcript' }), []);
+});

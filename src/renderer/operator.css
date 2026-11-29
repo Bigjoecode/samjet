@@ -743,3 +743,5 @@ dialog.library { max-width: none; }
 .help-body table { border-collapse: collapse; width: 100%; margin: 8px 0; }
 .help-body td, .help-body th { text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
 .help-body code { background: var(--panel-2); padding: 0 4px; border-radius: 4px; font-size: 12px; }
+
+.badge.story { background: color-mix(in srgb, #c39bff 22%, transparent); color: #d9c2ff; }
