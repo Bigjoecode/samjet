@@ -9,6 +9,7 @@ import { initSlides } from './slides-view.js';
 import { initMedia } from './media-view.js';
 import { initReport } from './report-view.js';
 import { dayKey, isRepeat } from '../shared/service-report.js';
+import { DEFAULT_QUICK, quickSlide } from '../shared/announce.js';
 import { initOutputs } from './outputs-view.js';
 import { initDesigner } from './theme-designer.js';
 import { initWordStudy } from './word-study.js';
@@ -379,6 +380,7 @@ function goLive(slide, { quiet = false } = {}) {
   $('prevBtn').textContent = `‹ ${steps || 'Verse'}`;
   $('nextBtn').textContent = `${steps || 'Verse'} ›`;
   logShown(slide);
+  if (typeof markQuick === 'function') markQuick();
   songs?.onLive(slide);
   slides?.onLive(slide);
   media?.onLive(slide);
@@ -902,6 +904,47 @@ $('captionList').addEventListener('click', (e) => {
   if (act === 'remove') { captions.splice(i, 1); applySettings({ captions }); renderCaptions(); }
 });
 
+// ---------- quick slides: one-click messages ----------
+
+let quick = state.settings.quickSlides || DEFAULT_QUICK;
+function renderQuick() {
+  $('quickList').innerHTML = quick.map((q, i) => `<button type="button" class="btn ghost small quick-item${state.live.quick === q.id ? ' on' : ''}" data-q="${i}" title="${esc(q.text || q.title)}">${esc(q.title)}</button>`).join('');
+  api.sendQuick?.(quick.map((q) => ({ id: q.id, title: q.title })));
+}
+// The highlighted message follows what is on screen, also when a phone put it up.
+function markQuick() {
+  for (const b of $('quickList').children) b.classList.toggle('on', quick[+b.dataset.q]?.id === state.live.quick);
+}
+$('quickBtn').onclick = () => { $('quickPanel').hidden = !$('quickPanel').hidden; renderQuick(); };
+$('quickList').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-q]');
+  if (b) goLive(quickSlide(quick[+b.dataset.q]));
+});
+$('quickList').addEventListener('contextmenu', (e) => {
+  const b = e.target.closest('[data-q]');
+  if (!b) return;
+  e.preventDefault();
+  const q = quick[+b.dataset.q];
+  quick = quick.filter((x) => x !== q);
+  applySettings({ quickSlides: quick });
+  renderQuick();
+  toast(`Removed “${q.title}”`);
+});
+$('quickForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const title = $('quickTitle').value.trim();
+  if (!title) return;
+  quick = [...quick, { id: `q${Date.now().toString(36)}`, title, text: $('quickText').value.trim() }];
+  applySettings({ quickSlides: quick });
+  $('quickTitle').value = $('quickText').value = '';
+  renderQuick();
+});
+for (const id of ['quickTitle', 'quickText']) $(id).addEventListener('keydown', (e) => e.stopPropagation());
+function showQuick(id) {
+  const q = quick.find((x) => x.id === id);
+  if (q) goLive(quickSlide(q));
+}
+
 // ---------- remote control (Stream Deck, Companion, OSC) ----------
 
 api.on('remote:command', (msg) => {
@@ -922,6 +965,7 @@ api.on('remote:command', (msg) => {
   else if (cmd === 'live') setLiveLink(!state.liveLink);
   else if (cmd === 'play' || cmd === 'pause') media?.remote(cmd);
   else if (cmd === 'fade') media?.fadeMusic();
+  else if (cmd === 'quick') showQuick(msg.ref);
   else if (cmd === 'plan') plan?.next();
   else if (cmd === 'planitem' && Number.isInteger(msg.i)) plan?.start(msg.i);
 });
@@ -1435,6 +1479,7 @@ words = initWordStudy({ api, $, esc, toast, state, goLive, addToQueue, showPane 
 plan = initPlan({ api, $, esc, toast, state, applySettings, goLive, logEntry, showTab, setTimer, songs: () => songs?.list(), decks: () => slides?.list(), media: () => media?.list(), presentMedia: (id) => media?.presentMedia(id), presentSong: (id) => songs?.presentSong(id), presentDeck: (id) => slides?.presentDeck(id) });
 studio = await initStudio({ api, $, esc, toast, state, applySettings, openSettings, makeSlides: (title, notes) => { showTab('slides'); slides?.buildFromNotes(title, notes); } });
 api.sendTimer(state.timer);
+renderQuick();
 maybeCheckForUpdate();
 window.addEventListener('resize', () => {
   renderSlide($('preview'), state.preview || { kind: 'blank' }, state.settings);

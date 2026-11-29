@@ -15,7 +15,7 @@ import os from 'node:os';
 import { BrowserWindow, screen } from 'electron';
 import { outputsFrom } from '../shared/themes.js';
 
-export const COMMANDS = ['next', 'prev', 'clear', 'black', 'logo', 'live', 'show', 'play', 'pause', 'plan', 'planitem', 'fade'];
+export const COMMANDS = ['next', 'prev', 'clear', 'black', 'logo', 'live', 'show', 'play', 'pause', 'plan', 'planitem', 'fade', 'quick'];
 
 /** This computer's addresses on the local network, for phones to connect to. */
 export function lanAddresses() {
@@ -37,7 +37,7 @@ export function publicSettings(s) {
 export function createHub({ ROOT, preload, readSettings, onCommand, onState, mediaDir, getPublished = () => [], onRequest = () => {}, getAttendance = () => null, onAttendance = () => null }) {
   const recent = new Map(); // phone address -> times of its last requests (rate limit)
   // history: what has been on screen today, for members who join late.
-  const state = { slide: { kind: 'blank' }, timer: null, alert: null, history: [], next: null, stageMessage: null, media: null, plan: null };
+  const state = { slide: { kind: 'blank' }, timer: null, alert: null, history: [], next: null, stageMessage: null, media: null, plan: null, quick: null };
   const windows = new Map(); // output id -> BrowserWindow
   let stageWin = null;
   const clients = new Set(); // web outputs listening for updates
@@ -194,7 +194,7 @@ export function createHub({ ROOT, preload, readSettings, onCommand, onState, med
     }
     if (p === '/events') {
       res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
-      const first = { settings: publicSettings(readSettings()), show: state.slide, timer: state.timer, alert: state.alert, next: state.next, stagemsg: state.stageMessage, media: state.media || undefined, plan: state.plan || undefined };
+      const first = { settings: publicSettings(readSettings()), show: state.slide, timer: state.timer, alert: state.alert, next: state.next, stagemsg: state.stageMessage, media: state.media || undefined, plan: state.plan || undefined, quick: state.quick || undefined };
       for (const [type, data] of Object.entries(first)) if (data !== undefined) res.write(`event: ${type}\ndata: ${JSON.stringify(data)}\n\n`);
       clients.add(res);
       report();
@@ -330,6 +330,7 @@ export function createHub({ ROOT, preload, readSettings, onCommand, onState, med
     stageMessage(m) { state.stageMessage = m; send('stagemsg', m); },
     media(m) { state.media = m; send('media', m); },
     plan(p) { state.plan = p; send('plan', p); },
+    quick(q) { state.quick = q; send('quick', q); },
     settingsChanged() { send('settings', publicSettings(readSettings())); },
     openOutput,
     closeOutput,
