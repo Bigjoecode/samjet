@@ -253,3 +253,84 @@ export async function easyWorshipSongs(songsDb, wordsDb) {
     words.close();
   }
 }
+
+// ---------- PowerPoint decks (Slides tab) ----------
+
+const IMAGE_TYPES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', bmp: 'image/bmp', webp: 'image/webp' };
+
+/**
+ * A PowerPoint file -> deck pages with their text and first picture.
+ * Pictures come back as data: URLs; shapes, charts and animations are not kept.
+ */
+export function pptxPages(buf) {
+  const files = unzip(buf);
+  const slides = [...files.keys()]
+    .filter((n) => /^ppt\/slides\/slide\d+\.xml$/.test(n))
+    .sort((a, b) => +a.match(/\d+/)[0] - +b.match(/\d+/)[0]);
+  if (!slides.length) throw new Error('No slides found in this PowerPoint file.');
+  return slides.map((name) => {
+    const xml = files.get(name).toString('utf8');
+    const rels = files.get(name.replace('slides/', 'slides/_rels/') + '.rels')?.toString('utf8') || '';
+    // Text: each shape's paragraphs; the title placeholder comes first.
+    const shapes = xml.split(/<\/p:sp>/).map((sp) => ({
+      title: /<p:ph[^>]*type="(?:title|ctrTitle)"/.test(sp),
+      lines: sp
+        .split(/<\/a:p>/)
+        .map((p) => xmlText([...p.matchAll(/<a:t>([^<]*)<\/a:t>/g)].map((m) => m[1]).join('')).trim())
+        .filter(Boolean),
+    }));
+    const titleShape = shapes.find((s) => s.title && s.lines.length);
+    const lines = shapes.filter((s) => s !== titleShape).flatMap((s) => s.lines);
+    let title = titleShape ? titleShape.lines.join(' ') : '';
+    if (!title && lines.length > 1) title = lines.shift();
+    // The first picture on the slide.
+    let image = '';
+    const embed = xml.match(/<p:pic>[\s\S]*?r:embed="([^"]+)"/)?.[1];
+    if (embed) {
+      const target = rels.match(new RegExp(`Id="${embed}"[^>]*Target="([^"]+)"`))?.[1] || rels.match(new RegExp(`Target="([^"]+)"[^>]*Id="${embed}"`))?.[1];
+      const file = target && path.posix.normalize(path.posix.join('ppt/slides', target));
+      const ext = file?.split('.').pop().toLowerCase();
+      if (file && files.has(file) && IMAGE_TYPES[ext]) image = `data:${IMAGE_TYPES[ext]};base64,${files.get(file).toString('base64')}`;
+    }
+    const layout = image && lines.length <= 2 ? 'image' : !lines.length ? 'title' : 'points';
+    return { layout, title, lines: lines.slice(0, 12), image, notes: '' };
+  });
+}
+
+/** A deck -> PowerPoint file (Buffer). Text pages use the SAM Jet colours. */
+export async function deckToPptx(deck) {
+  const PptxGenJS = require('pptxgenjs');
+  const pptx = new PptxGenJS();
+  pptx.layout = 'LAYOUT_WIDE'; // 13.33 x 7.5 in, 16:9
+  pptx.title = deck.title;
+  const GOLD = 'E2B64A';
+  for (const p of deck.pages) {
+    const slide = pptx.addSlide();
+    slide.background = { color: '0A1A3F' };
+    if (p.notes) slide.addNotes(p.notes);
+    if (p.layout === 'image' && p.image) {
+      slide.background = { color: '000000' };
+      slide.addImage({ data: p.image, x: 0, y: 0, w: 13.33, h: 7.5, sizing: { type: 'contain', w: 13.33, h: 7.5 } });
+      if (p.title) slide.addText(p.title, { x: 0.5, y: 6.5, w: 12.3, h: 0.7, fontSize: 24, color: 'FFFFFF', align: 'center' });
+      continue;
+    }
+    if (p.layout === 'title') {
+      slide.addText(p.title || '', { x: 0.8, y: 2.3, w: 11.7, h: 1.6, fontSize: 48, bold: true, color: 'FFFFFF', align: 'center', fontFace: 'Georgia' });
+      if (p.lines?.length) slide.addText(p.lines.join('\n'), { x: 0.8, y: 4.0, w: 11.7, h: 1.2, fontSize: 24, color: GOLD, align: 'center' });
+      continue;
+    }
+    if (p.layout === 'quote' || p.layout === 'scripture') {
+      slide.addText((p.layout === 'quote' ? `“${p.lines.join(' ')}”` : p.lines.join(' ')) || '', { x: 1, y: 1, w: 11.3, h: 4.6, fontSize: 32, italic: p.layout === 'quote', color: 'FFFFFF', align: 'center', valign: 'middle', fontFace: 'Georgia' });
+      if (p.title) slide.addText(p.title.toUpperCase(), { x: 1, y: 5.9, w: 11.3, h: 0.7, fontSize: 22, bold: true, color: GOLD, align: 'center', charSpacing: 4 });
+      continue;
+    }
+    if (p.title) slide.addText(p.title, { x: 0.8, y: 0.5, w: 11.7, h: 1.1, fontSize: 36, bold: true, color: GOLD, fontFace: 'Georgia' });
+    if (p.lines?.length) {
+      slide.addText(
+        p.lines.map((t) => ({ text: t, options: p.layout === 'points' ? { bullet: true } : {} })),
+        { x: 0.9, y: 1.8, w: 11.6, h: 5.0, fontSize: 28, color: 'FFFFFF', valign: 'top', paraSpaceAfter: 10 }
+      );
+    }
+  }
+  return pptx.write({ outputType: 'nodebuffer' });
+}

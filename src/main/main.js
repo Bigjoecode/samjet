@@ -3,12 +3,13 @@ import { app, BrowserWindow, dialog, ipcMain, screen, session, systemPreferences
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { easyWorshipSongs, findEasyWorship, songFilesIn, songFromFile } from './importers.js';
+import { deckToPptx, easyWorshipSongs, findEasyWorship, pptxPages, songFilesIn, songFromFile } from './importers.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const BIBLE_DIR = path.join(ROOT, 'data/bibles');
 const SETTINGS_FILE = () => path.join(app.getPath('userData'), 'settings.json');
 const SONGS_FILE = () => path.join(app.getPath('userData'), 'songs.json');
+const DECKS_FILE = () => path.join(app.getPath('userData'), 'decks.json');
 
 const DEFAULT_SETTINGS = {
   translation: 'KJV',
@@ -207,6 +208,47 @@ ipcMain.handle('songs:exportUsage', async (_e, csv) => {
   if (res.canceled || !res.filePath) return false;
   fs.writeFileSync(res.filePath, csv);
   return true;
+});
+
+// ---------- slide decks ----------
+
+function saveJson(file, data) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(`${file}.tmp`, JSON.stringify(data));
+  fs.renameSync(`${file}.tmp`, file);
+}
+ipcMain.handle('decks:load', () => {
+  try {
+    return JSON.parse(fs.readFileSync(DECKS_FILE(), 'utf8'));
+  } catch {
+    return { decks: [] };
+  }
+});
+ipcMain.handle('decks:save', (_e, data) => (saveJson(DECKS_FILE(), data), true));
+ipcMain.handle('decks:importPptx', (_e, data) => pptxPages(Buffer.from(data)));
+const safeName = (s) => String(s || 'Deck').replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 80) || 'Deck';
+ipcMain.handle('decks:exportPptx', async (_e, deck) => {
+  const res = await dialog.showSaveDialog(operatorWin, { title: 'Export to PowerPoint', defaultPath: `${safeName(deck.title)}.pptx`, filters: [{ name: 'PowerPoint', extensions: ['pptx'] }] });
+  if (res.canceled || !res.filePath) return false;
+  fs.writeFileSync(res.filePath, await deckToPptx(deck));
+  return true;
+});
+// PDF: lay every page out in a hidden window, then print it to a file.
+ipcMain.handle('decks:exportPdf', async (_e, deck) => {
+  const res = await dialog.showSaveDialog(operatorWin, { title: 'Export to PDF', defaultPath: `${safeName(deck.title)}.pdf`, filters: [{ name: 'PDF', extensions: ['pdf'] }] });
+  if (res.canceled || !res.filePath) return false;
+  const win = new BrowserWindow({ show: false, width: 1280, height: 720, webPreferences: { preload, contextIsolation: true, sandbox: true } });
+  try {
+    await win.loadFile(path.join(ROOT, 'src/renderer/print.html'));
+    const ready = new Promise((resolve) => ipcMain.once('print:ready', resolve));
+    win.webContents.send('print:deck', { deck, settings: { ...readSettings(), theme: 'full' } });
+    await ready;
+    const pdf = await win.webContents.printToPDF({ pageSize: { width: 13.333, height: 7.5 }, printBackground: true, margins: { marginType: 'none' } });
+    fs.writeFileSync(res.filePath, pdf);
+    return true;
+  } finally {
+    win.destroy();
+  }
 });
 
 ipcMain.handle('bibles:list', () => JSON.parse(fs.readFileSync(path.join(BIBLE_DIR, 'index.json'), 'utf8')));

@@ -107,17 +107,72 @@
   </main>
 
   <!-- ===================== Slides & Songs (next rounds) ===================== -->
-  <main class="view placeholder" id="view-slides" hidden>
-    <div class="coming">
-      <h2>Slides</h2>
-      <p>Build decks for announcements, sermon points and offering, then present them page by page.</p>
-      <ul>
-        <li>Make a deck, or import PowerPoint and PDF</li>
-        <li>Click a page to preview, double-click to show it, drag to reorder</li>
-        <li>As the sermon reaches a page, SAM Jet suggests it</li>
-      </ul>
-      <p class="hint">Coming in a later round. Scriptures and the Timer work now.</p>
-    </div>
+  <main class="view slides" id="view-slides" hidden>
+    <section class="panel d-decks">
+      <div class="panel-head">
+        <h2>Your slides</h2>
+        <button id="newDeckBtn" class="btn gold small">+ New deck</button>
+      </div>
+      <input id="deckSearch" type="search" placeholder="Search decks" autocomplete="off" spellcheck="false" />
+      <p class="hint">Double-click a deck to present it. Right-click to rename, duplicate, export or delete.</p>
+      <ol id="decks" class="deck-grid"></ol>
+      <div id="newDeck" class="new-deck" hidden>
+        <h3>Start from your sermon notes</h3>
+        <textarea id="deckNotes" rows="10" spellcheck="false" placeholder="The Captain of Our Salvation&#10;Hebrews 2:10&#10;&#10;1. He leads the way&#10;- He goes before us&#10;- He knows the road ahead&#10;&#10;2. He finishes what he starts&#10;Philippians 1:6&#10;&#10;Response: Follow the Captain"></textarea>
+        <p class="hint">The first line is the title. Headings (<b>1.</b>, <b>Point 2:</b>, <b>#</b>, <b>Response:</b>) start a page, bullets fill it, a Bible reference on its own line becomes a scripture page with the verse, and a line in quotation marks becomes a quote.</p>
+        <div class="btnrow">
+          <button id="buildDeck" class="btn gold">Build deck</button>
+          <button id="blankDeck" class="btn ghost">Blank deck</button>
+          <label class="btn ghost file-btn">Import PowerPoint, PDF or pictures&hellip;<input type="file" id="deckFiles" accept=".pptx,.pdf,image/*" multiple hidden /></label>
+        </div>
+        <p id="deckStatus" class="hint"></p>
+      </div>
+    </section>
+
+    <section class="panel d-pages">
+      <div class="panel-head">
+        <input id="deckTitle" class="deck-title" placeholder="Deck title" maxlength="80" disabled />
+        <button id="presentDeck" class="btn gold small" disabled>&#9654; Present</button>
+        <button id="exportPptx" class="btn ghost small" disabled title="Export to PowerPoint">PowerPoint</button>
+        <button id="exportPdf" class="btn ghost small" disabled title="Export to PDF">PDF</button>
+      </div>
+      <p class="hint">Click a page to preview it, double-click to put it on screen, drag to reorder. <kbd>Space</kbd> next, <kbd>PgUp</kbd> back.</p>
+      <ol id="pages" class="page-grid"></ol>
+      <div id="noDeck" class="empty-state">
+        <p><b>No deck selected</b></p>
+        <p class="hint">Pick a deck, or press <b>+ New deck</b> to build one from your notes.</p>
+      </div>
+    </section>
+
+    <section class="panel d-edit">
+      <div class="panel-head">
+        <h2 id="pageHeading">Page</h2>
+        <button id="addPage" class="btn ghost small" disabled>+ Page</button>
+        <button id="deletePage" class="btn ghost small danger-text" disabled>Delete page</button>
+      </div>
+      <div class="monitor" id="pagePreview"></div>
+      <div id="pageForm" class="page-form" hidden>
+        <label>Layout
+          <select id="pgLayout"></select>
+        </label>
+        <label id="pgTitleLabel">Title <input id="pgTitle" maxlength="140" /></label>
+        <label id="pgLinesLabel">Text <span class="hint-inline">one line per point</span>
+          <textarea id="pgLines" rows="5"></textarea>
+        </label>
+        <div id="pgImageRow" class="btnrow">
+          <label class="btn ghost small file-btn">Choose picture&hellip;<input type="file" id="pgImage" accept="image/*" hidden /></label>
+          <button id="pgImageClear" class="btn ghost small">Remove picture</button>
+        </div>
+        <label>Speaker notes <span class="hint-inline">not shown on screen</span>
+          <textarea id="pgNotes" rows="3"></textarea>
+        </label>
+      </div>
+    </section>
+
+    <section class="panel d-suggest">
+      <div class="panel-head"><h2>As the sermon goes</h2></div>
+      <div id="pageSuggestion" class="page-suggestion"></div>
+    </section>
   </main>
 
   <main class="view songs" id="view-songs" hidden>
@@ -406,6 +461,15 @@
     <button data-ctx="edit">Edit</button>
     <button data-ctx="setlist">Add to setlist</button>
     <button data-ctx="delete" class="danger-text">Delete</button>
+  </div>
+
+  <div id="deckMenu" class="ctx-menu" hidden>
+    <button data-dm="present">Present</button>
+    <button data-dm="rename">Rename</button>
+    <button data-dm="duplicate">Duplicate</button>
+    <button data-dm="pptx">Export to PowerPoint</button>
+    <button data-dm="pdf">Export to PDF</button>
+    <button data-dm="delete" class="danger-text">Delete</button>
   </div>
 
   <div id="toast" class="toast" role="status"></div>

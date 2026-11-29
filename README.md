@@ -29,6 +29,14 @@ SAM Jet listens to the sermon and spots Bible references as the preacher says th
 - **Spoken commands:** "next verse" and "go back a verse" move the verse on screen. "Read that in the Basic English" switches translation (the 7 bundled Bibles; others show a message).
 - **Settings → Clear a verse automatically after** a number of seconds.
 
+## The Slides screen
+
+- **+ New deck:** paste your sermon notes or outline and press **Build deck**. The first line becomes the title page. Headings (`1.`, `Point 2:`, `#`, `Response:`) start a page of points and bullets fill it. A Bible reference on its own line becomes a scripture page with the verse text, and a line in quotation marks becomes a quote. This uses simple rules, not AI. You can also start a blank deck, or import a **PowerPoint** (text and the first picture on each slide), a **PDF** (each page exactly as printed) or **pictures**.
+- **Present:** click a page to preview it, double-click to put it on screen, drag pages to reorder. `Space`/`PgDn` next page, `PgUp` back.
+- **Edit a page:** choose its layout (Title, Points, Announcement, Scripture, Quote, Picture), heading, text, picture and speaker notes. Type a reference on a Scripture page and the verse is looked up.
+- **As the sermon goes:** while listening, SAM Jet suggests the page the preacher has reached, ready to present with one click.
+- **Export** any deck to PowerPoint or PDF. Right-click a deck to rename, duplicate or delete it.
+
 ## The Songs screen
 
 - **Bring your songs in** (press **+ Add songs**): SAM Jet can find EasyWorship 6/7 on this computer and read its whole song library. It also reads PowerPoint (.pptx), Word (.docx), PDF, text, ChordPro, OpenLyrics/OpenLP and ProPresenter 4–6 files, a whole folder at once, or lyrics you paste. Files can also be dropped on the library. Nothing is uploaded, and EasyWorship keeps working as before.

@@ -13,6 +13,14 @@ contextBridge.exposeInMainWorld('samjet', {
   sendTimer: (timer) => ipcRenderer.send('output:timer', timer),
   openStage: (displayId) => ipcRenderer.invoke('stage:open', displayId),
   closeStage: () => ipcRenderer.invoke('stage:close'),
+  decks: {
+    load: () => ipcRenderer.invoke('decks:load'),
+    save: (data) => ipcRenderer.invoke('decks:save', data),
+    importPptx: (data) => ipcRenderer.invoke('decks:importPptx', data),
+    exportPptx: (deck) => ipcRenderer.invoke('decks:exportPptx', deck),
+    exportPdf: (deck) => ipcRenderer.invoke('decks:exportPdf', deck),
+  },
+  printReady: () => ipcRenderer.send('print:ready'),
   songs: {
     load: () => ipcRenderer.invoke('songs:load'),
     save: (data) => ipcRenderer.invoke('songs:save', data),
@@ -24,7 +32,7 @@ contextBridge.exposeInMainWorld('samjet', {
     exportUsage: (csv) => ipcRenderer.invoke('songs:exportUsage', csv),
   },
   on: (channel, fn) => {
-    const allowed = ['output:show', 'output:settings', 'output:timer', 'output:state', 'stage:state', 'displays:changed'];
+    const allowed = ['print:deck', 'output:show', 'output:settings', 'output:timer', 'output:state', 'stage:state', 'displays:changed'];
     if (!allowed.includes(channel)) return;
     ipcRenderer.on(channel, (_e, data) => fn(data));
   },

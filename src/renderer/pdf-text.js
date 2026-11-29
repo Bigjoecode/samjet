@@ -25,3 +25,25 @@ export async function pdfToText(data) {
   if (!lines.length) throw new Error('That PDF has no readable text. It may be a scan: try a photo of it instead.');
   return lines.join('\n');
 }
+
+/** Each PDF page as a picture (JPEG data: URL), for importing a PDF as slides. */
+export async function pdfToImages(data, { width = 1920, onPage = () => {} } = {}) {
+  const doc = await pdfjs.getDocument({ data, isEvalSupported: false }).promise;
+  const out = [];
+  try {
+    for (let n = 1; n <= Math.min(doc.numPages, 200); n++) {
+      onPage(n, doc.numPages);
+      const page = await doc.getPage(n);
+      const base = page.getViewport({ scale: 1 });
+      const viewport = page.getViewport({ scale: width / base.width });
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(viewport.width);
+      canvas.height = Math.round(viewport.height);
+      await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+      out.push(canvas.toDataURL('image/jpeg', 0.85));
+    }
+  } finally {
+    await doc.destroy();
+  }
+  return out;
+}

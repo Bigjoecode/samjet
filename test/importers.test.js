@@ -80,3 +80,25 @@ test('EasyWorship 6/7 databases', async () => {
   assert.equal(out[0].ccli, '1234567');
   assert.deepEqual(parseLyrics(out[0].text).sections.map((x) => x.label), ['Verse 1', 'Chorus']);
 });
+
+test('decks go out to PowerPoint and come back in', async () => {
+  const { deckToPptx, pptxPages } = await import('../src/main/importers.js');
+  const dot = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  const deck = {
+    title: 'Captain',
+    pages: [
+      { layout: 'title', title: 'The Captain of Our Salvation', lines: ['Week 3'] },
+      { layout: 'points', title: 'He leads the way', lines: ['He goes before us', 'He knows the road'], notes: 'Tell the story' },
+      { layout: 'image', title: 'Welcome', lines: [], image: dot },
+    ],
+  };
+  const buf = await deckToPptx(deck);
+  assert.ok(buf.length > 1000);
+  const pages = pptxPages(buf);
+  assert.equal(pages.length, 3);
+  assert.equal(pages[0].title, 'The Captain of Our Salvation');
+  assert.equal(pages[1].title, 'He leads the way');
+  assert.deepEqual(pages[1].lines, ['He goes before us', 'He knows the road']);
+  assert.equal(pages[2].layout, 'image');
+  assert.match(pages[2].image, /^data:image\/png;base64,/);
+});

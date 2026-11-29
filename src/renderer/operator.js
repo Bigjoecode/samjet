@@ -5,6 +5,7 @@ import { suggestExcerpts } from '../shared/excerpts.js';
 import { renderSlide } from './slide.js';
 import { Transcriber } from './transcriber.js';
 import { initSongs } from './songs-view.js';
+import { initSlides } from './slides-view.js';
 import { renderTimer } from './timer-view.js';
 import { DEFAULT_LOOK, adjust, newTimer, nextPart, parseRunOrder, pause, resume, startPart, stop, timerView } from '../shared/timer.js';
 
@@ -44,6 +45,7 @@ state.look = { ...DEFAULT_LOOK, ...state.settings.timerLook };
 state.timer = newTimer(state.settings.runOrder || []);
 
 let songs = null; // the Songs tab, set up once the page has loaded
+let slides = null; // the Slides tab
 
 // ---------- tabs ----------
 
@@ -54,6 +56,7 @@ function showTab(name) {
 document.querySelectorAll('.tab').forEach((tab) => tab.addEventListener('click', () => showTab(tab.dataset.view)));
 const onScriptures = () => !$('view-scriptures').hidden;
 const onSongs = () => !$('view-songs').hidden;
+const onSlides = () => !$('view-slides').hidden;
 
 // ---------- Bible ----------
 
@@ -288,11 +291,13 @@ function goLive(slide, { quiet = false } = {}) {
   markChapter();
   renderHistory();
   const verse = slide.kind === 'verse';
-  $('prevBtn').disabled = $('nextBtn').disabled = !(verse || slide.kind === 'lyrics');
+  const steps = { lyrics: 'Slide', page: 'Page' }[slide.kind];
+  $('prevBtn').disabled = $('nextBtn').disabled = !(verse || steps);
   $('prevChapterBtn').disabled = $('nextChapterBtn').disabled = !verse;
-  $('prevBtn').textContent = slide.kind === 'lyrics' ? '‹ Slide' : '‹ Verse';
-  $('nextBtn').textContent = slide.kind === 'lyrics' ? 'Slide ›' : 'Verse ›';
+  $('prevBtn').textContent = `‹ ${steps || 'Verse'}`;
+  $('nextBtn').textContent = `${steps || 'Verse'} ›`;
   songs?.onLive(slide);
+  slides?.onLive(slide);
   $('blackBtn').classList.toggle('on', slide.kind === 'black');
   // Clear scripture automatically after the time set in Settings.
   clearTimeout(autoClearTimer);
@@ -330,6 +335,7 @@ $('nextChapterBtn').onclick = () => stepChapter(1);
 
 function step(delta) {
   if (state.live.kind === 'lyrics') return songs?.step(delta);
+  if (state.live.kind === 'page') return slides?.step(delta);
   if (state.live.kind !== 'verse') return;
   const next = stepPassage(state.bible, state.live, delta);
   if (next) goLive(next);
@@ -437,6 +443,7 @@ function handleSpeech({ text, isFinal }) {
     findQuotes(text);
     runVoiceCommands(text);
     songs?.onSpeech(text);
+    slides?.onSpeech(text);
   }
   transcriptEl.scrollTop = transcriptEl.scrollHeight;
 }
@@ -965,6 +972,7 @@ document.addEventListener('keydown', (e) => {
   if (k === 'c' || k === 'escape') return clearScreen();
   if (k === 'b') return toggleBlack();
   if (onSongs()) return songs?.handleKey(k, e);
+  if (onSlides()) return slides?.handleKey(k, e);
   if (!onScriptures()) return;
   if (k === '/') { e.preventDefault(); $('search').focus(); $('search').select(); }
   else if (k === ' ' || k === 'enter') { e.preventDefault(); goLive(state.preview); }
@@ -1003,6 +1011,7 @@ goLive({ kind: 'blank' });
 await Promise.all([initBibles(), refreshDisplays()]);
 setMode('ref');
 songs = await initSongs({ api, $, esc, toast, state, goLive, showTab });
+slides = await initSlides({ api, $, esc, toast, state, goLive, showTab });
 api.sendTimer(state.timer);
 window.addEventListener('resize', () => {
   renderSlide($('preview'), state.preview || { kind: 'blank' }, state.settings);

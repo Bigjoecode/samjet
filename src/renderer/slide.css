@@ -157,3 +157,25 @@
   font-family: system-ui, 'Segoe UI', sans-serif; font-size: 2.2cqh; color: rgba(255, 255, 255, 0.6); letter-spacing: 0.04em;
 }
 .theme-lower-third .slide-notice, .theme-green .slide-notice { text-align: left; margin-top: 0.8cqh; font-size: 1.9cqh; }
+
+/* ---------- deck pages ---------- */
+.slide.page-picture { background: #000 !important; }
+.page { inset: 7cqh 7cqw 7cqh !important; }
+.theme-full .page::before { display: none; }
+.page-image { position: absolute; inset: -7cqh -7cqw; width: calc(100% + 14cqw); height: calc(100% + 14cqh); object-fit: contain; }
+.page-caption {
+  position: absolute; left: 0; right: 0; bottom: -3cqh; text-align: center;
+  font-family: system-ui, 'Segoe UI', sans-serif; font-size: 3.6cqh; text-shadow: 0 0.3cqh 1.4cqh rgba(0, 0, 0, 0.8);
+}
+.page-title-wrap { display: contents; }
+.page-title .page-title, .page-title { }
+.page.page-title { justify-content: center; align-items: center; text-align: center; }
+.page.page-title > .page-title { flex: 1; min-height: 0; overflow: hidden; display: flex; align-items: center; justify-content: center; font-weight: 700; line-height: 1.12; text-wrap: balance; }
+.page-sub { margin-top: 3cqh; color: var(--gold); font-family: system-ui, 'Segoe UI', sans-serif; font-size: 3.6cqh; letter-spacing: 0.12em; text-transform: uppercase; }
+.page-heading { flex: none; color: var(--gold); font-weight: 700; font-size: 7cqh; line-height: 1.15; margin-bottom: 3cqh; }
+.page-body { flex: 1; min-height: 0; overflow: hidden; margin: 0; padding: 0 0 0 1.1em; line-height: 1.35; text-shadow: 0 0.3cqh 1.2cqh rgba(0, 0, 0, 0.5); }
+.page-body li { margin-bottom: 0.45em; }
+.page-body li::marker { color: var(--gold); }
+div.page-body { padding: 0; }
+.page-body p { margin: 0 0 0.45em; }
+.theme-lower-third .page, .theme-green .page { inset: auto 4cqw 4cqh !important; }
