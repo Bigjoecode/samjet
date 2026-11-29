@@ -70,7 +70,7 @@ export async function initSongs(ctx) {
         ? list
             .map((s) => `<li data-id="${s.id}" class="${s.id === S.selectedId ? 'selected' : ''}">
               <div class="item-row"><span class="item-ref">${esc(s.title)}</span>${s.draft ? '<span class="badge draft">Draft</span>' : ''}${S.setlist.includes(s.id) ? '<span class="badge">Setlist</span>' : ''}</div>
-              <div class="song-author">${esc([s.author, s.ccli && `CCLI ${s.ccli}`].filter(Boolean).join(' · ') || `${s.sections.length} parts`)}</div>
+              <div class="song-author">${esc([s.number && `Hymn ${s.number}`, s.author, s.ccli && `CCLI ${s.ccli}`].filter(Boolean).join(' · ') || `${s.sections.length} parts`)}</div>
             </li>`)
             .join('')
         : `<li class="empty">${S.list === 'setlist' ? 'The setlist is empty. Right-click a song and choose Add to setlist.' : S.list === 'drafts' ? 'No drafts. Imported songs wait here until you save them.' : 'No songs match.'}</li>`);
@@ -437,6 +437,7 @@ export async function initSongs(ctx) {
     $('sdTitle').value = song?.title || '';
     $('sdAuthor').value = song?.author || '';
     $('sdCcli').value = song?.ccli || '';
+    $('sdNumber').value = song?.number || '';
     $('sdCopyright').value = song?.copyright || '';
     $('sdLyrics').value = song ? songToText(song) : '';
     $('sdSecondLang').value = song?.second?.lang || '';
@@ -465,7 +466,7 @@ export async function initSongs(ctx) {
     const title = $('sdTitle').value.trim();
     if (!title || !sections.length) return toast('A song needs a title and some lyrics');
     const secondText = $('sdSecond').value.trim();
-    const fields = { title, author: $('sdAuthor').value.trim(), ccli: $('sdCcli').value.trim(), copyright: $('sdCopyright').value.trim(), sections, order, draft: false,
+    const fields = { title, number: $('sdNumber').value.trim().replace(/^0+(?=\d)/, ''), author: $('sdAuthor').value.trim(), ccli: $('sdCcli').value.trim(), copyright: $('sdCopyright').value.trim(), sections, order, draft: false,
       second: secondText ? { lang: $('sdSecondLang').value.trim() || 'Second language', text: secondText } : null, showSecond: $('sdShowSecond').checked };
     if (editing) Object.assign(editing, fields);
     else S.songs.push((editing = { id: newSongId(), source: 'Typed', ...fields }));
@@ -631,5 +632,13 @@ export async function initSongs(ctx) {
     peekNext: () => { const n = S.live?.slides[S.live.index + 1]; return n ? { label: `${n.title} · ${n.label}`, text: n.lines.join('\n'), lines: n.lines, chords: n.chords } : null; },
     presentSong: (id) => { if (byId(id)) { select(id); present(0); } },
     copySetlist,
+    // "Hymn number 123": select that song so it is ready to show.
+    readyNumber(n) {
+      const s = S.songs.find((x) => !x.draft && String(x.number || '') === String(n));
+      if (!s) return null;
+      ctx.showTab('songs');
+      select(s.id);
+      return s;
+    },
   };
 }

@@ -40,7 +40,7 @@ export function initPlan(ctx) {
     $('planNextBtn').textContent = next ? `Next: ${label(next)} ›` : 'End of the plan';
     $('planNextBtn').disabled = !next;
     // The phone remote shows the plan and can start any item.
-    api.sendPlan?.({ current, items: plan.map((it) => ({ label: label(it), type: TYPES[it.type], minutes: it.minutes || 0 })) });
+    api.sendPlan?.({ current, items: plan.map((it) => ({ label: label(it), type: TYPES[it.type], kind: it.type, minutes: it.minutes || 0 })) });
   }
 
   // Fills the "add" form for the chosen type.

@@ -61,6 +61,7 @@ The first time SAM Jet opens, a **Getting started** checklist shows the steps be
 ## Phones: members follow along, media team remote
 
 - Turn on **Outputs → Allow other computers on the church network**, then look under **Outputs → Phones**.
+- **Members** see the **order of service** from the plan as it goes (reminders stay private), the live words when shared, and the scripture.
 - **Members** scan the QR code (press **Show this QR on screen** to put it on the projector) and see each verse on their phone as it goes up, earlier verses from today, and the sermon notes you **Publish to members** from the Content Studio. No app to install; phones must be on the same Wi-Fi as this computer.
 - **Media team remote**: Next, Back, Clear, Black, Logo, Live on/off, and "show John 3:16" from a phone. It shows what is on screen and what comes next, can put a typed message on screen (e.g. a car blocking the gate), has **Play/Pause** while a video is up and **Fade music**, and lists the **service plan**: tap any item to start it, or press **Next in plan**. It asks for the PIN shown under Phones (**New PIN** changes it). Remote control from other devices always needs the PIN; from this computer (OBS, Companion) it doesn't.
 
@@ -139,6 +140,7 @@ Give each sermon a title. **Search every sermon** finds words across all the tra
 
 - **Bring your songs in** (press **+ Add songs**): SAM Jet can find EasyWorship 6/7 on this computer and read its whole song library. It also reads CCLI **SongSelect** downloads (.usr and the lyrics .txt, keeping the CCLI number, writers and copyright out of the words), **OpenSong** songs (with their chords and key), PowerPoint (.pptx), Word (.docx), PDF, text, ChordPro, OpenLyrics/OpenLP and ProPresenter 4–7 files, a whole folder at once, or lyrics you paste. Files can also be dropped on the library. Nothing is uploaded, and EasyWorship keeps working as before.
 - **Drafts:** imported songs arrive as drafts so you can check the words before saving them to the library (one at a time, or **Save all drafts**).
+- **Hymn numbers:** give a song its number in your hymnal (song editor → *Hymn number*); the library shows *Hymn 123*, typing the number in the search finds it, and when the preacher says "hymn number 123" during live listening, that hymn is selected in Songs, ready to show with `Space`.
 - **Library:** search by title, author, CCLI number, or switch to **Lyrics** and type any line you remember. Double-click or `Enter` to present. Right-click to edit, add to the setlist or delete.
 - **Slides:** click a slide to present it. List or Grid view. Each part of the song is split into slides of up to 4 lines (change it in Settings).
 - **Keys:** `Space` / `PgDn` next slide, `PgUp` back, `1`–`9` that verse, `P` chorus, `O` bridge.

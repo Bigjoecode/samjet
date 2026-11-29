@@ -68,6 +68,18 @@ events.addEventListener('show', (e) => {
 });
 setInterval(load, 60000); // pick up newly published notes
 
+// ---------- order of service (from the service plan; reminders stay private) ----------
+
+// How each part is described to members (the media team's wording is for the desk).
+const MEMBER_KIND = { song: 'Song', scripture: 'Scripture reading', deck: '', media: '', part: '' };
+let order = { current: -1, items: [] };
+function drawOrder() {
+  const items = order.items.map((it, i) => ({ ...it, i })).filter((it) => it.kind !== 'note');
+  $('tabOrder').hidden = !items.length;
+  $('orderList').innerHTML = items.map((it, n) => `<li class="${it.i === order.current ? 'now' : it.i < order.current ? 'done' : ''}"><span class="n">${n + 1}</span><div><b>${esc(it.label)}</b><small>${[it.i === order.current ? 'Now' : MEMBER_KIND[it.kind] || '', it.minutes ? `${it.minutes} min` : ''].filter(Boolean).join(' · ')}</small></div></li>`).join('');
+}
+events.addEventListener('plan', (e) => { order = JSON.parse(e.data) || { current: -1, items: [] }; drawOrder(); });
+
 // ---------- live words (and their translation) ----------
 
 let liveWords = [];
@@ -102,7 +114,7 @@ events.addEventListener('words', (e) => {
 });
 
 function tab(name) {
-  for (const [t, sec] of [['tabVerses', 'verses'], ['tabWords', 'words'], ['tabNotes', 'notes'], ['tabAsk', 'ask']]) {
+  for (const [t, sec] of [['tabVerses', 'verses'], ['tabOrder', 'order'], ['tabWords', 'words'], ['tabNotes', 'notes'], ['tabAsk', 'ask']]) {
     $(t).classList.toggle('on', sec === name);
     $(sec).hidden = sec !== name;
   }
@@ -111,6 +123,7 @@ function tab(name) {
 $('tabVerses').onclick = () => tab('verses');
 $('tabNotes').onclick = () => tab('notes');
 $('tabWords').onclick = () => { tab('words'); drawWords(); };
+$('tabOrder').onclick = () => { tab('order'); drawOrder(); };
 $('tabAsk').onclick = () => tab('ask');
 $('askForm').addEventListener('submit', async (e) => {
   e.preventDefault();

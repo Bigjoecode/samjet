@@ -54,3 +54,11 @@ test('naming a Nigerian-language Bible switches to it', () => {
   assert.deepEqual(ids('in the Igbo bible it says'), ['IBO']);
   assert.deepEqual(ids('read that in Hausa.'), ['HAU']);
 });
+
+test('a hymn number said aloud', () => {
+  assert.deepEqual(voiceCommands('Let us all rise and sing hymn number 123.'), [{ type: 'hymn', number: '123' }]);
+  assert.deepEqual(voiceCommands('Turn to hymn 45 in your hymnal'), [{ type: 'hymn', number: '45' }]);
+  assert.deepEqual(voiceCommands('we will sing song number 007'), [{ type: 'hymn', number: '7' }]);
+  assert.deepEqual(voiceCommands('this hymn has meant so much to me'), []);
+  assert.deepEqual(voiceCommands('in 1990 we sang this song'), []);
+});
