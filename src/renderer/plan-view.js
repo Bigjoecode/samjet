@@ -1,0 +1,111 @@
+// Service plan: Sunday's order of service built once (songs, scriptures, decks,
+// other parts and reminders, each with a length), then run with one button.
+// Starting an item puts it on screen and starts the Timer for that part.
+import { findReferences, formatReference } from '../shared/reference-parser.js';
+import { getPassage } from '../shared/bible.js';
+import { newTimer, startPart } from '../shared/timer.js';
+
+const TYPES = { song: 'Song', scripture: 'Scripture', deck: 'Slides', part: 'Part (timer only)', note: 'Reminder (not shown)' };
+
+export function initPlan(ctx) {
+  const { api, $, esc, toast, state } = ctx;
+  let plan = state.settings.plan || [];
+  let current = -1;
+  const newId = () => `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+
+  const save = () => ctx.applySettings({ plan });
+  const label = (it) => {
+    if (it.type === 'song') return ctx.songs()?.find((s) => s.id === it.ref)?.title || 'Song (removed)';
+    if (it.type === 'deck') return ctx.decks()?.find((d) => d.id === it.ref)?.title || 'Deck (removed)';
+    return it.title || it.ref || TYPES[it.type];
+  };
+
+  function render() {
+    $('planList').innerHTML = plan.length
+      ? plan.map((it, i) => `<li data-i="${i}" class="${i === current ? 'current' : ''}">
+          <span class="sl-num">${i + 1}</span>
+          <div class="plan-item"><b>${esc(label(it))}</b><small>${TYPES[it.type]}${it.minutes ? ` · ${it.minutes} min` : ''}${it.note ? ` · ${esc(it.note)}` : ''}</small></div>
+          <button type="button" class="icon-btn" data-p="go" title="Start this item">&#9654;</button>
+          <button type="button" class="icon-btn" data-p="up" title="Move up">&uarr;</button>
+          <button type="button" class="icon-btn" data-p="down" title="Move down">&darr;</button>
+          <button type="button" class="icon-btn" data-p="remove" title="Remove">&times;</button></li>`).join('')
+      : '<li class="empty">No plan yet. Add Sunday’s items below in order: songs, scriptures, slides, and parts like the offering or announcements.</li>';
+    $('planNextBtn').hidden = !plan.length;
+    const next = plan[current + 1];
+    $('planNextBtn').textContent = next ? `Next: ${label(next)} ›` : 'End of the plan';
+    $('planNextBtn').disabled = !next;
+  }
+
+  // Fills the "add" form for the chosen type.
+  function renderAddForm() {
+    const type = $('planType').value;
+    let field = '';
+    if (type === 'song') field = `<select id="planRef">${(ctx.songs() || []).filter((s) => !s.draft).sort((a, b) => a.title.localeCompare(b.title)).map((s) => `<option value="${s.id}">${esc(s.title)}</option>`).join('')}</select>`;
+    else if (type === 'deck') field = `<select id="planRef">${(ctx.decks() || []).map((d) => `<option value="${d.id}">${esc(d.title)}</option>`).join('')}</select>`;
+    else if (type === 'scripture') field = '<input id="planRef" placeholder="John 3:16, ps 23" />';
+    else field = `<input id="planRef" placeholder="${type === 'note' ? 'e.g. Call ushers forward' : 'e.g. Offering, Announcements'}" />`;
+    $('planRefBox').innerHTML = field;
+    $('planRef').addEventListener('keydown', (e) => e.stopPropagation());
+  }
+
+  $('planType').onchange = renderAddForm;
+  $('planAdd').onclick = () => {
+    const type = $('planType').value;
+    const value = $('planRef')?.value.trim();
+    if (!value) return toast(type === 'song' ? 'Add songs to the library first' : type === 'deck' ? 'Make a deck first' : 'Type what this item is');
+    if (type === 'scripture' && !findReferences(value, { mode: 'search', counts: state.counts })[0]) return toast('That is not a reference SAM Jet recognises, e.g. John 3:16');
+    const minutes = Math.max(0, Math.round(+$('planMinutes').value || 0));
+    const it = { id: newId(), type, minutes };
+    if (type === 'song' || type === 'deck') it.ref = value;
+    else if (type === 'scripture') { it.ref = value; it.title = formatReference(findReferences(value, { mode: 'search', counts: state.counts })[0]); }
+    else it.title = value;
+    plan.push(it);
+    save();
+    render();
+    $('planRef').value = '';
+  };
+
+  function start(i) {
+    const it = plan[i];
+    if (!it) return;
+    current = i;
+    if (it.minutes) ctx.setTimer(startPart(newTimer([{ name: label(it), seconds: it.minutes * 60 }]), 0, Date.now()));
+    if (it.type === 'song') { ctx.showTab('songs'); ctx.presentSong(it.ref); }
+    else if (it.type === 'deck') { ctx.showTab('slides'); ctx.presentDeck(it.ref); }
+    else if (it.type === 'scripture') {
+      const ref = findReferences(it.ref, { mode: 'search', counts: state.counts })[0];
+      const p = ref && getPassage(state.bible, ref.verseStart ? ref : { ...ref, verseStart: 1, verseEnd: 1 });
+      if (p) { ctx.showTab('scriptures'); ctx.goLive(p); }
+    } else if (it.type === 'part') ctx.goLive({ kind: 'blank' });
+    if (it.type === 'note') toast(`Reminder: ${it.title}`);
+    else toast(`Now: ${label(it)}`);
+    render();
+  }
+
+  $('planList').addEventListener('click', (e) => {
+    const act = e.target.closest('[data-p]')?.dataset.p;
+    const li = e.target.closest('li[data-i]');
+    if (!act || !li) return;
+    const i = +li.dataset.i;
+    if (act === 'go') return start(i);
+    if (act === 'remove') { plan.splice(i, 1); if (current >= i) current--; }
+    if (act === 'up' && i > 0) [plan[i - 1], plan[i]] = [plan[i], plan[i - 1]];
+    if (act === 'down' && i < plan.length - 1) [plan[i + 1], plan[i]] = [plan[i], plan[i + 1]];
+    save();
+    render();
+  });
+  $('planNextBtn').onclick = () => start(current + 1);
+  $('planClear').onclick = () => {
+    if ($('planClear').textContent !== 'Click again to clear') { $('planClear').textContent = 'Click again to clear'; return; }
+    $('planClear').textContent = 'Clear plan';
+    plan = [];
+    current = -1;
+    save();
+    render();
+  };
+  $('planRestart').onclick = () => { current = -1; render(); toast('The plan starts again from the top'); };
+  $('planBtn').onclick = () => { renderAddForm(); render(); $('planDialog').showModal(); };
+
+  render();
+  return { start, next: () => start(current + 1) };
+}

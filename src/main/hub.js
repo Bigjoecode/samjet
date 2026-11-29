@@ -34,7 +34,8 @@ export function publicSettings(s) {
   return { theme: s.theme, themes: s.themes || [], outputs: outputsFrom(s), fontScale: s.fontScale, timerLook: s.timerLook || {} };
 }
 
-export function createHub({ ROOT, preload, readSettings, onCommand, onState, mediaDir, getPublished = () => [] }) {
+export function createHub({ ROOT, preload, readSettings, onCommand, onState, mediaDir, getPublished = () => [], onRequest = () => {} }) {
+  const recent = new Map(); // phone address -> times of its last requests (rate limit)
   // history: what has been on screen today, for members who join late.
   const state = { slide: { kind: 'blank' }, timer: null, alert: null, history: [] };
   const windows = new Map(); // output id -> BrowserWindow
@@ -203,6 +204,28 @@ export function createHub({ ROOT, preload, readSettings, onCommand, onState, med
     if (p === '/live/today') {
       const s = readSettings();
       return json(res, 200, { church: s.churchName || '', history: state.history, notes: getPublished() });
+    }
+    // Prayer requests, questions and testimonies from members' phones.
+    if (p === '/live/request' && req.method === 'POST') {
+      const who = req.socket.remoteAddress || '?';
+      const times = (recent.get(who) || []).filter((t) => Date.now() - t < 60000);
+      if (times.length >= 5) return json(res, 429, { error: 'Please wait a minute before sending another.' });
+      let body = '';
+      req.on('data', (c) => { body += c; if (body.length > 8000) req.destroy(); });
+      req.on('end', () => {
+        try {
+          const d = JSON.parse(body);
+          const text = String(d.text || '').trim().slice(0, 1000);
+          if (text.length < 3) return json(res, 400, { error: 'Please write a little more.' });
+          times.push(Date.now());
+          recent.set(who, times);
+          onRequest({ kind: ['prayer', 'question', 'testimony'].includes(d.kind) ? d.kind : 'prayer', name: String(d.name || '').trim().slice(0, 60), text, at: Date.now() });
+          json(res, 200, { ok: true });
+        } catch {
+          json(res, 400, { error: 'That could not be read.' });
+        }
+      });
+      return;
     }
     // Phone remote for the media team (asks for the PIN).
     if (p === '/remote' || p === '/remote/') { res.writeHead(302, { Location: '/r/remote.html' }); return res.end(); }

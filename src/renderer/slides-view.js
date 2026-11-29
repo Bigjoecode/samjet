@@ -91,7 +91,7 @@ export async function initSlides(ctx) {
     const d = deck();
     $('noDeck').hidden = !!d;
     $('pages').hidden = !d;
-    for (const id of ['deckTitle', 'presentDeck', 'exportPptx', 'exportPdf', 'addPage']) $(id).disabled = !d;
+    for (const id of ['deckTitle', 'presentDeck', 'loopDeck', 'exportPptx', 'exportPdf', 'addPage']) $(id).disabled = !d;
     $('deckTitle').value = d ? d.title : '';
     if (!d) { $('pages').innerHTML = ''; return; }
     $('pages').innerHTML = d.pages.map((p, i) => `<li data-i="${i}" draggable="true"><span class="num">${i + 1}</span><div class="thumb"></div></li>`).join('');
@@ -256,6 +256,8 @@ export async function initSlides(ctx) {
     if (d?.pages[i]) ctx.goLive(slideFor(d, i));
   }
   function onLive(slide) {
+    // Anything else going on screen ends the loop, so it never fights the operator.
+    if (loop && !(slide.kind === 'page' && slide.deckId === loop.deckId && slide.pageId === loop.expect)) stopLoop('Loop stopped: something else went on screen');
     D.live = slide.kind === 'page' ? { deckId: slide.deckId, index: slide.index, pageId: slide.pageId } : null;
     if (D.live && D.suggestion?.index === D.live.index) { D.suggestion = null; renderSuggestion(); }
     markPages();
@@ -280,6 +282,59 @@ export async function initSlides(ctx) {
     return false;
   }
   $('presentDeck').onclick = () => present(0);
+
+  // ---------- pre-service loop ----------
+
+  let loop = null; // { deckId, index, timer, expect }
+  function nextLoopPage() {
+    const d = deck(loop.deckId);
+    if (!d?.pages.length) return stopLoop();
+    loop.index = (loop.index + 1) % d.pages.length;
+    loop.expect = d.pages[loop.index].id;
+    present(loop.index, d);
+  }
+  function startLoop(e) {
+    e?.preventDefault();
+    const d = deck();
+    if (!d?.pages.length) return;
+    stopLoop(null);
+    const secs = Math.max(3, Math.min(300, +$('loopSecs').value || 10));
+    loop = { deckId: d.id, index: -1, timer: setInterval(() => loop && nextLoopPage(), secs * 1000) };
+    nextLoopPage();
+    let countdown = '';
+    if ($('loopCountdown').checked && $('loopAt').value) {
+      const [h, m] = $('loopAt').value.split(':').map(Number);
+      const at = new Date();
+      at.setHours(h, m, 0, 0);
+      const seconds = Math.round((at - Date.now()) / 1000);
+      if (seconds > 0) {
+        ctx.startCountdown(seconds, 'Service starts in', () => { stopLoop(null); toast('It’s service time. The loop has stopped.'); });
+        countdown = ` Counting down to ${$('loopAt').value}.`;
+      } else toast('That time has already passed today, so there is no countdown.');
+    }
+    $('loopPanel').hidden = true;
+    $('loopDeck').textContent = '■ Stop loop';
+    toast(`Looping ${d.title}, ${secs} seconds a page.${countdown}`);
+  }
+  function stopLoop(message = 'Loop stopped') {
+    if (!loop) return;
+    clearInterval(loop.timer);
+    loop = null;
+    ctx.stopCountdown();
+    $('loopDeck').innerHTML = '&#10227; Loop';
+    if (message) toast(message);
+  }
+  $('loopDeck').onclick = () => {
+    if (loop) return stopLoop();
+    // Suggest the next half hour as service time.
+    const t = new Date(Date.now() + 15 * 60000);
+    t.setMinutes(t.getMinutes() < 30 ? 30 : 60, 0, 0);
+    if (!$('loopAt').value) $('loopAt').value = t.toTimeString().slice(0, 5);
+    $('loopPanel').hidden = !$('loopPanel').hidden;
+  };
+  $('loopPanel').addEventListener('submit', startLoop);
+  $('loopCancel').onclick = () => ($('loopPanel').hidden = true);
+  for (const id of ['loopSecs', 'loopAt']) $(id).addEventListener('keydown', (e) => e.stopPropagation());
 
   // ---------- suggestions as the sermon goes ----------
 
@@ -462,5 +517,5 @@ export async function initSlides(ctx) {
     toast(`Built ${pages.length} slides from the sermon note`);
   }
 
-  return { onLive, onSpeech, handleKey, step, buildFromNotes, refresh: () => { renderDecks(); renderPages(); renderEditor(); } };
+  return { list: () => D.decks, presentDeck: (id) => { if (deck(id)) { selectDeck(id); present(0); } }, onLive, onSpeech, handleKey, step, buildFromNotes, refresh: () => { renderDecks(); renderPages(); renderEditor(); } };
 }

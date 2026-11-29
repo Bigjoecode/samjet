@@ -35,6 +35,9 @@
     .actions { display: flex; gap: 8px; margin-top: 10px; }
     .actions button { font: inherit; font-size: 14px; padding: 6px 12px; border-radius: 10px; border: 1px solid var(--line); background: transparent; color: var(--text); }
     [hidden] { display: none !important; }
+    #askForm label { display: flex; flex-direction: column; gap: 4px; margin: 10px 0; font-weight: 600; font-size: 15px; }
+    #askForm input, #askForm select, #askForm textarea { font: inherit; font-weight: 400; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--text); }
+    .send { font: inherit; font-weight: 700; width: 100%; padding: 12px; border-radius: 12px; border: 0; background: var(--text); color: var(--bg); }
   </style>
 </head>
 <body>
@@ -45,6 +48,7 @@
   <nav>
     <button id="tabVerses" class="on">Scripture</button>
     <button id="tabNotes">Sermon notes</button>
+    <button id="tabAsk">Prayer &amp; questions</button>
   </nav>
   <main>
     <section id="verses">
@@ -52,6 +56,18 @@
       <div id="earlier"></div>
     </section>
     <section id="notes" hidden></section>
+    <section id="ask" hidden>
+      <form id="askForm" class="card">
+        <p style="margin-top:0">Send a prayer request, a question for the pastor, or a testimony. Only the church team sees it.</p>
+        <label>What is it?
+          <select id="askKind"><option value="prayer">Prayer request</option><option value="question">Question for the pastor</option><option value="testimony">Testimony</option></select>
+        </label>
+        <label>Your name <span class="time">(optional)</span><input id="askName" maxlength="60" autocomplete="name" /></label>
+        <label>Message<textarea id="askText" rows="5" maxlength="1000" required></textarea></label>
+        <button class="send">Send</button>
+        <p id="askMsg" class="time"></p>
+      </form>
+    </section>
   </main>
   <script type="module" src="members.js"></script>
 </body>

@@ -68,8 +68,32 @@ events.addEventListener('show', (e) => {
 });
 setInterval(load, 60000); // pick up newly published notes
 
-$('tabVerses').onclick = () => { $('tabVerses').classList.add('on'); $('tabNotes').classList.remove('on'); $('verses').hidden = false; $('notes').hidden = true; };
-$('tabNotes').onclick = () => { $('tabNotes').classList.add('on'); $('tabVerses').classList.remove('on'); $('notes').hidden = false; $('verses').hidden = true; load(); };
+function tab(name) {
+  for (const [t, sec] of [['tabVerses', 'verses'], ['tabNotes', 'notes'], ['tabAsk', 'ask']]) {
+    $(t).classList.toggle('on', sec === name);
+    $(sec).hidden = sec !== name;
+  }
+  if (name === 'notes') load();
+}
+$('tabVerses').onclick = () => tab('verses');
+$('tabNotes').onclick = () => tab('notes');
+$('tabAsk').onclick = () => tab('ask');
+$('askForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const btn = e.target.querySelector('button');
+  btn.disabled = true;
+  try {
+    const res = await fetch('/live/request', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: $('askKind').value, name: $('askName').value, text: $('askText').value }) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Could not send.');
+    $('askText').value = '';
+    $('askMsg').textContent = 'Sent. Thank you. The church team will see it.';
+  } catch (err) {
+    $('askMsg').textContent = err.message;
+  } finally {
+    btn.disabled = false;
+  }
+});
 document.addEventListener('click', async (e) => {
   const share = e.target.closest('[data-share]')?.dataset.share;
   if (share) { const [ref, text] = share.split('|'); navigator.share?.({ title: ref, text: `${text} (${ref})` }).catch(() => {}); return; }

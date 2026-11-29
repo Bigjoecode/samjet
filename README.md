@@ -38,6 +38,13 @@ SAM Jet listens to the sermon and spots Bible references as the preacher says th
 - **Remote control:** a Stream Deck, Bitfocus Companion or lighting desk can press `next`, `prev`, `clear`, `black`, `logo` and `live`. Over HTTP use `GET` or `POST http://localhost:4316/api/control/next` (status at `/api/status`); over OSC send `/samjet/next` and so on to UDP port 8000 (turn OSC on under Outputs). Only allow network access on a network you trust.
 - **Not yet:** NDI output. Use the OBS Browser Source above for now.
 
+## Sunday tools
+
+- **Service plan** (Plan in the top bar): list Sunday's order once (songs, scriptures, slide decks, parts like the offering or announcements, and reminders), each with a length. On Sunday the **Next** button under On screen, or the `N` key, starts each item: it goes on screen and the Timer starts for its length.
+- **Pre-service loop** (Slides → open a deck → **Loop**): the pages play by themselves every few seconds, with an optional **countdown to the service** on the Timer. The loop stops when anything else goes on screen or when the countdown reaches zero.
+- **Sermon recording** (Settings): while SAM Jet listens, it also records the sermon audio to *Documents › SAM Jet recordings* (Opus/WebM, about 30 MB an hour), saved piece by piece so a crash loses only seconds.
+- **Inbox**: prayer requests, questions for the pastor and testimonies sent from the members' phone page arrive here (with a count on the button). They stay on this computer. Each phone can send up to five a minute.
+
 ## Phones: members follow along, media team remote
 
 - Turn on **Outputs → Allow other computers on the church network**, then look under **Outputs → Phones**.
@@ -80,7 +87,7 @@ SAM Jet listens to the sermon and spots Bible references as the preacher says th
 
 ## The Songs screen
 
-- **Bring your songs in** (press **+ Add songs**): SAM Jet can find EasyWorship 6/7 on this computer and read its whole song library. It also reads PowerPoint (.pptx), Word (.docx), PDF, text, ChordPro, OpenLyrics/OpenLP and ProPresenter 4–6 files, a whole folder at once, or lyrics you paste. Files can also be dropped on the library. Nothing is uploaded, and EasyWorship keeps working as before.
+- **Bring your songs in** (press **+ Add songs**): SAM Jet can find EasyWorship 6/7 on this computer and read its whole song library. It also reads PowerPoint (.pptx), Word (.docx), PDF, text, ChordPro, OpenLyrics/OpenLP and ProPresenter 4–7 files, a whole folder at once, or lyrics you paste. Files can also be dropped on the library. Nothing is uploaded, and EasyWorship keeps working as before.
 - **Drafts:** imported songs arrive as drafts so you can check the words before saving them to the library (one at a time, or **Save all drafts**).
 - **Library:** search by title, author, CCLI number, or switch to **Lyrics** and type any line you remember. Double-click or `Enter` to present. Right-click to edit, add to the setlist or delete.
 - **Slides:** click a slide to present it. List or Grid view. Each part of the song is split into slides of up to 4 lines (change it in Settings).

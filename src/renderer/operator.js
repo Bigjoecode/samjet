@@ -10,6 +10,7 @@ import { initOutputs } from './outputs-view.js';
 import { initDesigner } from './theme-designer.js';
 import { initWordStudy } from './word-study.js';
 import { initStudio } from './studio-view.js';
+import { initPlan } from './plan-view.js';
 import { findTheme } from '../shared/themes.js';
 import { renderTimer } from './timer-view.js';
 import { DEFAULT_LOOK, adjust, newTimer, nextPart, parseRunOrder, pause, resume, startPart, stop, timerView } from '../shared/timer.js';
@@ -54,6 +55,7 @@ let songs = null; // the Songs tab, set up once the page has loaded
 let slides = null; // the Slides tab
 let words = null; // the Word study tab
 let studio = null; // Content Studio
+let plan = null; // Service plan
 
 // ---------- tabs ----------
 
@@ -645,7 +647,7 @@ $('testForm').addEventListener('submit', (e) => {
 
 function setListenStatus(status, detail) {
   if (status === 'listening') studio?.startSession();
-  if (status === 'stopped') studio?.endSession();
+  if (status === 'stopped') { studio?.endSession(); stopRecording(); }
   const el = $('listenStatus');
   el.className = `status ${status}`;
   el.textContent = detail || { connecting: 'Connecting…', listening: 'Listening', stopped: 'Not listening', error: 'Error' }[status];
@@ -676,12 +678,86 @@ $('listenBtn').onclick = async () => {
   });
   try {
     await state.transcriber.start();
+    if (state.settings.recordSermon) startRecording(state.transcriber.stream);
   } catch (err) {
     setListenStatus('error', err.message);
   }
 };
 
+// Sermon audio, recorded from the same microphone or mixer feed SAM Jet listens to.
+let recorder = null;
+async function startRecording(stream) {
+  if (!stream || recorder) return;
+  try {
+    const { id, file } = await api.recording.start();
+    const r = new MediaRecorder(stream, { mimeType: 'audio/webm;codecs=opus', audioBitsPerSecond: 64000 });
+    recorder = { r, id, file };
+    r.ondataavailable = async (e) => { if (e.data.size) await api.recording.chunk(id, await e.data.arrayBuffer()); };
+    r.onstop = async () => {
+      // Give the last piece of audio time to arrive before closing the file.
+      setTimeout(async () => {
+        const done = await api.recording.stop(id);
+        if (done) toast(`Sermon recording saved (${Math.round(done.bytes / 1048576)} MB)`);
+      }, 500);
+    };
+    r.start(5000);
+    toast('Recording the sermon audio');
+    $('listenStatus').title = `Recording to ${file}`;
+  } catch (err) {
+    toast(`Could not record: ${err.message}`);
+    recorder = null;
+  }
+}
+function stopRecording() {
+  if (!recorder) return;
+  if (recorder.r.state !== 'inactive') recorder.r.stop();
+  recorder = null;
+}
+
 $('listenBtn2').onclick = () => $('listenBtn').onclick();
+
+// ---------- inbox: prayer requests and questions from phones ----------
+
+let inbox = await api.requests.load();
+const KIND = { prayer: 'Prayer request', question: 'Question', testimony: 'Testimony' };
+function renderInbox() {
+  const open = inbox.filter((r) => !r.done).length;
+  $('inboxCount').hidden = !open;
+  $('inboxCount').textContent = open > 99 ? '99+' : open;
+  if (!$('inbox').open) return;
+  const f = $('inboxFilter').value;
+  const list = inbox.filter((r) => (f === 'open' ? !r.done : f === 'all' ? true : r.kind === f));
+  $('inboxList').innerHTML = list.length
+    ? list.map((r) => `<li data-id="${r.id}" class="${r.done ? 'done' : ''}"><div class="item-row"><span class="badge ${r.kind}">${KIND[r.kind]}</span><span class="item-ref">${esc(r.name || 'No name given')}</span><span class="badge">${new Date(r.at).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })}</span></div>
+        <p class="msg">${esc(r.text)}</p><div class="item-actions"><button type="button" class="btn ghost" data-r="done">${r.done ? 'Not done' : 'Done'}</button><button type="button" class="btn ghost danger-text" data-r="delete">Delete</button></div></li>`).join('')
+    : '<li class="empty">Nothing here.</li>';
+}
+api.on('requests:new', async (r) => {
+  inbox = await api.requests.load();
+  renderInbox();
+  toast(`New ${KIND[r.kind].toLowerCase()}${r.name ? ` from ${r.name}` : ''}`);
+});
+$('inboxBtn').onclick = () => { $('inbox').showModal(); renderInbox(); };
+$('inboxFilter').onchange = renderInbox;
+$('inboxList').addEventListener('click', (e) => {
+  const act = e.target.closest('[data-r]')?.dataset.r;
+  const r = inbox.find((x) => x.id === e.target.closest('li[data-id]')?.dataset.id);
+  if (!act || !r) return;
+  if (act === 'done') r.done = !r.done;
+  if (act === 'delete') {
+    if (e.target.textContent !== 'Click again to delete') { e.target.textContent = 'Click again to delete'; return; }
+    inbox = inbox.filter((x) => x !== r);
+  }
+  api.requests.save(inbox);
+  renderInbox();
+});
+$('inboxCopy').onclick = async () => {
+  const f = $('inboxFilter').value;
+  const list = inbox.filter((r) => (f === 'open' ? !r.done : f === 'all' ? true : r.kind === f));
+  await navigator.clipboard.writeText(list.map((r) => `${KIND[r.kind]}${r.name ? ` from ${r.name}` : ''} (${new Date(r.at).toLocaleString()}):\n${r.text}`).join('\n\n'));
+  toast(`Copied ${list.length}`);
+};
+renderInbox();
 
 // ---------- remote control (Stream Deck, Companion, OSC) ----------
 
@@ -722,6 +798,7 @@ async function openSettings() {
   $('secondTranslation').innerHTML = '<option value="">None</option>' + state.translations.map((t) => `<option value="${t.id}">${t.id} · ${esc(t.name)}</option>`).join('');
   $('secondTranslation').value = state.settings.secondTranslation || '';
   $('anthropicKey').value = state.settings.anthropicKey || '';
+  $('recordSermon').checked = !!state.settings.recordSermon;
   $('ccliLicence').value = state.settings.ccliLicence || '';
   $('lyricLines').value = state.settings.lyricLines || 4;
   $('settings').showModal();
@@ -731,6 +808,7 @@ async function openSettings() {
 }
 $('settingsBtn').onclick = openSettings;
 $('exportUsage').onclick = () => songs?.exportUsage();
+$('openRecordings').onclick = () => api.recording.folder();
 
 // Backups. Restoring asks for a second click after showing what the file holds, then restarts SAM Jet.
 const describe = (b) => `${b.songs} songs, ${b.decks} decks, ${b.themes} themes, ${b.transcripts} transcripts and ${b.contents} studio pieces`;
@@ -754,6 +832,7 @@ $('settings').addEventListener('close', () => {
     deepgramKey: $('dgKey').value.trim(),
     anthropicKey: $('anthropicKey').value.trim(),
     secondTranslation: $('secondTranslation').value,
+    recordSermon: $('recordSermon').checked,
     micDeviceId: $('micInput').value,
     autoThreshold: Math.max(50, Math.min(100, +$('threshold').value || 90)),
     autoClear: Math.max(0, Math.min(600, Math.round(+$('autoClear').value || 0))),
@@ -1014,6 +1093,7 @@ document.addEventListener('keydown', (e) => {
   if (k === 't') return openTimer();
   if (k === 'c' || k === 'escape') return clearScreen();
   if (k === 'b') return toggleBlack();
+  if (k === 'n' && !$('planNextBtn').hidden && !$('planNextBtn').disabled) return plan?.next();
   if (onSongs()) return songs?.handleKey(k, e);
   if (onSlides()) return slides?.handleKey(k, e);
   if (!onScriptures()) return;
@@ -1054,10 +1134,24 @@ goLive({ kind: 'blank' });
 await initBibles();
 setMode('ref');
 songs = await initSongs({ api, $, esc, toast, state, goLive, showTab });
-slides = await initSlides({ api, $, esc, toast, state, goLive, showTab });
+// A countdown on the Timer (used by the pre-service loop). The run order comes back afterwards.
+let countdownEnd = null;
+function startCountdown(seconds, name, onEnd) {
+  clearTimeout(countdownEnd);
+  setTimer(startPart(newTimer([{ name, seconds }]), 0, Date.now()));
+  countdownEnd = setTimeout(() => { stopCountdown(); onEnd?.(); }, seconds * 1000);
+}
+function stopCountdown() {
+  if (!countdownEnd) return;
+  clearTimeout(countdownEnd);
+  countdownEnd = null;
+  setTimer(newTimer(state.settings.runOrder || []));
+}
+slides = await initSlides({ api, $, esc, toast, state, goLive, showTab, startCountdown, stopCountdown });
 await initOutputs({ api, $, esc, toast, state, applySettings, onStageState, goLive });
 initDesigner({ api, $, esc, toast, state, applySettings });
 words = initWordStudy({ api, $, esc, toast, state, goLive, addToQueue, showPane });
+plan = initPlan({ api, $, esc, toast, state, applySettings, goLive, showTab, setTimer, songs: () => songs?.list(), decks: () => slides?.list(), presentSong: (id) => songs?.presentSong(id), presentDeck: (id) => slides?.presentDeck(id) });
 studio = await initStudio({ api, $, esc, toast, state, applySettings, openSettings, makeSlides: (title, notes) => { showTab('slides'); slides?.buildFromNotes(title, notes); } });
 api.sendTimer(state.timer);
 window.addEventListener('resize', () => {

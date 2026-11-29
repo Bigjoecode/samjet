@@ -1,5 +1,5 @@
 // SAM Jet main process: windows, displays, settings and Bible files.
-import { app, BrowserWindow, dialog, ipcMain, net, protocol, screen, session, systemPreferences } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, net, protocol, screen, session, shell, systemPreferences } from 'electron';
 import crypto from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import fs from 'node:fs';
@@ -63,6 +63,12 @@ const hub = createHub({
   readSettings,
   onCommand: (cmd, data) => operatorWin?.webContents.send('remote:command', { cmd, ...data }),
   // Sermon notes published from the Content Studio, for the members' page.
+  onRequest: (r) => {
+    const list = readRequests();
+    list.unshift({ id: crypto.randomUUID(), ...r, done: false });
+    saveJson(REQUESTS_FILE(), list.slice(0, 2000));
+    operatorWin?.webContents.send('requests:new', r);
+  },
   getPublished: () => {
     try {
       return JSON.parse(fs.readFileSync(path.join(app.getPath('userData'), 'studio.json'), 'utf8')).contents.filter((c) => c.published).map((c) => ({ title: c.title, kind: c.kind, body: c.body, at: c.publishedAt || c.createdAt }));
@@ -259,6 +265,47 @@ ipcMain.handle('interlinear:load', (_e, book) => {
   if (!Number.isInteger(book) || book < 0 || book > 65) throw new Error('Bad book');
   return JSON.parse(fs.readFileSync(path.join(ROOT, 'data/interlinear', `${book}.json`), 'utf8'));
 });
+// ---------- prayer requests and questions from phones ----------
+
+const REQUESTS_FILE = () => path.join(app.getPath('userData'), 'requests.json');
+function readRequests() {
+  try { return JSON.parse(fs.readFileSync(REQUESTS_FILE(), 'utf8')); } catch { return []; }
+}
+ipcMain.handle('requests:load', () => readRequests());
+ipcMain.handle('requests:save', (_e, list) => (saveJson(REQUESTS_FILE(), list), true));
+
+// ---------- sermon recordings ----------
+
+// Audio arrives in pieces every few seconds and is written straight to disk,
+// so a crash mid-sermon loses at most the last few seconds.
+const RECORDINGS_DIR = () => path.join(app.getPath('documents'), 'SAM Jet recordings');
+const recordings = new Map(); // id -> { stream, file }
+ipcMain.handle('rec:start', () => {
+  fs.mkdirSync(RECORDINGS_DIR(), { recursive: true });
+  const d = new Date();
+  const two = (n) => String(n).padStart(2, '0');
+  const stamp = `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}.${two(d.getMinutes())}`; // local time
+  const file = path.join(RECORDINGS_DIR(), `Sermon ${stamp}.webm`);
+  const id = crypto.randomUUID();
+  recordings.set(id, { stream: fs.createWriteStream(file), file });
+  return { id, file };
+});
+ipcMain.handle('rec:chunk', (_e, id, data) => {
+  const r = recordings.get(id);
+  if (r) r.stream.write(Buffer.from(data));
+});
+ipcMain.handle('rec:stop', (_e, id) => new Promise((resolve) => {
+  const r = recordings.get(id);
+  if (!r) return resolve(null);
+  recordings.delete(id);
+  r.stream.end(() => resolve({ file: r.file, bytes: fs.statSync(r.file).size }));
+}));
+ipcMain.handle('rec:folder', () => {
+  fs.mkdirSync(RECORDINGS_DIR(), { recursive: true });
+  return shell.openPath(RECORDINGS_DIR());
+});
+app.on('before-quit', () => { for (const r of recordings.values()) r.stream.end(); });
+
 // ---------- backups ----------
 
 ipcMain.handle('backup:save', async (_e, { includeKeys }) => {
