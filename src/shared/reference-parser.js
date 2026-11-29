@@ -111,7 +111,7 @@ function refRegex(alternation) {
       `(?:` +
         `\\s*[:.]\\s*${NUM}` + // John 3:16
         `|\\s*,?\\s*(?:verses?|vv?\\.?|vs\\.?)\\s*${NUM}` + // John 3 verse 16
-        `|\\s+${NUM}(?![\\d:])` + // John 3 16 (spoken numbers)
+        `|(?:\\s*,\\s*|\\s+)${NUM}(?![\\d:])` + // John 3 16 (spoken numbers), or "John 3, 16" as Deepgram writes it
       `)?` +
       RANGE +
       `(?![a-z])`,
