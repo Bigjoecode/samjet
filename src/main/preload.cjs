@@ -39,6 +39,10 @@ contextBridge.exposeInMainWorld('samjet', {
   captureSlide: (slide, save) => ipcRenderer.invoke('capture:slide', { slide, save }),
   saveAttendance: (d) => ipcRenderer.invoke('ushers:save', d),
   openUpdate: (url) => ipcRenderer.invoke('update:open', url),
+  updateMode: () => ipcRenderer.invoke('update:mode'),
+  loadHelp: () => ipcRenderer.invoke('help:load'),
+  installUpdate: () => ipcRenderer.invoke('update:install'),
+  restartToUpdate: () => ipcRenderer.invoke('update:restart'),
   library: {
     load: () => ipcRenderer.invoke('library:load'),
     recording: (name, show = false) => ipcRenderer.invoke('library:recording', { name, show }),
@@ -103,7 +107,7 @@ contextBridge.exposeInMainWorld('samjet', {
     exportUsage: (csv) => ipcRenderer.invoke('songs:exportUsage', csv),
   },
   on: (channel, fn) => {
-    const allowed = ['output:words', 'requests:changed', 'ushers:update', 'output:media', 'output:next', 'output:stagemsg', 'requests:new', 'studio:chunk', 'print:deck', 'remote:command', 'output:alert', 'output:show', 'output:settings', 'output:timer', 'output:state', 'stage:state', 'displays:changed'];
+    const allowed = ['update:progress', 'output:words', 'requests:changed', 'ushers:update', 'output:media', 'output:next', 'output:stagemsg', 'requests:new', 'studio:chunk', 'print:deck', 'remote:command', 'output:alert', 'output:show', 'output:settings', 'output:timer', 'output:state', 'stage:state', 'displays:changed'];
     if (!allowed.includes(channel)) return;
     ipcRenderer.on(channel, (_e, data) => fn(data));
   },

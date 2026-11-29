@@ -1,6 +1,6 @@
 {
   "name": "sam-jet",
-  "version": "0.2.0",
+  "version": "0.10.0",
   "description": "SAM Jet - live scripture presentation for SGMI",
   "main": "src/main/main.js",
   "scripts": {
@@ -25,6 +25,7 @@
       "data/**",
       "assets/**",
       "package.json",
+      "README.md",
       "!**/*.map",
       "!node_modules/pdfjs-dist/legacy/**",
       "!node_modules/pdfjs-dist/web/**",
@@ -44,21 +45,39 @@
       "icon": "assets/icon.png"
     },
     "mac": {
-      "target": [{ "target": "dmg", "arch": ["arm64", "x64"] }],
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
       "icon": "assets/icon.png",
       "category": "public.app-category.productivity",
       "extendInfo": {
         "NSMicrophoneUsageDescription": "SAM Jet listens to the sermon to find Bible verses."
-      }
+      },
+      "artifactName": "SAM-Jet-${version}-${arch}.${ext}"
     },
     "nsis": {
       "oneClick": false,
-      "allowToChangeInstallationDirectory": true
-    }
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "SAM-Jet-Setup-${version}.${ext}"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "Bigjoecode",
+        "repo": "samjet"
+      }
+    ]
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
     "@tesseract.js-data/eng": "^1.0.0",
+    "electron-updater": "^6.3.9",
     "pdfjs-dist": "^4.10.38",
     "pptxgenjs": "^3.12.0",
     "qrcode": "^1.5.4",
