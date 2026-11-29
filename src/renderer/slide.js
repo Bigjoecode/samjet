@@ -1,12 +1,14 @@
 // Draws one slide into a container. Used by the projector output and by the
 // operator's preview and live monitors, so they always look the same.
-import { FONTS, findTheme } from '../shared/themes.js';
+import { FONTS, findTheme, themeLayout } from '../shared/themes.js';
+import { renderCanvas } from './canvas-slide.js';
 
 /** Applies a theme's colours, font, background and layout to a slide container. */
 export function applyTheme(container, look) {
   container.classList.remove('theme-full', 'theme-lower-third', 'theme-green', 'at-top', 'no-box', 'no-shadow', 'align-left', 'see-through');
-  container.classList.add('slide', look.layout === 'full' ? 'theme-full' : 'theme-lower-third');
-  if (look.layout === 'top') container.classList.add('at-top');
+  const layout = themeLayout(look);
+  container.classList.add('slide', layout === 'full' ? 'theme-full' : 'theme-lower-third');
+  if (layout === 'top') container.classList.add('at-top');
   if (!look.box) container.classList.add('no-box');
   if (!look.shadow) container.classList.add('no-shadow');
   if (look.align === 'left') container.classList.add('align-left');
@@ -37,6 +39,12 @@ export function renderSlide(container, slide, settings = {}) {
 
   if (slide.kind === 'page') {
     renderPage(container, slide, settings);
+    return;
+  }
+
+  // Scripture, lyrics and excerpts are laid out by the theme's canvas elements.
+  if (slide.kind === 'verse' || slide.kind === 'lyrics' || slide.kind === 'text' || slide.kind === 'sample') {
+    renderCanvas(container, slide, look, { scale: settings.fontScale || 1, designing: settings.designing });
     return;
   }
 

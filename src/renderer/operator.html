@@ -23,7 +23,7 @@
     </div>
     <div class="tools">
       <button id="outputsBtn" class="tool" title="Screens, livestream and remote control"><span class="tool-icon">&#9634;</span>Outputs</button>
-      <button id="themesBtn" class="tool" title="How the words look on each screen"><span class="tool-icon">&#9998;</span>Themes</button>
+      <button id="themesBtn" class="tool" title="Theme Designer: how the words look on each screen"><span class="tool-icon">&#9998;</span>Themes</button>
       <button id="alertsBtn" class="tool" title="Show a message on every screen"><span class="tool-icon">&#9888;</span>Alerts</button>
       <button id="timerBtn" class="tool" title="Timer (T)"><span class="tool-icon">&#9201;</span>Timer</button>
       <button id="settingsBtn" class="tool" title="Settings"><span class="tool-icon">&#9881;</span>Settings</button>
@@ -326,56 +326,67 @@
     </form>
   </dialog>
 
-  <dialog id="themesDialog" class="wide">
-    <form method="dialog" class="settings">
-      <div class="dialog-head"><h2>Themes</h2><button value="close" class="icon-btn" title="Close">&times;</button></div>
-      <div class="themes-layout">
-        <section>
-          <ol id="themeList" class="list theme-list"></ol>
-          <div class="btnrow">
-            <button type="button" id="themeCopy" class="btn ghost small">Make a copy</button>
-            <button type="button" id="themeDelete" class="btn ghost small danger-text">Delete</button>
+  <dialog id="designer" class="designer">
+    <div class="dz-top">
+      <h2 class="dz-title">Theme Designer</h2>
+      <span id="dzState" class="hint-inline"></span>
+      <div class="spacer"></div>
+      <button type="button" id="dzSave" class="btn gold" disabled>Save changes</button>
+      <button type="button" id="dzClose" class="btn ghost">&times; Close</button>
+    </div>
+    <div class="dz-body">
+      <aside class="dz-left">
+        <div class="btnrow">
+          <button type="button" id="dzNew" class="btn ghost small">+ New</button>
+          <button type="button" id="dzImport" class="btn ghost small">Import</button>
+          <button type="button" id="dzExport" class="btn ghost small">Export</button>
+          <input type="file" id="dzImportFile" accept=".json,application/json" hidden />
+        </div>
+        <h3 id="dzCount">All themes</h3>
+        <input id="dzSearch" type="search" placeholder="Search themes" autocomplete="off" />
+        <p class="hint">Pick a theme to edit it. Right-click to set it on an output, duplicate, export or delete it.</p>
+        <ol id="dzThemes" class="dz-themes"></ol>
+      </aside>
+      <main class="dz-center">
+        <div class="dz-toolbar">
+          <button type="button" class="dz-tool" id="dzUndo" title="Undo (Ctrl+Z)">&#8630;</button>
+          <button type="button" class="dz-tool" id="dzRedo" title="Redo (Ctrl+Y)">&#8631;</button>
+          <span class="dz-sep"></span>
+          <button type="button" class="dz-tool" data-add="text" title="Add text">T</button>
+          <button type="button" class="dz-tool" data-add="scripture" title="Add the scripture / lyrics box">&#182;</button>
+          <button type="button" class="dz-tool" data-add="reference" title="Add the reference">Ref</button>
+          <button type="button" class="dz-tool" data-add="shape" title="Add a shape">&#9632;</button>
+          <button type="button" class="dz-tool" data-add="image" title="Add a picture">&#9635;</button>
+          <button type="button" class="dz-tool" data-add="qr" title="Add a QR code">QR</button>
+          <span class="dz-sep"></span>
+          <button type="button" class="dz-tool" id="dzForward" title="Bring forward">&#8679;</button>
+          <button type="button" class="dz-tool" id="dzBackward" title="Send backward">&#8681;</button>
+          <button type="button" class="dz-tool" id="dzDuplicate" title="Duplicate (Ctrl+D)">&#10697;</button>
+          <button type="button" class="dz-tool danger-text" id="dzDelete" title="Delete (Del)">&#128465;</button>
+          <span class="dz-sep"></span>
+          <select id="dzSample" title="Preview with">
+            <option value="verse">Scripture</option>
+            <option value="long">Long passage</option>
+            <option value="lyrics">Lyrics</option>
+            <option value="excerpt">Excerpt</option>
+          </select>
+        </div>
+        <div id="dzLocked" class="dz-locked" hidden>This is a built-in theme. <button type="button" id="dzCopyLocked" class="btn gold small">Duplicate to edit</button></div>
+        <div class="dz-stage">
+          <div class="dz-frame" id="dzFrame">
+            <div class="dz-canvas" id="dzCanvas"></div>
+            <div class="dz-overlay" id="dzOverlay"></div>
           </div>
-        </section>
-        <section>
-          <div class="monitor" id="themePreview"></div>
-          <div class="btnrow theme-samples">
-            <button type="button" class="btn ghost small active" data-sample="verse">Scripture</button>
-            <button type="button" class="btn ghost small" data-sample="lyrics">Lyrics</button>
-            <button type="button" class="btn ghost small" data-sample="page">Slide</button>
-          </div>
-          <p id="themeLocked" class="hint">Built-in themes can't be changed. Press <b>Make a copy</b> to make your own.</p>
-          <div class="theme-form" id="themeForm">
-            <label>Name <input id="thName" maxlength="40" /></label>
-            <label>Words sit
-              <select id="thLayout"><option value="full">Full screen</option><option value="lower-third">Lower third</option><option value="top">Top third</option></select>
-            </label>
-            <label>Background
-              <select id="thBg"><option value="gradient">Gradient</option><option value="color">Solid colour</option><option value="image">Picture</option><option value="transparent">Transparent (for OBS)</option></select>
-            </label>
-            <div class="swatches" id="thBgColours">
-              <label>Colour <input id="thBgColor" type="color" /></label>
-              <label id="thBgColor2Label">Fades to <input id="thBgColor2" type="color" /></label>
-              <label class="btn ghost small file-btn" id="thBgImageLabel">Choose picture&hellip;<input type="file" id="thBgImage" accept="image/*" hidden /></label>
-            </div>
-            <label>Font
-              <select id="thFont"><option value="serif">Serif (Georgia)</option><option value="sans">Clean (Segoe UI)</option><option value="condensed">Condensed</option><option value="rounded">Rounded</option></select>
-            </label>
-            <div class="swatches">
-              <label>Words <input id="thText" type="color" /></label>
-              <label>References and headings <input id="thAccent" type="color" /></label>
-            </div>
-            <label>Text size <input id="thScale" type="range" min="0.6" max="1.6" step="0.05" /></label>
-            <div class="theme-toggles">
-              <label class="toggle"><input type="checkbox" id="thLeft" /> <span>Line up on the left</span></label>
-              <label class="toggle"><input type="checkbox" id="thShadow" /> <span>Shadow behind words</span></label>
-              <label class="toggle"><input type="checkbox" id="thBox" /> <span>Dark box behind lower-third words</span></label>
-            </div>
-          </div>
-        </section>
-      </div>
-    </form>
+        </div>
+        <p class="hint dz-help">Click to select. Drag to move, pull a corner to resize (Shift keeps the shape). Double-click text to edit it. <kbd>Del</kbd> removes, arrow keys nudge (<kbd>Shift</kbd> for 10).</p>
+        <input type="file" id="dzImageFile" accept="image/*" hidden />
+      </main>
+      <aside class="dz-right" id="dzProps"></aside>
+    </div>
   </dialog>
+
+  <div id="themeMenu" class="ctx-menu" hidden></div>
+
 
   <dialog id="alertsDialog">
     <form method="dialog" class="settings">

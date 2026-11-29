@@ -37,3 +37,31 @@ test('each output shows only what it is for', () => {
   assert.equal(slideForOutput({ shows: 'timer' }, verse).kind, 'blank');
   assert.equal(slideForOutput({ shows: 'lyrics' }, { kind: 'black' }).kind, 'black');
 });
+
+import { elementsFromLayout, themeElements, themeLayout, normalizeElement } from '../src/shared/themes.js';
+
+test('simple themes become canvas elements', () => {
+  const full = findTheme([], 'full');
+  assert.deepEqual(themeElements(full).map((e) => e.type), ['scripture', 'reference']);
+  const lower = findTheme([], 'lower-third');
+  assert.deepEqual(themeElements(lower).map((e) => e.type), ['shape', 'shape', 'scripture', 'reference']);
+  assert.equal(themeLayout(lower), 'lower-third');
+  assert.equal(themeLayout(full), 'full');
+  assert.ok(elementsFromLayout({ ...lower, layout: 'top' }).find((e) => e.type === 'scripture').y < 200);
+});
+
+test('canvas elements are cleaned up', () => {
+  const e = normalizeElement({ type: 'nonsense', x: 'a', w: 99999, style: { weight: 650, size: 1000, color: 'blue', shadow: { on: false } } });
+  assert.equal(e.type, 'text');
+  assert.equal(e.x, 0);
+  assert.equal(e.w, 3840);
+  assert.equal(e.style.weight, 400);
+  assert.equal(e.style.size, 400);
+  assert.equal(e.style.color, '#ffffff');
+  assert.equal(e.style.shadow.on, false);
+  assert.equal(normalizeElement({ style: {} }).style.size, 'auto');
+  // A custom theme keeps its own elements.
+  const custom = { elements: [{ id: 'a', type: 'scripture', x: 0, y: 0, w: 1920, h: 300 }] };
+  assert.equal(themeElements(custom).length, 1);
+  assert.equal(themeLayout(custom), 'top');
+});

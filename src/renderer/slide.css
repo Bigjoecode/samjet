@@ -207,3 +207,11 @@ div.page-body { padding: 0; }
 .alert-text { text-align: center; white-space: normal; }
 .alert-scroll .alert-text { display: inline-flex; gap: 12cqw; white-space: nowrap; text-align: left; animation: alert-scroll 18s linear infinite; padding-left: 100%; }
 @keyframes alert-scroll { from { transform: translateX(0); } to { transform: translateX(-100%); } }
+
+/* ---------- canvas themes ---------- */
+.cv-layer { position: absolute; inset: 0; }
+.cv-el { position: absolute; box-sizing: border-box; overflow: visible; }
+.cv-el img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.cv-text { width: 100%; height: 100%; display: flex; flex-direction: column; overflow: hidden; text-wrap: balance; }
+.cv-text sup { color: var(--gold); font-size: 0.55em; margin-right: 0.2em; font-family: system-ui, 'Segoe UI', sans-serif; font-weight: 700; }
+.cv-placeholder { opacity: 0.45; font-style: italic; }

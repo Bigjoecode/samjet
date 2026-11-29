@@ -24,6 +24,8 @@ contextBridge.exposeInMainWorld('samjet', {
     exportPdf: (deck) => ipcRenderer.invoke('decks:exportPdf', deck),
   },
   printReady: () => ipcRenderer.send('print:ready'),
+  makeQr: (text) => ipcRenderer.invoke('qr:make', text),
+  exportTheme: (theme) => ipcRenderer.invoke('themes:export', theme),
   songs: {
     load: () => ipcRenderer.invoke('songs:load'),
     save: (data) => ipcRenderer.invoke('songs:save', data),

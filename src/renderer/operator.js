@@ -7,6 +7,7 @@ import { Transcriber } from './transcriber.js';
 import { initSongs } from './songs-view.js';
 import { initSlides } from './slides-view.js';
 import { initOutputs } from './outputs-view.js';
+import { initDesigner } from './theme-designer.js';
 import { findTheme } from '../shared/themes.js';
 import { renderTimer } from './timer-view.js';
 import { DEFAULT_LOOK, adjust, newTimer, nextPart, parseRunOrder, pause, resume, startPart, stop, timerView } from '../shared/timer.js';
@@ -997,6 +998,7 @@ setMode('ref');
 songs = await initSongs({ api, $, esc, toast, state, goLive, showTab });
 slides = await initSlides({ api, $, esc, toast, state, goLive, showTab });
 await initOutputs({ api, $, esc, toast, state, applySettings, onStageState });
+initDesigner({ api, $, esc, toast, state, applySettings });
 api.sendTimer(state.timer);
 window.addEventListener('resize', () => {
   renderSlide($('preview'), state.preview || { kind: 'blank' }, state.settings);

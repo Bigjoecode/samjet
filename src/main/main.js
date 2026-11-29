@@ -3,6 +3,7 @@ import { app, BrowserWindow, dialog, ipcMain, screen, session, systemPreferences
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
 import { createHub } from './hub.js';
 import { deckToPptx, easyWorshipSongs, findEasyWorship, pptxPages, songFilesIn, songFromFile } from './importers.js';
 
@@ -185,6 +186,19 @@ ipcMain.handle('decks:exportPdf', async (_e, deck) => {
   } finally {
     win.destroy();
   }
+});
+
+// ---------- Theme Designer ----------
+
+ipcMain.handle('qr:make', async (_e, text) => {
+  const QRCode = createRequire(import.meta.url)('qrcode');
+  return QRCode.toDataURL(String(text).slice(0, 1000), { margin: 1, width: 800, errorCorrectionLevel: 'M' });
+});
+ipcMain.handle('themes:export', async (_e, theme) => {
+  const res = await dialog.showSaveDialog(operatorWin, { title: 'Export theme', defaultPath: `${safeName(theme.name)}.samjet-theme.json`, filters: [{ name: 'SAM Jet theme', extensions: ['json'] }] });
+  if (res.canceled || !res.filePath) return false;
+  fs.writeFileSync(res.filePath, JSON.stringify({ samjetTheme: 1, theme }, null, 2));
+  return true;
 });
 
 ipcMain.handle('bibles:list', () => JSON.parse(fs.readFileSync(path.join(BIBLE_DIR, 'index.json'), 'utf8')));
