@@ -88,6 +88,15 @@ events.addEventListener('plan', (e) => {
   $('planNext').hidden = !items.length || p.current >= items.length - 1;
   $('plan').innerHTML = items.map((it, i) => `<li><button type="button" data-i="${i}" class="${i === p.current ? 'current' : ''}"><span class="n">${i + 1}</span>${esc(it.label)}<small>${esc(it.type)}${it.minutes ? ` · ${it.minutes} min` : ''}</small></button></li>`).join('');
 });
+events.addEventListener('quick', (e) => {
+  const list = JSON.parse(e.data) || [];
+  $('quickBox').hidden = !list.length;
+  $('quick').innerHTML = list.map((q) => `<button type="button" data-id="${esc(q.id)}">${esc(q.title)}</button>`).join('');
+});
+$('quick').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-id]');
+  if (b) send(`quick?ref=${encodeURIComponent(b.dataset.id)}`);
+});
 $('plan').addEventListener('click', (e) => {
   const b = e.target.closest('button[data-i]');
   if (b) send(`planitem?i=${b.dataset.i}`);

@@ -580,6 +580,7 @@ ipcMain.handle('media:forget', (_e, name) => {
 });
 ipcMain.on('output:media', (_e, ctl) => hub.media(ctl));
 ipcMain.on('output:plan', (_e, p) => hub.plan(p));
+ipcMain.on('output:quick', (_e, q) => hub.quick(Array.isArray(q) ? q.slice(0, 40) : null));
 
 // ---------- updates ----------
 // Asks GitHub for the newest published release. Nothing about the church is sent.

@@ -690,3 +690,10 @@ dialog.designer[open] { display: flex; }
 .sl-key { color: var(--gold); font-size: 11px; font-weight: 700; margin-left: 4px; }
 .saved-plans select { flex: 1; min-width: 160px; }
 #planSaveRow input { flex: 1; }
+
+/* Quick slides and celebrations */
+.quick-list { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.quick-item.on { border-color: var(--red); color: var(--text); }
+#quickForm input { flex: 1; min-width: 0; }
+.celebrate { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.celebrate textarea { width: 100%; }

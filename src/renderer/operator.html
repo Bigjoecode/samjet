@@ -144,6 +144,16 @@
           <label class="btn ghost file-btn">Import PowerPoint, PDF or pictures&hellip;<input type="file" id="deckFiles" accept=".pptx,.pdf,image/*" multiple hidden /></label>
         </div>
         <p id="deckStatus" class="hint"></p>
+        <h3>Announcements from text</h3>
+        <p class="hint">Paste the bulletin or the announcements from WhatsApp. Each numbered or bulleted item, or each paragraph, becomes a slide; the words before a colon become its heading.</p>
+        <textarea id="annText" rows="5" spellcheck="false" placeholder="1. Youth Conference: Saturday 4pm at the main auditorium&#10;2. Choir rehearsal holds on Thursday by 6pm&#10;3. Thanksgiving service next Sunday"></textarea>
+        <div class="btnrow"><button type="button" id="annBuild" class="btn gold small">Make announcement slides</button></div>
+        <h3>Celebrations this week</h3>
+        <div class="celebrate">
+          <label>Birthdays <textarea id="celBirthdays" rows="4" placeholder="One name per line"></textarea></label>
+          <label>Wedding anniversaries <textarea id="celAnniversaries" rows="4" placeholder="e.g. Mr &amp; Mrs Okafor"></textarea></label>
+        </div>
+        <div class="btnrow"><button type="button" id="celBuild" class="btn gold small">Make celebration slides</button></div>
         <h3>Announcements from your calendar</h3>
         <p class="hint">Paste your church calendar’s iCal address (Google Calendar: Settings → your calendar → <i>Secret address in iCal format</i>), or open an <b>.ics</b> file. SAM Jet makes a slide for each event in the coming weeks.</p>
         <input id="calUrl" type="url" placeholder="https://calendar.google.com/calendar/ical/…/basic.ics" autocomplete="off" />
@@ -351,6 +361,12 @@
         <button id="stageMsgSend" class="btn ghost small">Send</button>
         <button id="stageMsgClear" class="btn ghost small" title="Take the message off">&times;</button>
         <button id="captionBtn" class="btn ghost small" title="Speaker name captions for the livestream">Caption</button>
+        <button id="quickBtn" class="btn ghost small" title="One-click messages: Welcome, Please be seated, Offering…">Quick</button>
+      </div>
+      <div id="quickPanel" class="caption-panel quick-panel" hidden>
+        <div id="quickList" class="quick-list"></div>
+        <form id="quickForm" class="btnrow"><input id="quickTitle" placeholder="Message, e.g. Please stand for the Word" maxlength="80" /><input id="quickText" placeholder="Smaller line (optional)" maxlength="160" /><button class="btn gold small">Add</button></form>
+        <p class="hint">Click a message to put it on screen; right-click to remove it. The phone remote has them too.</p>
       </div>
       <div id="captionPanel" class="caption-panel" hidden>
         <ol id="captionList" class="list"></ol>

@@ -1,6 +1,7 @@
 // The Slides tab: decks of pages built from sermon notes or imported, presented
 // page by page, with a suggestion when the sermon reaches a page.
 import { LAYOUTS, newId, pagesFromNotes, suggestPage } from '../shared/decks.js';
+import { announcementsFromText, celebrationPages } from '../shared/announce.js';
 import { findReferences } from '../shared/reference-parser.js';
 import { getPassage } from '../shared/bible.js';
 import { upcomingEvents } from '../shared/ical.js';
@@ -438,6 +439,24 @@ export async function initSlides(ctx) {
     } catch (err) {
       status(`Couldn't import: ${err.message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, '')}`);
     }
+  };
+
+  // ---------- announcements from text, and celebrations ----------
+
+  for (const id of ['annText', 'celBirthdays', 'celAnniversaries']) $(id).addEventListener('keydown', (e) => e.stopPropagation());
+  $('annBuild').onclick = () => {
+    const pages = announcementsFromText($('annText').value).map((p) => ({ id: newId(), notes: '', ...p }));
+    if (!pages.length) return toast('Paste the announcements first');
+    addDeck(`Announcements ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`, pages);
+    $('annText').value = '';
+    toast(`Made ${pages.length} announcement slide${pages.length === 1 ? '' : 's'}. Check them, then use Loop before the service.`);
+  };
+  $('celBuild').onclick = () => {
+    const pages = celebrationPages({ birthdays: $('celBirthdays').value, anniversaries: $('celAnniversaries').value }).map((p) => ({ id: newId(), notes: '', ...p }));
+    if (!pages.length) return toast('Type the celebrants’ names first');
+    addDeck(`Celebrations ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`, pages);
+    $('celBirthdays').value = $('celAnniversaries').value = '';
+    toast(`Made ${pages.length} celebration slide${pages.length === 1 ? '' : 's'}`);
   };
 
   // ---------- announcements from the church calendar ----------
