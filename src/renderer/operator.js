@@ -1,4 +1,4 @@
-import { search, getPassage, stepPassage, verseCounts, chapterPassage, BOOKS } from '../shared/bible.js';
+import { search, getPassage, stepPassage, splitPassage, verseCounts, chapterPassage, BOOKS } from '../shared/bible.js';
 import { findReferences } from '../shared/reference-parser.js';
 import { voiceCommands } from '../shared/voice-commands.js';
 import { suggestExcerpts } from '../shared/excerpts.js';
@@ -306,9 +306,18 @@ function withSecond(slide) {
   return p ? { ...slide, second: { translation: id, text: p.verses.map((v) => v.text).join(' ') } } : slide;
 }
 
+// A long passage goes on screen in parts (Settings → split long passages).
+function splitForScreen(slide) {
+  if (slide.kind !== 'verse') return slide; // black or clear keeps the parts for coming back
+  if (slide.part && state.parts) return slide;
+  const parts = splitPassage(slide, state.settings.splitWords ?? 80);
+  state.parts = parts.length > 1 ? parts : null;
+  return parts[0];
+}
+
 function goLive(slide, { quiet = false } = {}) {
   if (!slide) return;
-  slide = withSecond(slide);
+  slide = withSecond(splitForScreen(slide));
   if (slide.kind !== 'black') state.beforeBlack = null;
   state.live = slide;
   if (slide.kind === 'verse') {
@@ -327,7 +336,7 @@ function goLive(slide, { quiet = false } = {}) {
   markChapter();
   renderHistory();
   const verse = slide.kind === 'verse';
-  const steps = { lyrics: 'Slide', page: 'Page', media: 'Item' }[slide.kind];
+  const steps = slide.part ? 'Part' : { lyrics: 'Slide', page: 'Page', media: 'Item' }[slide.kind];
   $('prevBtn').disabled = $('nextBtn').disabled = !(verse || steps);
   $('prevChapterBtn').disabled = $('nextChapterBtn').disabled = !verse;
   $('prevBtn').textContent = `‹ ${steps || 'Verse'}`;
@@ -398,6 +407,9 @@ function step(delta) {
   if (state.live.kind === 'page') return slides?.step(delta);
   if (state.live.kind === 'media') return media?.step(delta);
   if (state.live.kind !== 'verse') return;
+  // Through the parts of a long passage first.
+  const part = state.live.part && state.parts?.[state.live.part.index + delta];
+  if (part) return goLive(part);
   const next = stepPassage(state.bible, state.live, delta);
   if (next) goLive(next);
 }
@@ -768,7 +780,7 @@ function renderInbox() {
   const list = inbox.filter((r) => (f === 'open' ? !r.done : f === 'all' ? true : r.kind === f));
   $('inboxList').innerHTML = list.length
     ? list.map((r) => `<li data-id="${r.id}" class="${r.done ? 'done' : ''}"><div class="item-row"><span class="badge ${r.kind}">${KIND[r.kind]}</span><span class="item-ref">${esc(r.name || 'No name given')}</span><span class="badge">${new Date(r.at).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })}</span></div>
-        <p class="msg">${esc(r.text)}</p><div class="item-actions"><button type="button" class="btn ghost" data-r="done">${r.done ? 'Not done' : 'Done'}</button><button type="button" class="btn ghost danger-text" data-r="delete">Delete</button></div></li>`).join('')
+        <p class="msg">${esc(r.text)}</p><div class="item-actions"><button type="button" class="btn gold" data-r="show" title="Show it on screen, e.g. a question in a Q&amp;A">Show on screen</button><button type="button" class="btn ghost" data-r="done">${r.done ? 'Not done' : 'Done'}</button><button type="button" class="btn ghost danger-text" data-r="delete">Delete</button></div></li>`).join('')
     : '<li class="empty">Nothing here.</li>';
 }
 api.on('requests:new', async (r) => {
@@ -782,6 +794,12 @@ $('inboxList').addEventListener('click', (e) => {
   const act = e.target.closest('[data-r]')?.dataset.r;
   const r = inbox.find((x) => x.id === e.target.closest('li[data-id]')?.dataset.id);
   if (!act || !r) return;
+  if (act === 'show') {
+    goLive({ kind: 'text', text: r.text, credit: r.name ? `${r.name}${r.kind === 'prayer' ? '' : ` · ${KIND[r.kind]}`}` : KIND[r.kind], reference: r.text.slice(0, 40) });
+    $('inbox').close();
+    toast('On screen. Press Clear to take it off.');
+    return;
+  }
   if (act === 'done') r.done = !r.done;
   if (act === 'delete') {
     if (e.target.textContent !== 'Click again to delete') { e.target.textContent = 'Click again to delete'; return; }
@@ -803,7 +821,7 @@ renderInbox();
 function sendNext(slide) {
   let next = null;
   if (slide.kind === 'verse') {
-    const p = stepPassage(state.bible, slide, 1);
+    const p = (slide.part && state.parts?.[slide.part.index + 1]) || stepPassage(state.bible, slide, 1);
     if (p) next = { label: p.reference, text: p.verses.map((v) => v.text).join(' ') };
   } else if (slide.kind === 'lyrics' || slide.kind === 'page') {
     next = (slide.kind === 'lyrics' ? songs?.peekNext() : slides?.peekNext()) || null;
@@ -865,6 +883,30 @@ api.on('remote:command', (msg) => {
   else if (cmd === 'live') setLiveLink(!state.liveLink);
   else if (cmd === 'play' || cmd === 'pause') media?.remote(cmd);
 });
+
+// ---------- updates ----------
+
+let update = null;
+async function checkForUpdate({ quiet = true } = {}) {
+  const r = await api.checkUpdate();
+  $('updateStatus').textContent = r.error ? `${r.error}. This is SAM Jet ${r.current}.`
+    : r.newer ? `SAM Jet ${r.latest} is ready (this is ${r.current}).`
+    : `This is SAM Jet ${r.current}, the newest version.`;
+  if (!r.error) localStorage.setItem('samjet-update-checked', String(Date.now()));
+  update = r.newer ? r : null;
+  $('updateBtn').hidden = !update;
+  if (update) $('updateBtn').title = `SAM Jet ${update.latest} is ready to download (this is ${update.current})`;
+  if (update && !quiet) api.openUpdate(update.url);
+  if (update && quiet) toast(`SAM Jet ${update.latest} is out. Press Update to download it.`);
+}
+$('updateBtn').onclick = () => update && api.openUpdate(update.url);
+$('checkNow').onclick = () => checkForUpdate({ quiet: false });
+function maybeCheckForUpdate() {
+  if (state.settings.checkUpdates === false) return;
+  let last = 0;
+  try { last = +localStorage.getItem('samjet-update-checked') || 0; } catch { /* none */ }
+  if (Date.now() - last > 20 * 3600 * 1000) setTimeout(() => checkForUpdate().catch(() => {}), 15000);
+}
 
 // ---------- your own Bibles (Settings) ----------
 
@@ -938,6 +980,8 @@ async function openSettings() {
   $('dgKey').value = state.settings.deepgramKey || '';
   $('threshold').value = state.settings.autoThreshold;
   $('autoClear').value = state.settings.autoClear || 0;
+  $('splitWords').value = state.settings.splitWords ?? 80;
+  $('checkUpdates').checked = state.settings.checkUpdates !== false;
   await fillTranslations();
   $('bibleConfirm').hidden = true;
   $('anthropicKey').value = state.settings.anthropicKey || '';
@@ -979,6 +1023,8 @@ $('settings').addEventListener('close', () => {
     micDeviceId: $('micInput').value,
     autoThreshold: Math.max(50, Math.min(100, +$('threshold').value || 90)),
     autoClear: Math.max(0, Math.min(600, Math.round(+$('autoClear').value || 0))),
+    splitWords: Math.max(0, Math.min(500, Math.round(+$('splitWords').value || 0))),
+    checkUpdates: $('checkUpdates').checked,
     ccliLicence: $('ccliLicence').value.trim(),
     lyricLines: Math.max(1, Math.min(8, Math.round(+$('lyricLines').value || 4))),
   }).then(() => {
@@ -1300,6 +1346,7 @@ words = initWordStudy({ api, $, esc, toast, state, goLive, addToQueue, showPane 
 plan = initPlan({ api, $, esc, toast, state, applySettings, goLive, logEntry, showTab, setTimer, songs: () => songs?.list(), decks: () => slides?.list(), media: () => media?.list(), presentMedia: (id) => media?.presentMedia(id), presentSong: (id) => songs?.presentSong(id), presentDeck: (id) => slides?.presentDeck(id) });
 studio = await initStudio({ api, $, esc, toast, state, applySettings, openSettings, makeSlides: (title, notes) => { showTab('slides'); slides?.buildFromNotes(title, notes); } });
 api.sendTimer(state.timer);
+maybeCheckForUpdate();
 window.addEventListener('resize', () => {
   renderSlide($('preview'), state.preview || { kind: 'blank' }, state.settings);
   renderSlide($('live'), state.live, state.settings);

@@ -26,6 +26,34 @@ export function getPassage(bible, ref) {
   };
 }
 
+/**
+ * A long passage in parts of about `maxWords` words, split between verses, so the
+ * words stay big enough to read. Each part says which part it is.
+ */
+export function splitPassage(passage, maxWords) {
+  const words = (t) => (String(t || '').match(/\S+/g) || []).length;
+  if (!maxWords || passage.verses.length < 2) return [passage];
+  const total = passage.verses.reduce((n, v) => n + words(v.text), 0);
+  if (total <= maxWords) return [passage];
+  // Aim for parts of even size rather than a long one and a short one.
+  const target = total / Math.ceil(total / maxWords);
+  const groups = [];
+  let cur = [];
+  let n = 0;
+  for (const v of passage.verses) {
+    const w = words(v.text);
+    if (cur.length && (n + w > maxWords || n >= target)) { groups.push(cur); cur = []; n = 0; }
+    cur.push(v);
+    n += w;
+  }
+  if (cur.length) groups.push(cur);
+  if (groups.length < 2) return [passage];
+  return groups.map((vs, index) => {
+    const range = { bookIndex: passage.bookIndex, chapter: passage.chapter, verseStart: vs[0].n, verseEnd: vs.at(-1).n };
+    return { ...passage, ...range, verses: vs, reference: formatReference(range), part: { index, count: groups.length, whole: passage.reference } };
+  });
+}
+
 /** Move a single-verse passage forward or back, crossing chapters. */
 export function stepPassage(bible, passage, delta) {
   let { bookIndex, chapter } = passage;

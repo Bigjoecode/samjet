@@ -13,6 +13,7 @@ import { generate as studioGenerate, cancel as studioCancel } from './studio.js'
 import { deckToPptx, easyWorshipSongs, findEasyWorship, pptxPages, readBibleFile, songFilesIn, songFromFile } from './importers.js';
 import { layoutBible, suggestId } from '../shared/bible-import.js';
 import { findReferences } from '../shared/reference-parser.js';
+import { isNewer } from '../shared/version.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const BIBLE_DIR = path.join(ROOT, 'data/bibles');
@@ -516,6 +517,28 @@ ipcMain.handle('media:forget', (_e, name) => {
   return true;
 });
 ipcMain.on('output:media', (_e, ctl) => hub.media(ctl));
+
+// ---------- updates ----------
+// Asks GitHub for the newest published release. Nothing about the church is sent.
+const RELEASES = 'https://github.com/Bigjoecode/samjet/releases';
+ipcMain.handle('update:check', async () => {
+  const current = app.getVersion();
+  try {
+    const res = await net.fetch('https://api.github.com/repos/Bigjoecode/samjet/releases/latest', { headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'SAM-Jet-update-check' } });
+    if (res.status === 404) return { current, latest: null, newer: false };
+    if (!res.ok) return { current, error: `GitHub answered ${res.status}` };
+    const r = await res.json();
+    const latest = String(r.tag_name || '').replace(/^v/, '');
+    return { current, latest, newer: isNewer(latest, current), url: String(r.html_url || RELEASES), notes: String(r.body || '').slice(0, 2000) };
+  } catch (err) {
+    return { current, error: 'No internet connection' };
+  }
+});
+ipcMain.handle('update:open', (_e, url) => {
+  // Only ever the SAM Jet releases page.
+  const safe = typeof url === 'string' && url.startsWith(`${RELEASES}/`) ? url : RELEASES;
+  shell.openExternal(safe);
+});
 
 // ---------- service log (for the service report) ----------
 // One file a day in userData/services: what went on screen, and when.

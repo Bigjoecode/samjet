@@ -37,3 +37,21 @@ test('stepping crosses chapter boundaries', () => {
   assert.equal(stepPassage(kjv, start, -1).reference, 'John 3:36');
   assert.equal(stepPassage(kjv, getPassage(kjv, { bookIndex: 0, chapter: 1, verseStart: 1, verseEnd: 1 }), -1), null);
 });
+
+import { splitPassage } from '../src/shared/bible.js';
+
+test('long passages are split into readable parts between verses', () => {
+  const bible = { id: 'T', books: Array.from({ length: 19 }, () => [[]]) };
+  bible.books[18] = Array.from({ length: 23 }, () => []);
+  bible.books[18][22] = ['one two three four five six seven eight nine ten', 'a b c d e f g h i j', 'k l m n o p q r s t', 'u v w x y', 'z z z z z', 'y y y y y'];
+  const whole = getPassage(bible, { bookIndex: 18, chapter: 23, verseStart: 1, verseEnd: 6 });
+  assert.equal(splitPassage(whole, 0).length, 1);
+  assert.equal(splitPassage(whole, 100).length, 1);
+  const parts = splitPassage(whole, 25);
+  assert.deepEqual(parts.map((p) => p.reference), ['Psalms 23:1-2', 'Psalms 23:3-6']);
+  assert.deepEqual(parts[1].part, { index: 1, count: 2, whole: 'Psalms 23:1-6' });
+  assert.equal(parts[1].verses[0].n, 3);
+  assert.deepEqual(splitPassage(whole, 12).map((p) => p.reference), ['Psalms 23:1', 'Psalms 23:2', 'Psalms 23:3', 'Psalms 23:4-5', 'Psalms 23:6']);
+  // One very long verse still goes on screen whole.
+  assert.equal(splitPassage(getPassage(bible, { bookIndex: 18, chapter: 23, verseStart: 1, verseEnd: 1 }), 3).length, 1);
+});
