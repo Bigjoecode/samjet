@@ -28,6 +28,7 @@
       <button id="alertsBtn" class="tool" title="Show a message on every screen"><span class="tool-icon">&#9888;</span>Alerts</button>
       <button id="planBtn" class="tool" title="Service plan: Sunday's order, run with one button"><span class="tool-icon">&#9776;</span>Plan</button>
       <button id="inboxBtn" class="tool" title="Prayer requests and questions from members' phones"><span class="tool-icon">&#128229;<b id="inboxCount" class="count" hidden></b></span>Inbox</button>
+      <button id="reportBtn" class="tool" title="Service report: what was shown, songs, scriptures and timings"><span class="tool-icon">&#128203;</span>Report</button>
       <button id="studioBtn" class="tool" title="Content Studio: notes, newsletters and devotionals from the sermon"><span class="tool-icon">&#128196;</span>Studio</button>
       <button id="timerBtn" class="tool" title="Timer (T)"><span class="tool-icon">&#9201;</span>Timer</button>
       <button id="settingsBtn" class="tool" title="Settings"><span class="tool-icon">&#9881;</span>Settings</button>
@@ -215,7 +216,7 @@
         <input id="mediaSearch" type="search" placeholder="Search" autocomplete="off" spellcheck="false" />
         <button id="mediaAdd" class="btn gold small">+ Add</button>
       </div>
-      <p class="hint">Click to see it, double-click (or <kbd>Enter</kbd>) to put it on screen. Drop files here to add them. Videos play on every screen together; <kbd>Space</kbd> pauses.</p>
+      <p class="hint">Click to see it, double-click (or <kbd>Enter</kbd>) to put it on screen. Drop files here to add them. Videos play on every screen together; <kbd>Space</kbd> pauses. Music plays in the background: <kbd>F</kbd> fades it out.</p>
       <ol id="mediaGrid" class="deck-grid media-grid"></ol>
     </section>
     <section class="panel m-detail">
@@ -225,8 +226,11 @@
       <div id="mediaDetail" class="page-form" hidden>
         <p id="mdInfo" class="hint"></p>
         <label>Name <input id="mdLabel" maxlength="80" /></label>
-        <label>On screen
+        <label id="mdFitRow">On screen
           <select id="mdFit"><option value="contain">Whole picture (black bars if needed)</option><option value="cover">Fill the screen (edges may be cut)</option></select>
+        </label>
+        <label id="mdMusicRow" hidden>Play music through
+          <select id="mdDevice"><option value="">This computer’s default sound</option></select>
         </label>
         <label id="mdLoopRow" class="toggle"><input type="checkbox" id="mdLoop" /> <span>Play on a loop</span></label>
         <div class="btnrow">
@@ -354,6 +358,17 @@
           <button id="mbPlay" class="btn gold">Pause</button>
           <button id="mbRestart" class="btn ghost" title="From the start (R)">&#8634; Start</button>
           <button id="mbLoop" class="btn ghost" title="Play on a loop">&#10227; Loop</button>
+        </div>
+      </div>
+      <div id="musicBar" class="timerbar musicbar" hidden>
+        <div class="tb-info"><span class="tb-name">&#9835; <span id="muName"></span></span><span id="muTime" class="tb-next"></span></div>
+        <div class="btnrow">
+          <button id="muPlay" class="btn gold">Pause</button>
+          <button id="muNext" class="btn ghost" title="Next track">Next &rsaquo;</button>
+          <button id="muFade" class="btn ghost" title="Fade the music out gently">Fade out</button>
+          <button id="muShuffle" class="btn ghost" title="Play the music in any order">Shuffle</button>
+          <button id="muStop" class="icon-btn" title="Stop the music">&times;</button>
+          <input id="muVol" type="range" min="0" max="100" value="80" title="Volume" />
         </div>
       </div>
       <button id="planNextBtn" class="btn gold plan-next" hidden title="Start the next item in the service plan (N)">Next ›</button>
@@ -485,7 +500,7 @@
       <p class="hint">List Sunday’s order once. On Sunday, the <b>Next</b> button under On screen (or the <kbd>N</kbd> key) starts each item: it goes on screen and the Timer starts for its length.</p>
       <ol id="planList" class="list setlist plan-list"></ol>
       <div class="plan-add">
-        <select id="planType"><option value="song">Song</option><option value="scripture">Scripture</option><option value="deck">Slides</option><option value="media">Picture or video</option><option value="part">Part (timer only)</option><option value="note">Reminder (not shown)</option></select>
+        <select id="planType"><option value="song">Song</option><option value="scripture">Scripture</option><option value="deck">Slides</option><option value="media">Picture, video or music</option><option value="part">Part (timer only)</option><option value="note">Reminder (not shown)</option></select>
         <span id="planRefBox"></span>
         <label class="inline"><input id="planMinutes" type="number" min="0" max="240" value="5" /> min</label>
         <button type="button" id="planAdd" class="btn gold small">Add</button>
@@ -494,6 +509,20 @@
         <button type="button" id="planRestart" class="btn ghost small">Start again from the top</button>
         <button type="button" id="planClear" class="btn ghost small danger-text">Clear plan</button>
       </div>
+    </form>
+  </dialog>
+
+  <dialog id="reportDialog" class="wide">
+    <form method="dialog" class="settings">
+      <div class="dialog-head"><h2>Service report</h2><button value="close" class="icon-btn" title="Close">&times;</button></div>
+      <p class="hint">Made by itself from what went on screen: the order of service with timings, speakers, scriptures, songs (with CCLI numbers), slides, videos, music and sermon quotes. It stays on this computer.</p>
+      <div class="btnrow">
+        <select id="reportDay"></select>
+        <button type="button" id="reportCopy" class="btn gold small">Copy as text</button>
+        <button type="button" id="reportPdf" class="btn ghost small">Save as PDF</button>
+        <button type="button" id="reportDelete" class="btn ghost small danger-text">Delete this day</button>
+      </div>
+      <div id="reportBody" class="report-body"></div>
     </form>
   </dialog>
 

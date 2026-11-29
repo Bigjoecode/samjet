@@ -109,7 +109,18 @@ SAM Jet listens to the sermon and spots Bible references as the preacher says th
 - **On screen:** double-click or press **Show on screen**. Choose **Whole picture** (black bars if needed) or **Fill the screen** for each item, and whether a video plays on a loop.
 - **Video controls** appear under *On screen*: Play/Pause, back to the start, Loop and a bar to move through the video, with the time left. Every screen and OBS output plays together. `Space` pauses, `R` restarts, `←` `→` go to the previous or next item.
 - **Sound** comes from the screens ticked for **Sound** in Outputs: the first screen and OBS outputs at first, so the sound isn't doubled. The operator's monitor is always silent.
-- Add a picture or video to the **service plan**, and play or pause videos from a Stream Deck or Companion with `/api/control/play` and `/api/control/pause`.
+- **Background music:** add music files too (MP3, M4A, WAV, OGG) for walk-in, the offering or an altar call. Double-click to play. The music plays through this computer's sound (or another sound output you choose, e.g. a USB interface to the mixer), never on the screens. The music bar under *On screen* has Play/Pause, Next, **Fade out** (`F`), Shuffle and volume. When a video goes on screen, the music fades out by itself.
+- Add a picture, video or music to the **service plan**, and play or pause videos from a Stream Deck or Companion with `/api/control/play` and `/api/control/pause`.
+
+## Service report
+
+Press **Report** (top bar) after the service. SAM Jet makes the report by itself from what went on screen that day:
+- the order of service from the plan, with planned and actual minutes;
+- speakers (from captions), scriptures (verses read in a row become one passage), songs with CCLI numbers;
+- slides, videos, pictures, background music and sermon quotes;
+- how long live listening ran, and how many prayer requests, questions and testimonies came from phones.
+
+**Copy as text** to paste into WhatsApp or email, or **Save as PDF** for the church records. Earlier Sundays are in the list too. The logs stay on this computer (one small file a day).
 
 ## Keyboard
 

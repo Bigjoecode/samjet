@@ -5,7 +5,7 @@ import { findReferences, formatReference } from '../shared/reference-parser.js';
 import { getPassage } from '../shared/bible.js';
 import { newTimer, startPart } from '../shared/timer.js';
 
-const TYPES = { song: 'Song', scripture: 'Scripture', deck: 'Slides', media: 'Picture or video', part: 'Part (timer only)', note: 'Reminder (not shown)' };
+const TYPES = { song: 'Song', scripture: 'Scripture', deck: 'Slides', media: 'Picture, video or music', part: 'Part (timer only)', note: 'Reminder (not shown)' };
 
 export function initPlan(ctx) {
   const { api, $, esc, toast, state } = ctx;
@@ -75,6 +75,7 @@ export function initPlan(ctx) {
     const it = plan[i];
     if (!it) return;
     current = i;
+    if (it.type !== 'note') ctx.logEntry?.({ kind: 'plan', label: label(it), minutes: it.minutes || 0, planId: it.id });
     if (it.minutes) ctx.setTimer(startPart(newTimer([{ name: label(it), seconds: it.minutes * 60 }]), 0, Date.now()));
     if (it.type === 'song') { ctx.showTab('songs'); ctx.presentSong(it.ref); }
     else if (it.type === 'deck') { ctx.showTab('slides'); ctx.presentDeck(it.ref); }

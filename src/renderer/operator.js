@@ -7,6 +7,8 @@ import { Transcriber } from './transcriber.js';
 import { initSongs } from './songs-view.js';
 import { initSlides } from './slides-view.js';
 import { initMedia } from './media-view.js';
+import { initReport } from './report-view.js';
+import { dayKey, isRepeat } from '../shared/service-report.js';
 import { initOutputs } from './outputs-view.js';
 import { initDesigner } from './theme-designer.js';
 import { initWordStudy } from './word-study.js';
@@ -323,6 +325,7 @@ function goLive(slide, { quiet = false } = {}) {
   $('prevChapterBtn').disabled = $('nextChapterBtn').disabled = !verse;
   $('prevBtn').textContent = `‹ ${steps || 'Verse'}`;
   $('nextBtn').textContent = `${steps || 'Verse'} ›`;
+  logShown(slide);
   songs?.onLive(slide);
   slides?.onLive(slide);
   media?.onLive(slide);
@@ -333,6 +336,26 @@ function goLive(slide, { quiet = false } = {}) {
   clearTimeout(autoClearTimer);
   const after = +state.settings.autoClear || 0;
   if (after > 0 && (verse || slide.kind === 'text')) autoClearTimer = setTimeout(() => sameSlide(state.live, slide) && goLive({ kind: 'blank' }), after * 1000);
+}
+
+// ---------- service log (for the service report) ----------
+
+const serviceLog = { day: dayKey(), entries: await api.report.load(dayKey()) };
+function logEntry(entry) {
+  entry = { at: Date.now(), ...entry };
+  const day = dayKey(entry.at);
+  if (serviceLog.day !== day) { serviceLog.day = day; serviceLog.entries = []; }
+  if (isRepeat(serviceLog.entries, entry)) return;
+  serviceLog.entries.push(entry);
+  api.report.log(day, entry);
+}
+function logShown(s) {
+  if (s.kind === 'verse') logEntry({ kind: 'verse', label: s.reference, bookIndex: s.bookIndex, chapter: s.chapter, verseStart: s.verseStart, verseEnd: s.verseEnd ?? s.verseStart, translation: s.translation });
+  else if (s.kind === 'lyrics') { const song = songs?.list().find((x) => x.id === s.songId); logEntry({ kind: 'song', label: s.title, songId: s.songId, ccli: song?.ccli || '', author: song?.author || '' }); }
+  else if (s.kind === 'page') logEntry({ kind: 'deck', label: String(s.reference || '').replace(/ · page \d+$/, ''), deckId: s.deckId });
+  else if (s.kind === 'media') logEntry({ kind: 'media', label: s.label, mediaType: s.mediaType, playId: s.playId });
+  else if (s.kind === 'text') logEntry({ kind: 'quote', label: s.text });
+  else if (s.kind === 'caption') logEntry({ kind: 'caption', label: s.name, role: s.role || '' });
 }
 
 function clearScreen() { goLive({ kind: 'blank' }); }
@@ -651,7 +674,10 @@ $('testForm').addEventListener('submit', (e) => {
   $('testInput').value = '';
 });
 
+let listenLogged = false;
 function setListenStatus(status, detail) {
+  if (status === 'listening' && !listenLogged) { listenLogged = true; logEntry({ kind: 'listen', on: true, label: 'Listening' }); }
+  if ((status === 'stopped' || status === 'error') && listenLogged) { listenLogged = false; logEntry({ kind: 'listen', on: false, label: 'Stopped listening' }); }
   if (status === 'listening') studio?.startSession();
   if (status === 'stopped') { studio?.endSession(); stopRecording(); }
   const el = $('listenStatus');
@@ -1203,11 +1229,12 @@ function stopCountdown() {
   setTimer(newTimer(state.settings.runOrder || []));
 }
 slides = await initSlides({ api, $, esc, toast, state, goLive, showTab, startCountdown, stopCountdown, applySettings });
-media = await initMedia({ api, $, esc, toast, state, goLive });
+media = await initMedia({ api, $, esc, toast, state, goLive, logEntry, applySettings });
+initReport({ api, $, esc, toast, state, inbox: () => inbox });
 await initOutputs({ api, $, esc, toast, state, applySettings, onStageState, goLive });
 initDesigner({ api, $, esc, toast, state, applySettings });
 words = initWordStudy({ api, $, esc, toast, state, goLive, addToQueue, showPane });
-plan = initPlan({ api, $, esc, toast, state, applySettings, goLive, showTab, setTimer, songs: () => songs?.list(), decks: () => slides?.list(), media: () => media?.list(), presentMedia: (id) => media?.presentMedia(id), presentSong: (id) => songs?.presentSong(id), presentDeck: (id) => slides?.presentDeck(id) });
+plan = initPlan({ api, $, esc, toast, state, applySettings, goLive, logEntry, showTab, setTimer, songs: () => songs?.list(), decks: () => slides?.list(), media: () => media?.list(), presentMedia: (id) => media?.presentMedia(id), presentSong: (id) => songs?.presentSong(id), presentDeck: (id) => slides?.presentDeck(id) });
 studio = await initStudio({ api, $, esc, toast, state, applySettings, openSettings, makeSlides: (title, notes) => { showTab('slides'); slides?.buildFromNotes(title, notes); } });
 api.sendTimer(state.timer);
 window.addEventListener('resize', () => {
