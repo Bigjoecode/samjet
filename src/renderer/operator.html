@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' wss://api.deepgram.com; media-src 'self' blob: mediastream:" />
+  <title>SAM Jet</title>
+  <link rel="stylesheet" href="slide.css" />
+  <link rel="stylesheet" href="operator.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="brand-sam">SAM</span><span class="brand-jet">JET</span></div>
+    <label class="field">Bible
+      <select id="translation"></select>
+    </label>
+    <label class="field">Theme
+      <select id="theme">
+        <option value="full">Full screen</option>
+        <option value="lower-third">Lower third</option>
+        <option value="green">Lower third on green (for OBS)</option>
+      </select>
+    </label>
+    <div class="spacer"></div>
+    <label class="toggle" title="Send strong detections straight to the screen">
+      <input type="checkbox" id="auto" /> <span>Auto</span>
+    </label>
+    <label class="field">Screen
+      <select id="display"></select>
+    </label>
+    <button id="outputBtn" class="btn">Open output</button>
+    <button id="settingsBtn" class="btn ghost" title="Settings">Settings</button>
+  </header>
+
+  <main class="grid">
+    <section class="panel" id="biblePanel">
+      <h2>Bible</h2>
+      <input id="search" type="search" placeholder="John 3:16, ps 23, or words like “shepherd”" autocomplete="off" spellcheck="false" />
+      <p class="hint">Press <kbd>/</kbd> to search, <kbd>Enter</kbd> to preview.</p>
+      <ol id="results" class="list"></ol>
+    </section>
+
+    <section class="panel" id="sermonPanel">
+      <div class="panel-head">
+        <h2>Sermon</h2>
+        <span id="listenStatus" class="status">Not listening</span>
+        <button id="listenBtn" class="btn gold">Start listening</button>
+      </div>
+      <div id="transcript" class="transcript" aria-live="polite">
+        <p class="empty">The sermon will appear here as the preacher speaks. Bible references light up in gold.</p>
+      </div>
+      <form id="testForm" class="testform">
+        <input id="testInput" placeholder="No microphone? Type a sentence to test, e.g. “turn to Romans eight twenty eight”" autocomplete="off" />
+      </form>
+      <h3>Detected verses</h3>
+      <ol id="detections" class="list detections"></ol>
+    </section>
+
+    <section class="panel" id="showPanel">
+      <div class="monitor-head">
+        <h2>Preview</h2>
+        <div class="btnrow">
+          <button id="queueBtn" class="btn ghost" title="Add to queue (Q)">+ Queue</button>
+          <button id="goLiveBtn" class="btn gold" title="Space">Go live</button>
+        </div>
+      </div>
+      <div class="monitor" id="preview"></div>
+
+      <div class="monitor-head">
+        <h2><span class="live-dot"></span>Live</h2>
+        <div class="btnrow">
+          <button id="prevBtn" class="btn ghost" title="Left arrow">‹ Verse</button>
+          <button id="nextBtn" class="btn ghost" title="Right arrow">Verse ›</button>
+          <button id="logoBtn" class="btn ghost" title="L">Logo</button>
+          <button id="blankBtn" class="btn ghost" title="B or Esc">Blank</button>
+        </div>
+      </div>
+      <div class="monitor live" id="live"></div>
+
+      <h3>Queue</h3>
+      <ol id="queue" class="list queue"><li class="empty">Queue verses before the service, or while the preacher is speaking.</li></ol>
+    </section>
+  </main>
+
+  <dialog id="settings">
+    <form method="dialog" class="settings">
+      <h2>Settings</h2>
+      <label>Deepgram API key
+        <input id="dgKey" type="password" placeholder="Paste key from console.deepgram.com" autocomplete="off" />
+      </label>
+      <label>Microphone or mixer input
+        <select id="micInput"><option value="">Default input</option></select>
+      </label>
+      <label>Auto mode sends verses detected with at least
+        <span class="inline"><input id="threshold" type="number" min="50" max="100" step="1" /> % confidence</span>
+      </label>
+      <label>Text size on screen
+        <input id="fontScale" type="range" min="0.6" max="1.4" step="0.05" />
+      </label>
+      <div class="btnrow end">
+        <button value="cancel" class="btn ghost">Cancel</button>
+        <button id="saveSettings" value="save" class="btn gold">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status"></div>
+  <script type="module" src="operator.js"></script>
+</body>
+</html>

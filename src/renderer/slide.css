@@ -1,0 +1,90 @@
+/* SAM Jet slide look: gold, black and blue. Sizes are relative to the slide so the
+   small operator monitors match the projector exactly. */
+.slide {
+  --gold: #e2b64a;
+  --gold-deep: #b8892a;
+  --blue: #1f4fd1;
+  --navy: #0a1a3f;
+  --ink: #05070c;
+  position: relative;
+  overflow: hidden;
+  container-type: size;
+  font-family: 'Georgia', 'Times New Roman', serif;
+  color: #fff;
+}
+.slide.theme-full {
+  background:
+    radial-gradient(120% 90% at 50% 0%, rgba(31, 79, 209, 0.55), transparent 60%),
+    linear-gradient(180deg, var(--navy), var(--ink) 85%);
+}
+.slide.theme-lower-third { background: #000; }
+.slide.theme-green { background: #00b140; }
+
+.slide-box {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+}
+.theme-full .slide-box { inset: 7cqh 7cqw 6cqh; }
+.theme-full .slide-box::before {
+  content: '';
+  display: block;
+  width: 9cqw;
+  height: 0.5cqh;
+  margin: 0 auto 4cqh;
+  background: var(--gold);
+  border-radius: 1cqh;
+}
+.theme-lower-third .slide-box,
+.theme-green .slide-box {
+  left: 4cqw; right: 4cqw; bottom: 4cqh;
+  height: 30cqh;
+  padding: 2.5cqh 3cqw 2cqh;
+  box-sizing: border-box;
+  background: linear-gradient(90deg, rgba(10, 26, 63, 0.96), rgba(5, 7, 12, 0.94));
+  border-left: 0.8cqw solid var(--gold);
+  border-radius: 1.2cqh;
+}
+
+.slide-text {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  justify-content: center;
+  text-align: center;
+  line-height: 1.32;
+  text-wrap: balance;
+  text-shadow: 0 0.3cqh 1.2cqh rgba(0, 0, 0, 0.6);
+}
+.theme-lower-third .slide-text, .theme-green .slide-text { justify-content: flex-start; text-align: left; line-height: 1.25; }
+.slide-text .verse { display: inline; }
+.slide-text sup { color: var(--gold); font-size: 0.55em; margin-right: 0.2em; font-family: system-ui, sans-serif; font-weight: 700; }
+
+.slide-ref {
+  flex: none;
+  display: flex;
+  gap: 1.2cqw;
+  justify-content: center;
+  align-items: baseline;
+  margin-top: 3cqh;
+  font-family: system-ui, 'Segoe UI', sans-serif;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.theme-lower-third .slide-ref, .theme-green .slide-ref { justify-content: flex-start; margin-top: 1.2cqh; }
+.ref-name { color: var(--gold); font-weight: 700; font-size: 4.2cqh; }
+.ref-tr { color: rgba(255, 255, 255, 0.6); font-size: 2.6cqh; }
+.theme-lower-third .ref-name, .theme-green .ref-name { font-size: 3.4cqh; }
+
+.slide-logo {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  font-family: system-ui, 'Segoe UI', sans-serif; font-weight: 800; letter-spacing: 0.08em;
+}
+.slide-logo .mark { color: var(--gold); font-size: 18cqh; line-height: 1; }
+.slide-logo .jet { color: #fff; font-size: 9cqh; letter-spacing: 0.5em; margin-right: -0.5em; }
+.slide-logo small { margin-top: 4cqh; color: rgba(255, 255, 255, 0.65); font-weight: 500; font-size: 2.8cqh; letter-spacing: 0.2em; text-transform: uppercase; }
+.theme-full .slide-logo { background: radial-gradient(60% 60% at 50% 50%, rgba(31, 79, 209, 0.45), transparent 70%); }

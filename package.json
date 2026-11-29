@@ -1,0 +1,49 @@
+{
+  "name": "sam-jet",
+  "version": "0.1.0",
+  "description": "SAM Jet - live scripture presentation for SGMI",
+  "main": "src/main/main.js",
+  "directories": {
+    "test": "test"
+  },
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.js",
+    "dist:win": "electron-builder --win",
+    "dist:mac": "electron-builder --mac"
+  },
+  "author": "SGMI",
+  "license": "UNLICENSED",
+  "devDependencies": {
+    "electron": "^33.2.1",
+    "electron-builder": "^25.1.8"
+  },
+  "type": "module",
+  "private": true,
+  "build": {
+    "appId": "org.sgmi.samjet",
+    "productName": "SAM Jet",
+    "files": [
+      "src/**",
+      "data/**",
+      "assets/**",
+      "package.json"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "assets/icon.png"
+    },
+    "mac": {
+      "target": "dmg",
+      "icon": "assets/icon.png",
+      "category": "public.app-category.productivity",
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "SAM Jet listens to the sermon to find Bible verses."
+      }
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    }
+  }
+}
