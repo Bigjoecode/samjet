@@ -143,7 +143,7 @@ const STORY_SCHEMA = {
  * The passages a preacher is talking about without naming them: a Bible story,
  * an event, a parable or a teaching retold in their own words.
  */
-export async function findAllusions({ apiKey, text, recent = [] }) {
+export async function findAllusions({ apiKey, text, recent = [], context = '' }) {
   const client = new Anthropic({ apiKey });
   try {
     const message = await client.beta.messages.create({
@@ -157,7 +157,7 @@ export async function findAllusions({ apiKey, text, recent = [] }) {
 Name the Bible passages the preacher is clearly talking about without giving a reference: a Bible story or event, what a Bible person did, a parable, or a verse or teaching retold in their own words. Preachers sometimes retell a story loosely or get a detail wrong; give the passage they mean (for example, "Moses killed an Israelite" means Exodus 2:11-12, where Moses killed an Egyptian).
 Use standard references such as "Exodus 2:11-12", short ranges, only the 66 books of the Protestant canon. In "why", say in a few words what the preacher said that points to it.
 Confidence is 0-100: how sure you are the preacher means this passage. Only include passages at 50 or above. When the words are not about a particular passage, return no passages; that is the usual case.`,
-      messages: [{ role: 'user', content: `Already on the media team's list, leave these out: ${recent.slice(0, 12).join('; ') || 'none'}\n\nThe latest words of the sermon:\n${String(text).slice(0, 3000)}` }],
+      messages: [{ role: 'user', content: `Already on the media team's list, leave these out: ${recent.slice(0, 12).join('; ') || 'none'}\n\n${context ? `Said just before (for context only):\n${String(context).slice(-1500)}\n\n` : ''}The latest words of the sermon (name passages for these):\n${String(text).slice(0, 3000)}` }],
     });
     if (message.stop_reason === 'refusal') return [];
     const out = JSON.parse(message.content.filter((b) => b.type === 'text').map((b) => b.text).join(''));

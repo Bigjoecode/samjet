@@ -18,7 +18,7 @@ import { initDesigner } from './theme-designer.js';
 import { initWordStudy } from './word-study.js';
 import { initStudio } from './studio-view.js';
 import { initPlan } from './plan-view.js';
-import { findTheme } from '../shared/themes.js';
+import { BUILT_IN, findTheme, outputsFrom } from '../shared/themes.js';
 import { renderTimer } from './timer-view.js';
 import { DEFAULT_LOOK, adjust, newTimer, nextPart, parseRunOrder, pause, resume, startPart, stop, timerView } from '../shared/timer.js';
 
@@ -596,7 +596,7 @@ function runVoiceCommands(text) {
         useTranslation(cmd.id);
         toast(`Switched to ${cmd.id}, as the preacher asked`);
       } else {
-        toast(`The preacher asked for ${cmd.id}, which isn't installed in SAM Jet`);
+        toast(`The preacher asked for ${cmd.id}. It isn't in SAM Jet (it's copyrighted, so it can't come with it): if the church has a copy, import it in Settings → Your own Bibles.`);
       }
     }
   }
@@ -636,7 +636,10 @@ function highlight(text, refs) {
 }
 
 // Bible stories and allusions, found with AI (Anthropic key; Settings can turn it off).
-const storyChunker = createChunker({ min: 25, max: 70 });
+// A sentence or two at a time (short ones count: "David faced Goliath."), with the
+// words just before it for context.
+const storyChunker = createChunker({ min: 6, max: 50 });
+let storyContext = '';
 let storyTimer = null;
 let storyBusy = false;
 let storyWaiting = '';
@@ -647,7 +650,12 @@ function findStories(text) {
   clearTimeout(storyTimer);
   const ready = storyChunker.add(text);
   if (ready) askStories(ready);
-  else storyTimer = setTimeout(() => { const rest = storyChunker.flush(); if (rest && rest.split(/\s+/).length >= 12) askStories(rest); }, 8000);
+  else storyTimer = setTimeout(() => { const rest = storyChunker.flush(); if (rest && rest.split(/\s+/).length >= 3) askStories(rest); }, 4000);
+}
+function storyStatus(text, error = false) {
+  $('aiStatus').hidden = false;
+  $('aiStatus').textContent = text;
+  $('aiStatus').classList.toggle('error', error);
 }
 async function askStories(text) {
   // One request at a time; words that arrive meanwhile go with the next one.
@@ -655,15 +663,21 @@ async function askStories(text) {
   storyBusy = true;
   try {
     const recent = state.detections.slice(0, 12).map((d) => d.passage.reference);
-    const found = await api.studio.findAllusions(text, recent);
+    storyStatus('Bible stories (AI): checking…');
+    const found = await api.studio.findAllusions(text, recent, storyContext);
+    storyContext = `${storyContext} ${text}`.split(/\s+/).slice(-80).join(' ');
     storyFails = 0;
+    let shown = 0;
     for (const f of found) {
       const ref = findReferences(f.reference, { mode: 'search', counts: state.counts, fuzzy: false })[0];
       if (!ref) continue;
       onDetected({ ...(ref.verseStart ? ref : { ...ref, verseStart: 1, verseEnd: 1 }), kind: 'story', confidence: Math.min(90, f.confidence), why: f.why });
+      shown++;
     }
+    storyStatus(`Bible stories (AI): on · last checked ${new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' })}${shown ? ` · found ${found.map((f) => f.reference).join(', ')}` : ''}`);
   } catch (err) {
     storyFails++;
+    storyStatus(`Bible stories (AI): ${cleanErr(err)}`, true);
     if (storyFails === 1 || storyFails % 10 === 0) toast(`Finding Bible stories: ${cleanErr(err)}`);
   } finally {
     storyBusy = false;
@@ -958,6 +972,20 @@ $('captionList').addEventListener('click', (e) => {
   if (act === 'remove') { captions.splice(i, 1); applySettings({ captions }); renderCaptions(); }
 });
 
+// Settings → test the AI with a short story, so the church sees at once that the key works.
+$('aiTest').onclick = async () => {
+  $('aiTestResult').textContent = 'Asking Claude…';
+  try {
+    await api.setSettings({ anthropicKey: $('anthropicKey').value.trim() || state.settings.anthropicKey || '' });
+    const found = await api.studio.findAllusions('Remember when young David ran to face Goliath the giant with only a sling and a stone.', []);
+    $('aiTestResult').textContent = found.length
+      ? `It works: ${found.map((f) => `${f.reference} (${f.why})`).join('; ')}`
+      : 'Claude answered, but named no passage. Try again, or tell the SAM Jet team.';
+  } catch (err) {
+    $('aiTestResult').textContent = `It didn't work: ${cleanErr(err)}`;
+  }
+};
+
 // ---------- live words: captions for phones and subtitles, and translation ----------
 
 let wordSeq = 0;
@@ -1100,6 +1128,23 @@ $('backupFolderBtn').onclick = async () => {
   }
 };
 $('backupFolderOff').onclick = async () => { await applySettings({ backupFolder: '' }); drawBackupFolder(); };
+
+// ---------- the look on the main screen, one click away ----------
+
+function fillLookPick() {
+  const themes = [...BUILT_IN, ...(state.settings.themes || [])];
+  const main = outputsFrom(state.settings)[0];
+  $('lookPick').innerHTML = themes.map((t) => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('');
+  $('lookPick').value = themes.some((t) => t.id === main.themeId) ? main.themeId : 'full';
+}
+$('lookPick').addEventListener('focus', fillLookPick);
+$('lookPick').addEventListener('keydown', (e) => e.stopPropagation());
+$('lookPick').onchange = async (e) => {
+  const list = outputsFrom(state.settings);
+  list[0] = { ...list[0], themeId: e.target.value };
+  await applySettings({ outputs: list, theme: e.target.value });
+  toast(`${list[0].name} now uses ${e.target.selectedOptions[0].textContent}`);
+};
 
 // ---------- getting started (for new media volunteers) ----------
 
@@ -1666,6 +1711,7 @@ plan = initPlan({ api, $, esc, toast, state, applySettings, goLive, logEntry, sh
 studio = await initStudio({ api, $, esc, toast, state, applySettings, openSettings, makeSlides: (title, notes) => { showTab('slides'); slides?.buildFromNotes(title, notes); } });
 api.sendTimer(state.timer);
 renderQuick();
+fillLookPick();
 // The first time SAM Jet opens, show the checklist.
 if (!state.settings.welcomed) { applySettings({ welcomed: true }); setTimeout(openStart, 800); }
 maybeCheckForUpdate();

@@ -16,7 +16,7 @@ The first time SAM Jet opens, a **Getting started** checklist shows the steps be
 ## What it does
 
 - **Live detection:** transcribes the sermon through Deepgram and finds references, including spoken numbers ("first Corinthians thirteen four to seven") and follow-ons ("and verse seventeen…").
-- **Bible stories (AI):** with the Anthropic key, SAM Jet also finds the passages the preacher talks about without a reference, such as a Bible story retold in their own words ("Moses saw an Egyptian beating a Hebrew and killed him" → Exodus 2:11-12). They show in Detections with a purple **Story** tag and the reason. Each minute or so of speech is one short request; Settings can turn it off.
+- **Bible stories (AI):** with the Anthropic key, SAM Jet also finds the passages the preacher talks about without a reference, such as a Bible story retold in their own words ("Moses saw an Egyptian beating a Hebrew and killed him" → Exodus 2:11-12). They show in Detections with a purple **Story** tag and the reason; a line above Detections shows that it is working (or why not). Short sentences count ("David faced Goliath."). Settings → **Test AI with a Bible story** checks the key at once. Each sentence or two of speech is one short request; Settings can turn it off.
 - **Quoted scripture:** finds verses the preacher quotes or paraphrases without giving a reference, such as "I can do all things through Christ who strengthens me". It works offline and checks the chosen Bible and the KJV. These show in Detected verses with a blue **Quoted** tag and a confidence score from 35% to 89%. They wait for the operator, so Auto mode only sends spoken references unless you lower its threshold.
 - **Bible search:** type a reference (`jn 3:16`, `1 cor 13`, `ps 23`) or words (`shepherd`). Spelling mistakes in book names are forgiven (`mattew 5`, `galations 2:20`, `jhon 3:16`).
 - **Preview → Live:** check a verse before it goes up. A queue lets you prepare verses before service.
@@ -32,10 +32,11 @@ The first time SAM Jet opens, a **Getting started** checklist shows the steps be
 - **Live transcript:** press Start listening. Hover any line and click **+ Excerpt** to turn it into a slide.
 - **Detections and Excerpts:** verses the preacher names, quotes or paraphrases, with **+ Queue** and **Present** buttons. Under Excerpts, **Find** picks the strongest lines said so far, or **Add your own**.
 - **Live display:** everything that has been on screen this service. Double-click to show one again.
-- **On screen:** what the room sees, with verse and chapter arrows and the Timer controls.
+- **On screen:** what the room sees, with verse and chapter arrows and the Timer controls. The **Look** picker beside *On screen* changes the main screen's theme at once (full screen, lower third, your own themes), e.g. lower third while the message goes on.
 - **The passage:** type a reference (`jn 3:16`) and the chapter opens with the verse picked. **Enter** once previews, **Enter** again goes live. **Tab** switches to searching by words. Click a verse to preview it, shift-click to take several together, double-click to show it.
 - **Preview and Queue:** check a verse in your theme before it goes up, and line up verses and excerpts for the service.
 - **Top bar:** **Live** (anything you preview goes straight to the screen), **Black** (black out everything, press again to bring it back) and **Clear** (take the words off, keep the background). Outputs, Timer and Settings sit on the right.
+- **A translation the preacher names:** "John 3 verse 16 in the Amplified version" switches to AMP if it is in SAM Jet. Copyrighted translations (AMP, NKJV, NIV…) can't come with SAM Jet: import the church's copy in Settings → *Your own Bibles*.
 - **Spoken commands:** "next verse" and "go back a verse" move the verse on screen. "Read that in the Basic English" switches translation (the 7 bundled Bibles; others show a message).
 - **Settings → Clear a verse automatically after** a number of seconds.
 - **Passages on a topic (AI):** in **Words** search, type a topic such as *faith in hard times* and press **Find passages on this topic with AI**. Claude (with the Anthropic key from Settings) suggests passages and why each fits; SAM Jet shows only those that exist in your chosen Bible, in its own words, ready to preview and show.

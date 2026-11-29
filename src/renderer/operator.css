@@ -745,3 +745,24 @@ dialog.library { max-width: none; }
 .help-body code { background: var(--panel-2); padding: 0 4px; border-radius: 4px; font-size: 12px; }
 
 .badge.story { background: color-mix(in srgb, #c39bff 22%, transparent); color: #d9c2ff; }
+
+.look-pick { margin-left: auto; max-width: 180px; font-size: 12px; padding: 4px 6px; }
+.p-output .panel-head #outputState { margin-left: 8px; }
+.ai-status { margin: 0 0 6px; font-size: 11px; color: var(--muted); }
+.ai-status.error { color: var(--red); }
+
+/* The top bar fits on smaller screens too (with the Update button showing). */
+.topbar { min-width: 0; }
+.tools { flex-shrink: 1; min-width: 0; }
+@media (max-width: 1600px) {
+  .tool { padding: 4px 6px; font-size: 10.5px; }
+  .tools { gap: 2px; }
+}
+@media (max-width: 1350px) {
+  .tool { padding: 4px 4px; font-size: 10px; letter-spacing: -0.01em; }
+  .tool-icon { font-size: 14px; }
+}
+/* On screen: the Look picker and the screens count share the heading. */
+.p-output .panel-head { flex-wrap: wrap; row-gap: 4px; }
+.p-output .panel-head .look-pick { margin-left: auto; }
+.p-output .panel-head #outputState { flex-basis: 100%; margin-left: 0; text-align: right; font-size: 11px; }

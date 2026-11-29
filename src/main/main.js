@@ -309,10 +309,10 @@ ipcMain.handle('studio:translateLive', async (_e, { text, language }) => {
   return translateLive({ apiKey, text, language: String(language).slice(0, 40) });
 });
 ipcMain.on('output:words', (_e, w) => hub.words(w));
-ipcMain.handle('studio:findAllusions', async (_e, { text, recent }) => {
+ipcMain.handle('studio:findAllusions', async (_e, { text, recent, context }) => {
   const apiKey = readSettings().anthropicKey;
-  if (!apiKey) return [];
-  return findAllusions({ apiKey, text, recent: Array.isArray(recent) ? recent.map(String) : [] });
+  if (!apiKey) throw new Error('Add the Anthropic API key in Settings first.');
+  return findAllusions({ apiKey, text, recent: Array.isArray(recent) ? recent.map(String) : [], context: String(context || '') });
 });
 ipcMain.handle('studio:findVerses', async (_e, topic) => {
   const apiKey = readSettings().anthropicKey;
