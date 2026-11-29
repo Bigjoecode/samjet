@@ -14,6 +14,7 @@ import { deckToPptx, easyWorshipSongs, findEasyWorship, pptxPages, readBibleFile
 import { layoutBible, suggestId } from '../shared/bible-import.js';
 import { findReferences } from '../shared/reference-parser.js';
 import { isNewer } from '../shared/version.js';
+import updater from 'electron-updater';
 import { dayKey, normalizeAttendance } from '../shared/service-report.js';
 import { findTheme, outputsFrom } from '../shared/themes.js';
 
@@ -479,6 +480,7 @@ ipcMain.handle('backup:pickFolder', async () => {
   return dir;
 });
 
+ipcMain.handle('help:load', () => { try { return fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8'); } catch { return ''; } });
 ipcMain.handle('lexicon:load', () => JSON.parse(fs.readFileSync(path.join(ROOT, 'data/lexicon/strongs.json'), 'utf8')));
 // Bibles that come with SAM Jet are in data/bibles; ones the church imports are
 // in userData/bibles, with their own index.json.
@@ -637,6 +639,35 @@ ipcMain.handle('update:check', async () => {
   } catch (err) {
     return { current, error: 'No internet connection' };
   }
+});
+// On Windows the installed app can download and install an update itself.
+// On a Mac, unsigned apps can't replace themselves, so the release page opens instead.
+const canInstall = () => process.platform === 'win32' && app.isPackaged;
+let updateReady = false;
+ipcMain.handle('update:mode', () => (canInstall() ? 'install' : 'page'));
+ipcMain.handle('update:install', async () => {
+  if (!canInstall()) return { manual: true };
+  const { autoUpdater } = updater;
+  autoUpdater.autoDownload = false;
+  autoUpdater.autoInstallOnAppQuit = true; // if the team just closes SAM Jet, the update is installed then
+  autoUpdater.removeAllListeners('download-progress');
+  autoUpdater.on('download-progress', (p) => operatorWin?.webContents.send('update:progress', Math.round(p.percent || 0)));
+  try {
+    const found = await autoUpdater.checkForUpdates();
+    if (!found?.isUpdateAvailable && !found?.updateInfo) return { manual: true };
+    await autoUpdater.downloadUpdate();
+    updateReady = true;
+    return { ready: true, version: found.updateInfo?.version };
+  } catch (err) {
+    console.warn('Update download failed:', err.message);
+    return { manual: true, error: err.message };
+  }
+});
+ipcMain.handle('update:restart', () => {
+  if (!updateReady) return false;
+  closing = true;
+  updater.autoUpdater.quitAndInstall(true, true); // quietly, then start SAM Jet again
+  return true;
 });
 ipcMain.handle('update:open', (_e, url) => {
   // Only ever the SAM Jet releases page.

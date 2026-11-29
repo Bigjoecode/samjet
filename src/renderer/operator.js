@@ -9,6 +9,7 @@ import { initSlides } from './slides-view.js';
 import { initMedia } from './media-view.js';
 import { initReport } from './report-view.js';
 import { initLibrary } from './library-view.js';
+import { guideHtml, guideSections, searchGuide } from '../shared/guide.js';
 import { dayKey, isRepeat } from '../shared/service-report.js';
 import { DEFAULT_QUICK, quickSlide } from '../shared/announce.js';
 import { createChunker, LIVE_LANGUAGES } from '../shared/live-words.js';
@@ -1086,6 +1087,39 @@ $('startList').addEventListener('click', (e) => {
 $('startOpen').onclick = () => { $('settings').close(); openStart(); };
 $('keysStart').onclick = () => { $('keysDialog').close(); openStart(); };
 
+// ---------- Help guide (F1) ----------
+
+let guide = null;
+let helpTopic = null;
+async function openHelp(topic) {
+  guide ||= guideSections(await api.loadHelp());
+  $('helpSearch').value = '';
+  renderHelp(topic || helpTopic || guide[0]?.id);
+  if (!$('helpDialog').open) $('helpDialog').showModal();
+  $('helpSearch').focus();
+}
+function renderHelp(topicId) {
+  const q = $('helpSearch').value.trim();
+  const list = searchGuide(guide, q);
+  helpTopic = list.some((s) => s.id === topicId) ? topicId : list[0]?.id;
+  $('helpList').innerHTML = list.length
+    ? list.map((s) => `<li data-id="${s.id}" class="${s.id === helpTopic ? 'selected' : ''}"><b>${esc(s.title)}</b></li>`).join('')
+    : '<li class="empty">Nothing in the guide matches. Try fewer words.</li>';
+  const s = guide.find((x) => x.id === helpTopic);
+  $('helpBody').innerHTML = s ? `<h3>${esc(s.title)}</h3>${guideHtml(s.text)}` : '';
+  if (s && q) for (const w of q.toLowerCase().split(/\s+/).filter((x) => x.length > 1)) {
+    // Highlight the words searched for (text only, not inside tags).
+    $('helpBody').innerHTML = $('helpBody').innerHTML.replace(new RegExp(`(>[^<]*?)(${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi'), '$1<mark>$2</mark>');
+  }
+  $('helpBody').scrollTop = 0;
+}
+$('helpList').addEventListener('click', (e) => { const li = e.target.closest('li[data-id]'); if (li) renderHelp(li.dataset.id); });
+$('helpSearch').addEventListener('input', () => renderHelp(helpTopic));
+$('helpSearch').addEventListener('keydown', (e) => e.stopPropagation());
+$('helpOpen').onclick = () => { $('settings').close(); openHelp(); };
+$('keysHelp').onclick = () => { $('keysDialog').close(); openHelp(); };
+document.addEventListener('keydown', (e) => { if (e.key === 'F1') { e.preventDefault(); openHelp(); } });
+
 // ---------- updates ----------
 
 let update = null;
@@ -1101,7 +1135,29 @@ async function checkForUpdate({ quiet = true } = {}) {
   if (update && !quiet) api.openUpdate(update.url);
   if (update && quiet) toast(`SAM Jet ${update.latest} is out. Press Update to download it.`);
 }
-$('updateBtn').onclick = () => update && api.openUpdate(update.url);
+let updateStage = 'available'; // available -> downloading -> ready
+api.on('update:progress', (pct) => { if (updateStage === 'downloading') $('updateBtn').lastChild.textContent = `${pct}%`; });
+$('updateBtn').onclick = async () => {
+  if (!update) return;
+  if (updateStage === 'ready') return api.restartToUpdate();
+  if (updateStage === 'downloading') return;
+  if ((await api.updateMode()) !== 'install') return api.openUpdate(update.url);
+  updateStage = 'downloading';
+  $('updateBtn').lastChild.textContent = '0%';
+  toast(`Downloading SAM Jet ${update.latest}… you can keep working.`);
+  const r = await api.installUpdate();
+  if (r?.ready) {
+    updateStage = 'ready';
+    $('updateBtn').lastChild.textContent = 'Restart';
+    $('updateBtn').title = `SAM Jet ${update.latest} is ready. Press to restart into it now, or it installs when SAM Jet closes.`;
+    toast(`SAM Jet ${update.latest} is ready. Press Restart when the service is over (or it installs when SAM Jet closes).`);
+  } else {
+    // No installable update on GitHub (or no internet): the download page instead.
+    updateStage = 'available';
+    $('updateBtn').lastChild.textContent = 'Update';
+    api.openUpdate(update.url);
+  }
+};
 $('checkNow').onclick = () => checkForUpdate({ quiet: false });
 function maybeCheckForUpdate() {
   if (state.settings.checkUpdates === false) return;

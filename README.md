@@ -4,11 +4,16 @@ Live scripture presentation for **Salvation Gospel Mission International (SGMI)*
 
 SAM Jet listens to the sermon and spots Bible references as the preacher says them, for example "John chapter three verse sixteen" or "Romans 8:28". The operator sees each verse in Preview and puts it on the projector or the livestream with one key.
 
+## Help and updates
+
+- **Help:** press `F1` (or Settings → *Help guide*) for this guide inside SAM Jet, with a search box.
+- **Updates:** when a new version is out, a gold **Update** button appears. On Windows it downloads the update while you keep working, then shows **Restart**: press it after the service (or the update installs when SAM Jet closes). On a Mac it opens the download page.
+
 ## Getting started
 
 The first time SAM Jet opens, a **Getting started** checklist shows the steps before Sunday (projector, look, live listening, songs, plan, phones, backups, AI). The ticks appear by themselves as each step is done, and **Show me** opens the right place. Open it again from Settings or the keyboard list (`?`).
 
-## What it does (Phase 1)
+## What it does
 
 - **Live detection:** transcribes the sermon through Deepgram and finds references, including spoken numbers ("first Corinthians thirteen four to seven") and follow-ons ("and verse seventeen…").
 - **Quoted scripture:** finds verses the preacher quotes or paraphrases without giving a reference, such as "I can do all things through Christ who strengthens me". It works offline and checks the chosen Bible and the KJV. These show in Detected verses with a blue **Quoted** tag and a confidence score from 35% to 89%. They wait for the operator, so Auto mode only sends spoken references unless you lower its threshold.
@@ -214,7 +219,7 @@ Push a version tag and GitHub Actions builds the Windows and Mac installers and 
 git tag v0.2.0 && git push origin v0.2.0
 ```
 
-The tag sets the version inside the installers. SAM Jet checks the newest release once a day (Settings → *Updates*, which can be turned off). When a newer version is out, an **Update** button appears in the top bar and opens the release page. Only GitHub's public release information is fetched; nothing about the church is sent.
+The tag sets the version inside the installers, and the release includes `latest.yml`, so SAM Jet on Windows can download and install it itself. SAM Jet checks the newest release once a day (Settings → *Updates*, which can be turned off). When a newer version is out, an **Update** button appears in the top bar and opens the release page. Only GitHub's public release information is fetched; nothing about the church is sent.
 
 The code is laid out like this:
 
@@ -232,7 +237,12 @@ node scripts/build-bibles.mjs path/to/bible_databases/formats/json
 
 NIV, ESV, NKJV, NLT, NASB and AMP are under copyright. SAM Jet can only include them with permission or a license from each publisher (Biblica, Crossway, HarperCollins/Thomas Nelson, Tyndale, Lockman). Once you have a license, add a file in the same format to `data/bibles` and list it in `index.json`.
 
-## Roadmap
+## Before version 1.0
 
-- **Phase 2:** detection of paraphrased scripture (AI search by meaning), a song lyrics library, NDI output for OBS, and themes with the church's own backgrounds.
-- **Phase 3:** saved sermon transcripts, AI sermon notes, and a members' phone app.
+What is left, and what each needs:
+
+- **Trying it on real Sundays:** live translation and passages on a topic with the church's own Anthropic key; phones on the church Wi-Fi (members, remote, ushers, band, prayer team); the projector and livestream with real videos and music through the sound desk.
+- **One-click updates on Windows:** built in this version; the first time it can actually be used is when the version after this one is released.
+- **Signed installers** (no "Windows protected your PC" or Mac warning, and one-click updates on Macs too): needs a code-signing certificate for Windows and an Apple Developer account for Mac, both bought in the church's name.
+- **EasyWorship 2009 songs:** needs a copy of that older song database to build the importer from.
+- **NDI output** (sending the screens over the network to video mixers as NDI): needs NewTek's NDI software and NDI equipment to test with. The OBS browser source works now.

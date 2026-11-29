@@ -733,3 +733,13 @@ dialog.library { max-width: none; }
 #libCount { margin-left: auto; margin-right: 12px; }
 .lib-title { background: var(--panel-2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; }
 .lib-title:focus { border-color: var(--gold); outline: none; }
+
+/* Help guide */
+.help-body { font-size: 14px; line-height: 1.6; padding-right: 8px; }
+.help-body h3 { margin: 0 0 8px; color: var(--gold); }
+.help-body h4 { margin: 14px 0 4px; }
+.help-body ul, .help-body ol { padding-left: 20px; margin: 6px 0 10px; }
+.help-body li { margin: 4px 0; }
+.help-body table { border-collapse: collapse; width: 100%; margin: 8px 0; }
+.help-body td, .help-body th { text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.help-body code { background: var(--panel-2); padding: 0 4px; border-radius: 4px; font-size: 12px; }

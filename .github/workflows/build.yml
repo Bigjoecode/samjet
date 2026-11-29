@@ -41,6 +41,8 @@ jobs:
           path: |
             dist/*.exe
             dist/*.dmg
+            dist/*.blockmap
+            dist/latest*.yml
 
   # Pushing a tag such as v0.2.0 publishes the installers as a GitHub Release,
   # which is what SAM Jet's update check looks for.
@@ -60,4 +62,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           ls -la dist
-          gh release create "$GITHUB_REF_NAME" dist/*.exe dist/*.dmg --repo "$GITHUB_REPOSITORY" --title "SAM Jet ${GITHUB_REF_NAME#v}" --generate-notes
+          # latest.yml and the blockmap let SAM Jet on Windows download and install the update itself.
+          gh release create "$GITHUB_REF_NAME" dist/*.exe dist/*.dmg dist/*.blockmap dist/latest*.yml --repo "$GITHUB_REPOSITORY" --title "SAM Jet ${GITHUB_REF_NAME#v}" --generate-notes
