@@ -31,6 +31,8 @@ contextBridge.exposeInMainWorld('samjet', {
   printReady: () => ipcRenderer.send('print:ready'),
   makeQr: (text) => ipcRenderer.invoke('qr:make', text),
   pickMedia: () => ipcRenderer.invoke('media:pick'),
+  checkUpdate: () => ipcRenderer.invoke('update:check'),
+  openUpdate: (url) => ipcRenderer.invoke('update:open', url),
   report: {
     log: (day, entry) => ipcRenderer.invoke('report:log', { day, entry }),
     days: () => ipcRenderer.invoke('report:days'),

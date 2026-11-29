@@ -31,6 +31,7 @@
       <button id="reportBtn" class="tool" title="Service report: what was shown, songs, scriptures and timings"><span class="tool-icon">&#128203;</span>Report</button>
       <button id="studioBtn" class="tool" title="Content Studio: notes, newsletters and devotionals from the sermon"><span class="tool-icon">&#128196;</span>Studio</button>
       <button id="timerBtn" class="tool" title="Timer (T)"><span class="tool-icon">&#9201;</span>Timer</button>
+      <button id="updateBtn" class="tool update-tool" hidden title="A new version of SAM Jet is ready to download"><span class="tool-icon">&#11015;</span>Update</button>
       <button id="settingsBtn" class="tool" title="Settings"><span class="tool-icon">&#9881;</span>Settings</button>
     </div>
   </header>
@@ -604,6 +605,9 @@
       <label>Clear a verse from the screen automatically after
         <span class="inline"><input id="autoClear" type="number" min="0" max="600" step="5" /> seconds (0 = never)</span>
       </label>
+      <label>Show long passages in parts of about
+        <span class="inline"><input id="splitWords" type="number" min="0" max="500" step="10" /> words (0 = all at once). Press <kbd>&rarr;</kbd> for the next part.</span>
+      </label>
       <label>Second Bible shown under each verse (two languages on screen)
         <select id="secondTranslation"><option value="">None</option></select>
       </label>
@@ -631,6 +635,9 @@
         <span class="inline"><input id="lyricLines" type="number" min="1" max="8" step="1" /> lines at most</span>
       </label>
       <button type="button" id="exportUsage" class="btn ghost">Export the song usage log (CSV)</button>
+      <h3>Updates</h3>
+      <label class="toggle"><input type="checkbox" id="checkUpdates" /> <span>Tell me when a new version of SAM Jet is out (asks GitHub once a day)</span></label>
+      <div class="btnrow"><button type="button" id="checkNow" class="btn ghost small">Check now</button><span id="updateStatus" class="hint-inline"></span></div>
       <h3>Backup</h3>
       <p class="hint">SAM Jet keeps a backup of your songs, decks, themes, transcripts and settings every day (the last 14 days, on this computer). Save one to a USB stick or another computer too.</p>
       <div class="btnrow">

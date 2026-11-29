@@ -28,6 +28,10 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
+      # A release tag (v0.2.0) sets the version the app reports, so the update check matches.
+      - if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: npm version --no-git-tag-version --allow-same-version "${GITHUB_REF_NAME#v}"
       - run: npx electron-builder --publish never
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
@@ -37,3 +41,23 @@ jobs:
           path: |
             dist/*.exe
             dist/*.dmg
+
+  # Pushing a tag such as v0.2.0 publishes the installers as a GitHub Release,
+  # which is what SAM Jet's update check looks for.
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -la dist
+          gh release create "$GITHUB_REF_NAME" dist/*.exe dist/*.dmg --repo "$GITHUB_REPOSITORY" --title "SAM Jet ${GITHUB_REF_NAME#v}" --generate-notes

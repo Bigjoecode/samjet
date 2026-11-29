@@ -28,6 +28,7 @@ SAM Jet listens to the sermon and spots Bible references as the preacher says th
 - **Top bar:** **Live** (anything you preview goes straight to the screen), **Black** (black out everything, press again to bring it back) and **Clear** (take the words off, keep the background). Outputs, Timer and Settings sit on the right.
 - **Spoken commands:** "next verse" and "go back a verse" move the verse on screen. "Read that in the Basic English" switches translation (the 7 bundled Bibles; others show a message).
 - **Settings → Clear a verse automatically after** a number of seconds.
+- **Long passages in parts:** a passage of more than about 80 words (Psalm 23:1-6, say) goes on screen in parts split between verses, so the words stay big. Press `→` for the next part. Change the length, or turn it off with 0, in Settings.
 
 ## Outputs, themes, alerts and remote control
 
@@ -43,7 +44,7 @@ SAM Jet listens to the sermon and spots Bible references as the preacher says th
 - **Service plan** (Plan in the top bar): list Sunday's order once (songs, scriptures, slide decks, parts like the offering or announcements, and reminders), each with a length. On Sunday the **Next** button under On screen, or the `N` key, starts each item: it goes on screen and the Timer starts for its length.
 - **Pre-service loop** (Slides → open a deck → **Loop**): the pages play by themselves every few seconds, with an optional **countdown to the service** on the Timer. The loop stops when anything else goes on screen or when the countdown reaches zero.
 - **Sermon recording** (Settings): while SAM Jet listens, it also records the sermon audio to *Documents › SAM Jet recordings* (Opus/WebM, about 30 MB an hour), saved piece by piece so a crash loses only seconds.
-- **Inbox**: prayer requests, questions for the pastor and testimonies sent from the members' phone page arrive here (with a count on the button). They stay on this computer. Each phone can send up to five a minute.
+- **Inbox**: prayer requests, questions for the pastor and testimonies sent from the members' phone page arrive here (with a count on the button). They stay on this computer. Each phone can send up to five a minute. **Show on screen** puts a question or testimony up as a quote, e.g. for a Q&A time.
 
 - **Stage display** (Outputs → Shows → *Stage display*): a plain screen for the preacher or worship leader with the time, the Timer, what is on screen **now** in large text, what comes **next** (the next verse, lyric slide, page or plan item), and messages typed under On screen (*Message to the stage display*, e.g. "5 minutes").
 - **Speaker captions** (Caption under On screen): save the names and roles of the pastor, guest ministers and worship leader, then show one as a lower third on the livestream. Captions appear on outputs set to Everything or Scripture only.
@@ -160,6 +161,16 @@ npm test           # reference detection and Bible tests
 npm run dist:win   # build a Windows installer (on Windows)
 npm run dist:mac   # build a Mac installer (on a Mac)
 ```
+
+### Releasing a new version
+
+Push a version tag and GitHub Actions builds the Windows and Mac installers and publishes them as a GitHub Release:
+
+```bash
+git tag v0.2.0 && git push origin v0.2.0
+```
+
+The tag sets the version inside the installers. SAM Jet checks the newest release once a day (Settings → *Updates*, which can be turned off). When a newer version is out, an **Update** button appears in the top bar and opens the release page. Only GitHub's public release information is fetched; nothing about the church is sent.
 
 The code is laid out like this:
 
