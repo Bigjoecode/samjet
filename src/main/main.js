@@ -10,7 +10,9 @@ import { createHub } from './hub.js';
 import { checkBackup, makeBackup, restoreBackup, writeAuto } from './backup.js';
 import { buildSite } from '../shared/site-export.js';
 import { generate as studioGenerate, cancel as studioCancel } from './studio.js';
-import { deckToPptx, easyWorshipSongs, findEasyWorship, pptxPages, songFilesIn, songFromFile } from './importers.js';
+import { deckToPptx, easyWorshipSongs, findEasyWorship, pptxPages, readBibleFile, songFilesIn, songFromFile } from './importers.js';
+import { layoutBible, suggestId } from '../shared/bible-import.js';
+import { findReferences } from '../shared/reference-parser.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const BIBLE_DIR = path.join(ROOT, 'data/bibles');
@@ -375,10 +377,70 @@ ipcMain.handle('backup:restore', () => {
 ipcMain.handle('backup:folder', () => path.join(app.getPath('userData'), 'backups'));
 
 ipcMain.handle('lexicon:load', () => JSON.parse(fs.readFileSync(path.join(ROOT, 'data/lexicon/strongs.json'), 'utf8')));
-ipcMain.handle('bibles:list', () => JSON.parse(fs.readFileSync(path.join(BIBLE_DIR, 'index.json'), 'utf8')));
+// Bibles that come with SAM Jet are in data/bibles; ones the church imports are
+// in userData/bibles, with their own index.json.
+const MY_BIBLES = () => path.join(app.getPath('userData'), 'bibles');
+const builtInBibles = () => JSON.parse(fs.readFileSync(path.join(BIBLE_DIR, 'index.json'), 'utf8'));
+const importedBibles = () => {
+  try { return JSON.parse(fs.readFileSync(path.join(MY_BIBLES(), 'index.json'), 'utf8')); } catch { return []; }
+};
+ipcMain.handle('bibles:list', () => [...builtInBibles(), ...importedBibles().map((b) => ({ ...b, imported: true }))]);
 ipcMain.handle('bibles:load', (_e, id) => {
   if (!/^[A-Za-z0-9_-]+$/.test(id)) throw new Error('Bad translation id');
-  return fs.readFileSync(path.join(BIBLE_DIR, `${id}.json`), 'utf8');
+  const mine = importedBibles().some((b) => b.id === id);
+  return fs.readFileSync(path.join(mine ? MY_BIBLES() : BIBLE_DIR, `${id}.json`), 'utf8');
+});
+
+// Importing: read and check the file first, then save it under the name the user confirms.
+const pendingBibles = new Map();
+ipcMain.handle('bibles:import', async (_e, given) => {
+  const res = typeof given === 'string' && given ? { filePaths: [given] } : await dialog.showOpenDialog(operatorWin, {
+    title: 'Import a Bible',
+    properties: ['openFile'],
+    filters: [{ name: 'Bible files', extensions: ['xml', 'osis', 'usfm', 'sfm', 'zip', 'txt', 'bblx', 'bbli', 'mybible', 'sqlite3', 'SQLite3', 'db'] }, { name: 'All files', extensions: ['*'] }],
+  });
+  if (res.canceled || !res.filePaths[0]) return null;
+  const file = res.filePaths[0];
+  if (!fs.existsSync(file) || !fs.statSync(file).isFile()) return { error: 'That file could not be found.' };
+  if (fs.statSync(file).size > 200 * 1024 * 1024) return { error: 'That file is too big to be a Bible.' };
+  try {
+    const bookIndex = (name) => findReferences(`${name} 1:1`, { mode: 'search' })[0]?.bookIndex ?? -1;
+    const { format, verses, details } = await readBibleFile(fs.readFileSync(file), bookIndex);
+    const kjv = JSON.parse(fs.readFileSync(path.join(BIBLE_DIR, 'KJV.json'), 'utf8'));
+    const laid = layoutBible(verses, kjv.books);
+    if (laid.filled < 50) return { error: `SAM Jet couldn't find Bible verses in ${path.basename(file)} (read as ${format}).` };
+    const taken = [...builtInBibles(), ...importedBibles()].map((b) => b.id);
+    const name = (details.name || path.basename(file).replace(/\.[^.]+$/, '')).slice(0, 80);
+    let id = String(details.abbreviation || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 10) || suggestId(name, taken);
+    if (taken.includes(id)) id = suggestId(id, taken);
+    const token = crypto.randomUUID();
+    pendingBibles.clear();
+    pendingBibles.set(token, laid.books);
+    const sample = laid.books[42]?.[2]?.[15] || laid.books[0]?.[0]?.[0] || '';
+    return { token, file: path.basename(file), format, name, id, filled: laid.filled, total: laid.total, booksFound: laid.booksFound, joined: laid.joined, sample };
+  } catch (err) {
+    return { error: `${path.basename(file)} could not be read: ${err.message}` };
+  }
+});
+ipcMain.handle('bibles:saveImport', (_e, { token, id, name }) => {
+  const books = pendingBibles.get(token);
+  if (!books) throw new Error('Import the file again');
+  id = String(id || '').trim();
+  if (!/^[A-Za-z0-9_-]{2,10}$/.test(id)) throw new Error('The short name must be 2 to 10 letters or numbers, e.g. NKJV');
+  if (builtInBibles().some((b) => b.id.toLowerCase() === id.toLowerCase())) throw new Error(`${id} is already one of SAM Jet's Bibles. Choose another short name.`);
+  name = String(name || id).trim().slice(0, 80);
+  saveJson(path.join(MY_BIBLES(), `${id}.json`), { id, name, books });
+  const index = importedBibles().filter((b) => b.id !== id);
+  index.push({ id, name, year: null, license: "Imported by your church: use it as your church's licence allows" });
+  saveJson(path.join(MY_BIBLES(), 'index.json'), index);
+  pendingBibles.delete(token);
+  return { id, name };
+});
+ipcMain.handle('bibles:remove', (_e, id) => {
+  if (!importedBibles().some((b) => b.id === id)) return false;
+  saveJson(path.join(MY_BIBLES(), 'index.json'), importedBibles().filter((b) => b.id !== id));
+  fs.rmSync(path.join(MY_BIBLES(), `${id}.json`), { force: true });
+  return true;
 });
 ipcMain.handle('settings:get', () => readSettings());
 ipcMain.handle('settings:set', (_e, patch) => {

@@ -4,6 +4,9 @@ const { contextBridge, ipcRenderer, webUtils } = require('electron');
 contextBridge.exposeInMainWorld('samjet', {
   listBibles: () => ipcRenderer.invoke('bibles:list'),
   loadBible: (id) => ipcRenderer.invoke('bibles:load', id).then((s) => JSON.parse(s)),
+  importBible: (file) => ipcRenderer.invoke('bibles:import', file),
+  saveImportedBible: (data) => ipcRenderer.invoke('bibles:saveImport', data),
+  removeBible: (id) => ipcRenderer.invoke('bibles:remove', id),
   getSettings: () => ipcRenderer.invoke('settings:get'),
   setSettings: (patch) => ipcRenderer.invoke('settings:set', patch),
   listDisplays: () => ipcRenderer.invoke('displays:list'),

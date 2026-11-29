@@ -59,6 +59,7 @@ SAM Jet listens to the sermon and spots Bible references as the preacher says th
 ## Languages
 
 - Bibles: KJV, BSB, ASV, BBE, YLT, Darby and Webster (public domain), and **Yoruba (YOR), Igbo (IBO) and Hausa (HAU)** contemporary Bibles from Biblica, CC BY-SA 4.0 (see `data/bibles/LICENSE-Biblica.txt`; added with `scripts/build-ebible.mjs` from eBible.org).
+- **Your own Bibles**: Settings → *Your own Bibles* → **Import a Bible…** reads e-Sword (.bblx), MySword, MyBible, Zefania XML, OSIS XML, USFM (or a zip of USFM files) and one-verse-per-line text files. SAM Jet shows how many verses it found and a sample (John 3:16), you confirm the name and short name (e.g. NKJV), and it appears beside the other Bibles, for search, live listening, two languages on screen and voice commands. Verses are lined up with the KJV's numbering. Only import Bibles your church may use: many modern translations are copyrighted. Encrypted e-Sword modules can't be read.
 - **Two languages on screen**: Settings → *Second Bible shown under each verse*, e.g. KJV with Yoruba underneath.
 - **Songs in two languages**: in the song editor, add the second-language lyrics with the same part names ([Verse 1], [Chorus]); both show on each slide.
 - Saying "read it in Yoruba / Igbo / Hausa" switches the Bible.
@@ -87,6 +88,7 @@ SAM Jet listens to the sermon and spots Bible references as the preacher says th
 - **+ New deck:** paste your sermon notes or outline and press **Build deck**. The first line becomes the title page. Headings (`1.`, `Point 2:`, `#`, `Response:`) start a page of points and bullets fill it. A Bible reference on its own line becomes a scripture page with the verse text, and a line in quotation marks becomes a quote. This uses simple rules, not AI. You can also start a blank deck, or import a **PowerPoint** (text and the first picture on each slide), a **PDF** (each page exactly as printed) or **pictures**.
 - **Present:** click a page to preview it, double-click to put it on screen, drag pages to reorder. `Space`/`PgDn` next page, `PgUp` back.
 - **Edit a page:** choose its layout (Title, Points, Announcement, Scripture, Quote, Picture), heading, text, picture and speaker notes. Type a reference on a Scripture page and the verse is looked up.
+- **Speaker notes on the stage display:** the notes on a page show to the preacher on a stage display output (never on the projector or livestream).
 - **As the sermon goes:** while listening, SAM Jet suggests the page the preacher has reached, ready to present with one click.
 - **Export** any deck to PowerPoint or PDF. Right-click a deck to rename, duplicate or delete it.
 
