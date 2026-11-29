@@ -399,6 +399,7 @@
           <button class="subtab qtab active" data-q="queue">Queue</button>
           <button class="subtab qtab" data-q="setlist">Setlist</button>
         </div>
+        <button id="copySetlist" class="btn ghost small" hidden title="Copy the songs with their keys, for the band">Copy</button>
         <button id="clearQueue" class="btn ghost small">Clear all</button>
       </div>
       <ol id="queue" class="list queue"></ol>
@@ -504,6 +505,13 @@
     <form method="dialog" class="settings">
       <div class="dialog-head"><h2>Service plan</h2><button value="close" class="icon-btn" title="Close">&times;</button></div>
       <p class="hint">List Sunday’s order once. On Sunday, the <b>Next</b> button under On screen (or the <kbd>N</kbd> key) starts each item: it goes on screen and the Timer starts for its length.</p>
+      <div class="btnrow saved-plans">
+        <select id="savedPlans" title="Plans you have saved"></select>
+        <button type="button" id="planLoad" class="btn ghost small">Use this plan</button>
+        <button type="button" id="planSaveAs" class="btn ghost small">Save this plan as&hellip;</button>
+        <button type="button" id="planDelete" class="btn ghost small danger-text" title="Delete the saved plan">Delete</button>
+      </div>
+      <div id="planSaveRow" class="btnrow" hidden><input id="planName" maxlength="60" placeholder="e.g. Sunday service, Midweek service, Night vigil" /><button type="button" id="planSaveOk" class="btn gold small">Save</button></div>
       <ol id="planList" class="list setlist plan-list"></ol>
       <div class="plan-add">
         <select id="planType"><option value="song">Song</option><option value="scripture">Scripture</option><option value="deck">Slides</option><option value="media">Picture, video or music</option><option value="part">Part (timer only)</option><option value="note">Reminder (not shown)</option></select>

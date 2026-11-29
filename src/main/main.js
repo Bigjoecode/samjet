@@ -621,6 +621,8 @@ ipcMain.handle('report:log', (_e, { day, entry }) => {
   if (!DAY.test(String(day)) || !entry || typeof entry.kind !== 'string') return false;
   return appendLog(day, entry);
 });
+// Copying text works even when the window doesn't have focus.
+ipcMain.handle('clipboard:text', (_e, text) => { clipboard.writeText(String(text).slice(0, 200000)); return true; });
 ipcMain.handle('ushers:save', (_e, d) => {
   const entry = { kind: 'attendance', at: Date.now(), ...normalizeAttendance(d) };
   appendLog(dayKey(), entry);

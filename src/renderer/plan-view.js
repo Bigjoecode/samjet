@@ -114,7 +114,53 @@ export function initPlan(ctx) {
     render();
   };
   $('planRestart').onclick = () => { current = -1; render(); toast('The plan starts again from the top'); };
-  $('planBtn').onclick = () => { renderAddForm(); render(); $('planDialog').showModal(); };
+  // Saved plans: Sunday service, midweek service, night vigil... Loading one copies it into today's plan.
+  let saved = state.settings.savedPlans || [];
+  function renderSaved() {
+    $('savedPlans').innerHTML = saved.length ? saved.map((p) => `<option value="${p.id}">${esc(p.name)} (${p.items.length} items)</option>`).join('') : '<option value="">No saved plans yet</option>';
+    $('planLoad').disabled = $('planDelete').disabled = !saved.length;
+  }
+  $('planSaveAs').onclick = () => {
+    if (!plan.length) return toast('Add some items to the plan first');
+    $('planSaveRow').hidden = false;
+    $('planName').value = saved.find((p) => p.id === $('savedPlans').value)?.name || '';
+    $('planName').focus();
+  };
+  $('planName').addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); $('planSaveOk').click(); } });
+  $('planSaveOk').onclick = () => {
+    const name = $('planName').value.trim();
+    if (!name) return toast('Give the plan a name, e.g. Sunday service');
+    const items = plan.map((it) => ({ ...it, id: newId() }));
+    const same = saved.find((p) => p.name.toLowerCase() === name.toLowerCase());
+    if (same) same.items = items;
+    else saved.push({ id: newId(), name, items });
+    ctx.applySettings({ savedPlans: saved });
+    $('planSaveRow').hidden = true;
+    renderSaved();
+    $('savedPlans').value = (same || saved.at(-1)).id;
+    toast(same ? `Updated the saved plan “${name}”` : `Saved “${name}”. Choose it here next time.`);
+  };
+  $('planLoad').onclick = () => {
+    const p = saved.find((x) => x.id === $('savedPlans').value);
+    if (!p) return;
+    plan = p.items.map((it) => ({ ...it, id: newId() }));
+    current = -1;
+    save();
+    render();
+    toast(`Using “${p.name}”. Change anything for today; the saved plan stays as it was.`);
+  };
+  $('planDelete').onclick = () => {
+    const p = saved.find((x) => x.id === $('savedPlans').value);
+    if (!p) return;
+    if ($('planDelete').textContent !== 'Click again to delete') { $('planDelete').textContent = 'Click again to delete'; setTimeout(() => ($('planDelete').textContent = 'Delete'), 3000); return; }
+    $('planDelete').textContent = 'Delete';
+    saved = saved.filter((x) => x !== p);
+    ctx.applySettings({ savedPlans: saved });
+    renderSaved();
+    toast(`Deleted the saved plan “${p.name}”`);
+  };
+
+  $('planBtn').onclick = () => { renderAddForm(); render(); renderSaved(); $('planSaveRow').hidden = true; $('planDialog').showModal(); };
 
   render();
   return { start, next: () => start(current + 1), render };

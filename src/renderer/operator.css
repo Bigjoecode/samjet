@@ -686,3 +686,7 @@ dialog.designer[open] { display: flex; }
 .keys-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .keys-table td { padding: 4px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
 .keys-table td:first-child { white-space: nowrap; width: 1%; }
+
+.sl-key { color: var(--gold); font-size: 11px; font-weight: 700; margin-left: 4px; }
+.saved-plans select { flex: 1; min-width: 160px; }
+#planSaveRow input { flex: 1; }

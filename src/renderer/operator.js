@@ -507,8 +507,10 @@ document.querySelectorAll('.qtab').forEach((b) =>
     document.querySelectorAll('.qtab').forEach((t) => t.classList.toggle('active', t === b));
     $('queue').hidden = b.dataset.q !== 'queue';
     $('setlist').hidden = b.dataset.q !== 'setlist';
+    $('copySetlist').hidden = b.dataset.q !== 'setlist';
   })
 );
+$('copySetlist').onclick = () => songs?.copySetlist();
 $('clearQueue').onclick = () => {
   if (!$('setlist').hidden) return songs?.clearSetlist();
   state.queue = [];

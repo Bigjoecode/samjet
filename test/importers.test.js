@@ -135,3 +135,43 @@ test('ProPresenter 7 songs: groups, slides and the title', async () => {
   assert.deepEqual(sections[0].lines, ['Morning breaks across the river', 'Every hill is gold', 'Lantern light along the water']);
   assert.throws(() => proPresenter7Song(Buffer.from('not a pro file at all'), 'x'), /could not be read|No lyrics/);
 });
+
+import { songSelectUsr, songSelectText, openSongSong } from '../src/main/importers.js';
+
+test('CCLI SongSelect .usr files', () => {
+  const usr = '[File]\nType=SongSelect Import File\nVersion=3.0\n[S A22025]\nTitle=Amazing Grace (My Chains Are Gone)\nAuthor=Chris Tomlin | Louie Giglio\nCopyright=2006 worshiptogether.com songs\nKeys=G\nFields=Verse 1/tChorus\nWords=Amazing grace how sweet the sound/nThat saved a wretch like me/tMy chains are gone/nI\'ve been set free/t';
+  const s = songSelectUsr(usr, 'x');
+  assert.equal(s.title, 'Amazing Grace (My Chains Are Gone)');
+  assert.equal(s.author, 'Chris Tomlin, Louie Giglio');
+  assert.equal(s.ccli, '22025');
+  assert.equal(s.key, 'G');
+  assert.equal(s.text, '[Verse 1]\nAmazing grace how sweet the sound\nThat saved a wretch like me\n\n[Chorus]\nMy chains are gone\nI\'ve been set free');
+  const f = songFromFile('song.usr', Buffer.from(usr));
+  assert.equal(f.source, 'SongSelect');
+});
+
+test("SongSelect's text download keeps the details out of the lyrics", () => {
+  const txt = 'Way Maker\n\nVerse 1\nYou are here moving in our midst\nI worship You\n\nChorus\nWay maker miracle worker\n\nCCLI Song # 7115744\nOsinachi Kalu Okoro Egbu\n© 2016 Integrity Music Europe\nFor use solely with the SongSelect® Terms of Use. All rights reserved. www.ccli.com\nCCLI License # 1234567';
+  const s = songFromFile('Way Maker.txt', Buffer.from(txt));
+  assert.equal(s.source, 'SongSelect');
+  assert.equal(s.title, 'Way Maker');
+  assert.equal(s.ccli, '7115744');
+  assert.equal(s.author, 'Osinachi Kalu Okoro Egbu');
+  assert.equal(s.copyright, '2016 Integrity Music Europe');
+  assert.ok(!/CCLI|Terms of Use/.test(s.text));
+  assert.match(s.text, /^Verse 1\nYou are here/);
+  // An ordinary text file is unchanged.
+  assert.equal(songFromFile('Hymn.txt', Buffer.from('Line one\nLine two')).source, 'Text');
+});
+
+test('OpenSong songs, with chords and no file extension', () => {
+  const xml = '<?xml version="1.0" encoding="UTF-8"?><song><title>Great Is Thy Faithfulness</title><author>Thomas Chisholm</author><ccli>18723</ccli><key>D</key><lyrics>[V1]\n.D       G\n Great is Thy faithfulness\n;a comment\n O God my|Father\n[C]\n Great is Thy faithfulness</lyrics></song>';
+  const s = songFromFile('Great Is Thy Faithfulness', Buffer.from(xml));
+  assert.equal(s.source, 'OpenSong');
+  assert.equal(s.key, 'D');
+  assert.equal(s.ccli, '18723');
+  assert.equal(s.text, '[Verse 1]\nD       G\nGreat is Thy faithfulness\nO God my Father\n\n[Chorus]\nGreat is Thy faithfulness');
+  const parsed = parseLyrics(s.text);
+  assert.deepEqual(parsed.sections[0].chords[0], [[0, 'D'], [9, 'G']]);
+  assert.throws(() => songFromFile('README', Buffer.from('just some notes')));
+});

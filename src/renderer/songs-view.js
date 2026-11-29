@@ -1,5 +1,5 @@
 // The Songs tab: library, slides, setlist, importing, and following the singers.
-import { parseLyrics, songSlides, slideForKey, songToText, searchSongs, newSongId, songKey } from '../shared/songs.js';
+import { parseLyrics, songSlides, slideForKey, songToText, searchSongs, newSongId, songKey, transposeChord } from '../shared/songs.js';
 import { buildSongIndex, recogniseSong, followSlide } from '../shared/song-follow.js';
 import { renderSlide } from './slide.js';
 
@@ -244,6 +244,28 @@ export async function initSongs(ctx) {
 
   // ---------- setlist ----------
 
+  // The key the band plays a song in: from its chords (with any transposing), or the key its file gave.
+  function keyOf(s) {
+    const steps = +s.transpose || 0;
+    const fromChords = songKey(s, steps);
+    if (fromChords) return fromChords;
+    if (!s.key || !/^[A-G](#|b)?m?$/.test(s.key)) return s.key || '';
+    const minor = s.key.endsWith('m');
+    return transposeChord(s.key.replace(/m$/, ''), steps, /b/.test(s.key.slice(1, 2))) + (minor ? 'm' : '');
+  }
+  async function copySetlist() {
+    if (!S.setlist.length) return toast('The setlist is empty');
+    const day = new Date().toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' });
+    const lines = S.setlist.map((id, i) => {
+      const s = byId(id);
+      if (!s) return null;
+      const k = keyOf(s);
+      return `${i + 1}. ${s.title}${k ? ` (key ${k})` : ''}${s.author ? ` – ${s.author}` : ''}`;
+    }).filter(Boolean);
+    await api.copyText(`Songs for ${day}\n${lines.join('\n')}`);
+    toast('Copied the setlist with keys. Paste it into the band’s WhatsApp group.');
+  }
+
   function renderSetlist() {
     const ol = $('setlist');
     if (!S.setlist.length) {
@@ -254,7 +276,8 @@ export async function initSongs(ctx) {
       .map((id, i) => {
         const s = byId(id);
         if (!s) return '';
-        return `<li data-i="${i}" class="${S.live?.songId === id ? 'current' : ''}"><span class="sl-num">${i + 1}</span><span class="sl-title">${esc(s.title)}</span>
+        const k = keyOf(s);
+        return `<li data-i="${i}" class="${S.live?.songId === id ? 'current' : ''}"><span class="sl-num">${i + 1}</span><span class="sl-title">${esc(s.title)}${k ? ` <span class="sl-key">${esc(k)}</span>` : ''}</span>
           <button class="icon-btn" data-sl="play" title="Present">&#9654;</button><button class="icon-btn" data-sl="up" title="Move up">&uarr;</button><button class="icon-btn" data-sl="down" title="Move down">&darr;</button><button class="icon-btn" data-sl="remove" title="Remove">&times;</button></li>`;
       })
       .join('');
@@ -469,7 +492,7 @@ export async function initSongs(ctx) {
     for (const raw of raws) {
       const { sections, order } = parseLyrics(raw.text || '');
       if (!sections.length) { failures.push({ name: raw.title, error: 'no lyrics found' }); continue; }
-      const song = { id: newSongId(), title: (raw.title || 'Untitled').slice(0, 120), author: raw.author || '', ccli: raw.ccli || '', copyright: raw.copyright || '', sections, order, draft: true, source: raw.source || 'Import' };
+      const song = { id: newSongId(), title: (raw.title || 'Untitled').slice(0, 120), author: raw.author || '', ccli: raw.ccli || '', copyright: raw.copyright || '', key: raw.key || '', sections, order, draft: true, source: raw.source || 'Import' };
       if (have.has(key(song))) { dupes++; continue; }
       have.add(key(song));
       S.songs.push(song);
@@ -607,5 +630,6 @@ export async function initSongs(ctx) {
     list: () => S.songs,
     peekNext: () => { const n = S.live?.slides[S.live.index + 1]; return n ? { label: `${n.title} · ${n.label}`, text: n.lines.join('\n'), lines: n.lines, chords: n.chords } : null; },
     presentSong: (id) => { if (byId(id)) { select(id); present(0); } },
+    copySetlist,
   };
 }
