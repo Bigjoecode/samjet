@@ -15,7 +15,7 @@ import os from 'node:os';
 import { BrowserWindow, screen } from 'electron';
 import { outputsFrom } from '../shared/themes.js';
 
-export const COMMANDS = ['next', 'prev', 'clear', 'black', 'logo', 'live', 'show', 'play', 'pause', 'plan', 'planitem', 'fade', 'quick'];
+export const COMMANDS = ['next', 'prev', 'clear', 'black', 'logo', 'live', 'show', 'play', 'pause', 'plan', 'planitem', 'fade', 'quick', 'say'];
 
 /** This computer's addresses on the local network, for phones to connect to. */
 export function lanAddresses() {
@@ -34,7 +34,7 @@ export function publicSettings(s) {
   return { theme: s.theme, themes: s.themes || [], outputs: outputsFrom(s), fontScale: s.fontScale, timerLook: s.timerLook || {} };
 }
 
-export function createHub({ ROOT, preload, readSettings, onCommand, onState, mediaDir, getPublished = () => [], onRequest = () => {}, getAttendance = () => null, onAttendance = () => null }) {
+export function createHub({ ROOT, preload, readSettings, onCommand, onState, mediaDir, getPublished = () => [], onRequest = () => {}, getAttendance = () => null, onAttendance = () => null, getRequests = () => [], onRequestUpdate = () => null }) {
   const recent = new Map(); // phone address -> times of its last requests (rate limit)
   // history: what has been on screen today, for members who join late.
   const state = { slide: { kind: 'blank' }, timer: null, alert: null, history: [], next: null, stageMessage: null, media: null, plan: null, quick: null };
@@ -236,6 +236,24 @@ export function createHub({ ROOT, preload, readSettings, onCommand, onState, med
     if (p === '/remote' || p === '/remote/') { res.writeHead(302, { Location: '/r/remote.html' }); return res.end(); }
     if (p === '/api/check-pin') return json(res, allowed(req, url) ? 200 : 401, { ok: allowed(req, url) });
 
+    // Prayer team page: the requests from members' phones (needs the PIN).
+    if (p === '/prayer' || p === '/prayer/') { res.writeHead(302, { Location: '/r/prayer.html' }); return res.end(); }
+    if (p === '/api/requests') {
+      if (!allowed(req, url)) return json(res, 401, { error: 'Wrong or missing PIN' });
+      if (req.method === 'GET') return json(res, 200, getRequests());
+      if (req.method === 'POST') {
+        let body = '';
+        req.on('data', (c) => { body += c; if (body.length > 4000) req.destroy(); });
+        req.on('end', () => {
+          try {
+            const d = JSON.parse(body);
+            json(res, 200, onRequestUpdate({ id: String(d.id || ''), done: !!d.done }) || { ok: false });
+          } catch { json(res, 400, { error: 'That could not be read.' }); }
+        });
+        return;
+      }
+    }
+
     // Ushers' page: today's attendance and first timers (needs the PIN, like the remote).
     if (p === '/ushers' || p === '/ushers/') { res.writeHead(302, { Location: '/r/ushers.html' }); return res.end(); }
     if (p === '/api/ushers') {
@@ -259,7 +277,7 @@ export function createHub({ ROOT, preload, readSettings, onCommand, onState, med
     if (cmd && COMMANDS.includes(cmd[1])) {
       // Control from another device needs the PIN; this computer (OBS, Companion) doesn't.
       if (!allowed(req, url)) return json(res, 401, { error: 'Wrong or missing PIN' });
-      onCommand(cmd[1], { ref: (url.searchParams.get('ref') || '').slice(0, 60), i: Number.parseInt(url.searchParams.get('i') || '', 10) });
+      onCommand(cmd[1], { ref: (url.searchParams.get('ref') || '').slice(0, 60), i: Number.parseInt(url.searchParams.get('i') || '', 10), text: (url.searchParams.get('text') || '').trim().slice(0, 200) });
       return json(res, 200, { ok: true, command: cmd[1] });
     }
     if (p.startsWith('/api/')) return json(res, 404, { error: 'Unknown command', commands: COMMANDS });

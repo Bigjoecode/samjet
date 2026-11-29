@@ -542,9 +542,17 @@
     </form>
   </dialog>
 
+  <dialog id="startDialog" class="wide">
+    <form method="dialog" class="settings">
+      <div class="dialog-head"><h2>Getting started</h2><span id="startProgress" class="hint-inline"></span><button value="close" class="icon-btn" title="Close">&times;</button></div>
+      <p class="hint">Everything a new media team needs before Sunday. Ticks appear by themselves as each step is done. Open this again from Settings, or with <kbd>?</kbd>.</p>
+      <ol id="startList" class="start-list"></ol>
+    </form>
+  </dialog>
+
   <dialog id="keysDialog" class="wide">
     <form method="dialog" class="settings">
-      <div class="dialog-head"><h2>Keyboard</h2><button value="close" class="icon-btn" title="Close">&times;</button></div>
+      <div class="dialog-head"><h2>Keyboard</h2><button type="button" id="keysStart" class="btn ghost small">Getting started checklist</button><button value="close" class="icon-btn" title="Close">&times;</button></div>
       <div class="keys-grid">
         <section><h3>Everywhere</h3><table class="keys-table"><tr><td><kbd>C or Esc</kbd></td><td>Clear the screen (keep the background)</td></tr><tr><td><kbd>B</kbd></td><td>Black out, press again to come back</td></tr><tr><td><kbd>T</kbd></td><td>Timer</td></tr><tr><td><kbd>N</kbd></td><td>Start the next item in the service plan</td></tr><tr><td><kbd>?</kbd></td><td>This list</td></tr></table></section>
         <section><h3>Scriptures</h3><table class="keys-table"><tr><td><kbd>/</kbd></td><td>Search</td></tr><tr><td><kbd>Enter</kbd> <kbd>Enter</kbd></td><td>Preview, then show it</td></tr><tr><td><kbd>Tab (in search)</kbd></td><td>References or words (and topics with AI)</td></tr><tr><td><kbd>Space</kbd></td><td>Show what is in Preview</td></tr><tr><td><kbd>← →</kbd></td><td>Previous / next verse, or part of a long passage</td></tr><tr><td><kbd>< ></kbd></td><td>Previous / next chapter</td></tr><tr><td><kbd>1–9</kbd></td><td>That verse of the chapter (type 1 6 for verse 16)</td></tr><tr><td><kbd>L</kbd></td><td>Live on/off: preview goes straight to the screen</td></tr><tr><td><kbd>Q</kbd></td><td>Add Preview to the queue</td></tr></table></section>
@@ -632,7 +640,7 @@
 
   <dialog id="settings">
     <form method="dialog" class="settings">
-      <h2>Settings</h2>
+      <div class="dialog-head"><h2>Settings</h2><button type="button" id="startOpen" class="btn ghost small">Getting started checklist</button></div>
       <label>Deepgram API key
         <input id="dgKey" type="password" placeholder="Paste key from console.deepgram.com" autocomplete="off" />
       </label>

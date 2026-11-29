@@ -171,12 +171,13 @@ export async function initOutputs(ctx) {
     if (!host) { box.innerHTML = '<p class="warn">This computer isn’t on a network. Connect it to the church Wi-Fi or router.</p>'; return; }
     const base = `http://${host}:${st.server.port}`;
     const pin = String(server().pin || '');
-    const [qrLive, qrRemote, qrBand, qrUshers] = await Promise.all([api.makeQr(`${base}/live`), api.makeQr(`${base}/remote`), api.makeQr(`${base}/band`), api.makeQr(`${base}/ushers`)]);
+    const [qrLive, qrRemote, qrBand, qrUshers, qrPrayer] = await Promise.all([api.makeQr(`${base}/live`), api.makeQr(`${base}/remote`), api.makeQr(`${base}/band`), api.makeQr(`${base}/ushers`), api.makeQr(`${base}/prayer`)]);
     box.innerHTML = `<div class="phone-card"><img src="${qrLive}" alt="" /><div><b>Members: follow along</b><code>${esc(base)}/live</code><p class="hint">Scripture as it goes on screen, and sermon notes you publish from the Studio.</p>
         <button type="button" class="btn small gold" id="qrOnScreen">Show this QR on screen</button></div></div>
       <div class="phone-card"><img src="${qrRemote}" alt="" /><div><b>Media team: phone remote</b><code>${esc(base)}/remote</code><p class="hint">PIN <b class="pin">${esc(pin)}</b> <button type="button" class="btn ghost small" id="newPin">New PIN</button></p></div></div>
       <div class="phone-card"><img src="${qrBand}" alt="" /><div><b>Band: words and chords</b><code>${esc(base)}/band</code><p class="hint">The song on screen with its chords, and the part coming next, for musicians’ phones and tablets.</p></div></div>
       <div class="phone-card"><img src="${qrUshers}" alt="" /><div><b>Ushers: attendance and first timers</b><code>${esc(base)}/ushers</code><p class="hint">Count men, women and children, and add first timers’ names. It goes into the service report, and <b>Report → Welcome them on screen</b> puts up a welcome. Same PIN as the remote.</p></div></div>
+      <div class="phone-card"><img src="${qrPrayer}" alt="" /><div><b>Prayer team</b><code>${esc(base)}/prayer</code><p class="hint">Prayer requests, questions and testimonies from members’ phones as they arrive; mark each one prayed for. Same PIN as the remote.</p></div></div>
       ${st.addresses.length > 1 ? `<p class="hint">If phones can’t connect, try this computer’s other address: ${st.addresses.slice(1).map(esc).join(', ')}</p>` : ''}`;
     $('qrOnScreen').onclick = () => {
       ctx.goLive({ kind: 'page', layout: 'image', image: qrLive, title: `Follow along on your phone: ${base}/live`, lines: [], reference: 'Follow along QR code' });
