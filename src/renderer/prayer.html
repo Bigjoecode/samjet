@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'" />
+  <meta name="theme-color" content="#0a1a3f" />
+  <title>Prayer team · SAM Jet</title>
+  <style>
+    :root { --bg: #07090f; --panel: #0e1220; --panel-2: #141a2d; --line: #222a42; --text: #e8ebf3; --muted: #8b93ab; --gold: #e2b64a; --green: #3ecf8e; --blue: #6ea8ff; --purple: #c39bff; color-scheme: dark; }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, 'Segoe UI', sans-serif; padding: 14px; max-width: 620px; margin-inline: auto; }
+    h1 { font-size: 16px; letter-spacing: 0.08em; margin: 4px 0 12px; display: flex; align-items: center; gap: 8px; }
+    h1 b { color: var(--gold); }
+    h1 .count { margin-left: auto; font-size: 13px; color: var(--muted); letter-spacing: 0; font-weight: 400; }
+    nav { display: flex; gap: 6px; margin-bottom: 10px; overflow-x: auto; }
+    nav button { white-space: nowrap; }
+    nav button.on { background: var(--text); color: var(--bg); border-color: var(--text); }
+    button { font: inherit; font-weight: 600; border-radius: 999px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); padding: 8px 14px; touch-action: manipulation; }
+    .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; margin: 10px 0; }
+    .card.done { opacity: 0.55; }
+    .meta { display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--muted); flex-wrap: wrap; }
+    .kind { font-weight: 700; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; padding: 2px 8px; border-radius: 999px; }
+    .kind.prayer { background: rgba(226, 182, 74, 0.15); color: var(--gold); }
+    .kind.question { background: rgba(110, 168, 255, 0.15); color: var(--blue); }
+    .kind.testimony { background: rgba(195, 155, 255, 0.15); color: var(--purple); }
+    .text { margin: 8px 0 10px; white-space: pre-wrap; font-size: 17px; }
+    .mark.done { background: var(--green); border-color: var(--green); color: #06210f; }
+    .empty { color: var(--muted); text-align: center; padding: 40px 10px; }
+    .pin { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px; }
+    form { display: flex; gap: 8px; }
+    input { flex: 1; min-width: 0; font: inherit; font-size: 18px; padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); }
+    .gold { background: var(--gold); color: #1a1405; border-color: var(--gold); border-radius: 12px; }
+    .msg { color: var(--muted); font-size: 14px; min-height: 20px; margin-top: 10px; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <h1><b>SAM</b> JET &middot; prayer team <span id="count" class="count"></span></h1>
+  <div id="pinBox" class="pin" hidden>
+    <p>Enter the PIN shown in SAM Jet under <b>Outputs &rarr; Phones</b>.</p>
+    <form id="pinForm"><input id="pin" inputmode="numeric" autocomplete="one-time-code" placeholder="PIN" maxlength="8" /><button class="gold">OK</button></form>
+    <p id="pinMsg" class="msg"></p>
+  </div>
+  <div id="app" hidden>
+    <nav>
+      <button data-f="open" class="on">Not prayed yet</button>
+      <button data-f="prayer">Prayer requests</button>
+      <button data-f="question">Questions</button>
+      <button data-f="testimony">Testimonies</button>
+      <button data-f="all">All</button>
+    </nav>
+    <div id="list"></div>
+    <p id="msg" class="msg"></p>
+  </div>
+  <script type="module" src="prayer.js"></script>
+</body>
+</html>

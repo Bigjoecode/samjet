@@ -4,6 +4,10 @@ Live scripture presentation for **Salvation Gospel Mission International (SGMI)*
 
 SAM Jet listens to the sermon and spots Bible references as the preacher says them, for example "John chapter three verse sixteen" or "Romans 8:28". The operator sees each verse in Preview and puts it on the projector or the livestream with one key.
 
+## Getting started
+
+The first time SAM Jet opens, a **Getting started** checklist shows the steps before Sunday (projector, look, live listening, songs, plan, phones, backups, AI). The ticks appear by themselves as each step is done, and **Show me** opens the right place. Open it again from Settings or the keyboard list (`?`).
+
 ## What it does (Phase 1)
 
 - **Live detection:** transcribes the sermon through Deepgram and finds references, including spoken numbers ("first Corinthians thirteen four to seven") and follow-ons ("and verse seventeen…").
@@ -58,7 +62,7 @@ SAM Jet listens to the sermon and spots Bible references as the preacher says th
 
 - Turn on **Outputs → Allow other computers on the church network**, then look under **Outputs → Phones**.
 - **Members** scan the QR code (press **Show this QR on screen** to put it on the projector) and see each verse on their phone as it goes up, earlier verses from today, and the sermon notes you **Publish to members** from the Content Studio. No app to install; phones must be on the same Wi-Fi as this computer.
-- **Media team remote**: Next, Back, Clear, Black, Logo, Live on/off, and "show John 3:16" from a phone. It shows what is on screen and what comes next, has **Play/Pause** while a video is up and **Fade music**, and lists the **service plan**: tap any item to start it, or press **Next in plan**. It asks for the PIN shown under Phones (**New PIN** changes it). Remote control from other devices always needs the PIN; from this computer (OBS, Companion) it doesn't.
+- **Media team remote**: Next, Back, Clear, Black, Logo, Live on/off, and "show John 3:16" from a phone. It shows what is on screen and what comes next, can put a typed message on screen (e.g. a car blocking the gate), has **Play/Pause** while a video is up and **Fade music**, and lists the **service plan**: tap any item to start it, or press **Next in plan**. It asks for the PIN shown under Phones (**New PIN** changes it). Remote control from other devices always needs the PIN; from this computer (OBS, Companion) it doesn't.
 
 ## Languages
 
@@ -67,6 +71,11 @@ SAM Jet listens to the sermon and spots Bible references as the preacher says th
 - **Two languages on screen**: Settings → *Second Bible shown under each verse*, e.g. KJV with Yoruba underneath.
 - **Songs in two languages**: in the song editor, add the second-language lyrics with the same part names ([Verse 1], [Chorus]); both show on each slide.
 - Saying "read it in Yoruba / Igbo / Hausa" switches the Bible.
+
+## Prayer team
+
+- The prayer team opens `http://<this computer>:4316/prayer` on their phones (QR code in Outputs → Phones; same PIN as the remote). Prayer requests, questions and testimonies from members' phones appear as they arrive, and **Mark prayed for** marks them done here and in SAM Jet's Inbox.
+- The words only travel with the PIN: the network only hears that something changed.
 
 ## Ushers and first timers
 

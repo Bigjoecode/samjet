@@ -75,6 +75,19 @@ const hub = createHub({
     list.unshift({ id: crypto.randomUUID(), ...r, done: false });
     saveJson(REQUESTS_FILE(), list.slice(0, 2000));
     operatorWin?.webContents.send('requests:new', r);
+    hub.send('requests', { changed: Date.now() }); // only a nudge: the words need the PIN
+  },
+  // The prayer team's phones: the newest requests, and marking them prayed for.
+  getRequests: () => readRequests().slice(0, 300).map(({ id, kind, name, text, at, done }) => ({ id, kind, name, text, at, done: !!done })),
+  onRequestUpdate: ({ id, done }) => {
+    const list = readRequests();
+    const r = list.find((x) => x.id === id);
+    if (!r) return { ok: false };
+    r.done = done;
+    saveJson(REQUESTS_FILE(), list);
+    operatorWin?.webContents.send('requests:changed');
+    hub.send('requests', { changed: Date.now() });
+    return { ok: true };
   },
   // Ushers' figures go into the day's service log (latest wins).
   getAttendance: () => readDay(dayKey()).filter((e) => e.kind === 'attendance').at(-1) || null,
@@ -324,7 +337,11 @@ function readRequests() {
   try { return JSON.parse(fs.readFileSync(REQUESTS_FILE(), 'utf8')); } catch { return []; }
 }
 ipcMain.handle('requests:load', () => readRequests());
-ipcMain.handle('requests:save', (_e, list) => (saveJson(REQUESTS_FILE(), list), true));
+ipcMain.handle('requests:save', (_e, list) => {
+  saveJson(REQUESTS_FILE(), list);
+  hub.send('requests', { changed: Date.now() });
+  return true;
+});
 
 // ---------- sermon recordings ----------
 

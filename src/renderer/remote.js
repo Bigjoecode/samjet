@@ -50,6 +50,14 @@ document.querySelectorAll('[data-cmd]').forEach((b) =>
     }
   })
 );
+$('sayForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const text = $('say').value.trim();
+  if (!text) return;
+  await send(`say?text=${encodeURIComponent(text)}`);
+  $('say').value = '';
+  $('say').blur();
+});
 $('goForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const ref = $('ref2').value.trim();

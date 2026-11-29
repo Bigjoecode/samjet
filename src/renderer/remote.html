@@ -22,7 +22,7 @@
     .big { font-size: 22px; padding: 28px 10px; }
     .gold { background: var(--gold); color: #1a1405; border-color: var(--gold); }
     .black { background: #000; border-color: #fff; }
-    form { display: flex; gap: 8px; }
+    form { display: flex; gap: 8px; margin-bottom: 10px; }
     input { flex: 1; min-width: 0; font: inherit; font-size: 18px; padding: 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); }
     .msg { color: var(--muted); font-size: 14px; min-height: 20px; margin-top: 10px; }
     .pin { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px; }
@@ -66,6 +66,7 @@
       <button id="planNext" class="gold" data-cmd="plan" hidden>Next in plan &rsaquo;</button>
       <button data-cmd="fade" title="Fade the background music out">&#9835; Fade music</button>
     </div>
+    <form id="sayForm"><input id="say" placeholder="A message for the screen" maxlength="200" autocomplete="off" /><button>Show</button></form>
     <form id="goForm"><input id="ref2" placeholder="John 3:16, ps 23:1" autocomplete="off" /><button class="gold">Show</button></form>
     <p id="msg" class="msg"></p>
     <div id="quickBox" hidden>

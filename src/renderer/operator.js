@@ -824,6 +824,8 @@ function renderInbox() {
         <p class="msg">${esc(r.text)}</p><div class="item-actions"><button type="button" class="btn gold" data-r="show" title="Show it on screen, e.g. a question in a Q&amp;A">Show on screen</button><button type="button" class="btn ghost" data-r="done">${r.done ? 'Not done' : 'Done'}</button><button type="button" class="btn ghost danger-text" data-r="delete">Delete</button></div></li>`).join('')
     : '<li class="empty">Nothing here.</li>';
 }
+// The prayer team marked something on a phone.
+api.on('requests:changed', async () => { inbox = await api.requests.load(); renderInbox(); });
 api.on('requests:new', async (r) => {
   inbox = await api.requests.load();
   renderInbox();
@@ -966,6 +968,7 @@ api.on('remote:command', (msg) => {
   else if (cmd === 'play' || cmd === 'pause') media?.remote(cmd);
   else if (cmd === 'fade') media?.fadeMusic();
   else if (cmd === 'quick') showQuick(msg.ref);
+  else if (cmd === 'say' && msg.text) goLive({ kind: 'page', layout: 'text', title: msg.text, lines: [], reference: msg.text.slice(0, 40) });
   else if (cmd === 'plan') plan?.next();
   else if (cmd === 'planitem' && Number.isInteger(msg.i)) plan?.start(msg.i);
 });
@@ -1012,6 +1015,35 @@ $('backupFolderBtn').onclick = async () => {
   }
 };
 $('backupFolderOff').onclick = async () => { await applySettings({ backupFolder: '' }); drawBackupFolder(); };
+
+// ---------- getting started (for new media volunteers) ----------
+
+let outputStatus = { open: [], stage: false };
+api.on('output:state', (st) => { outputStatus = st; if ($('startDialog').open) renderStart(); });
+const STEPS = [
+  { id: 'screen', title: 'Connect the projector and open it', how: 'Outputs → choose the screen → Open. SAM Jet opens it again by itself next time.', done: () => outputStatus.open.length > 0, go: () => $('outputsBtn').click() },
+  { id: 'look', title: 'Choose how the words look', how: 'Themes: pick or design a theme, then use it on the projector.', done: () => !!state.settings.outputs?.length || !!(state.settings.themes || []).length, go: () => $('themesBtn').click() },
+  { id: 'listen', title: 'Add the Deepgram key for live listening', how: 'Settings → Deepgram API key. Then press Start listening during the sermon.', done: () => !!state.settings.deepgramKey, go: () => $('settingsBtn').click() },
+  { id: 'songs', title: 'Bring your songs in', how: 'Songs → + Add songs: EasyWorship, SongSelect, ProPresenter, OpenSong, Word, PowerPoint…', done: () => (songs?.list() || []).some((s) => !s.draft), go: () => showTab('songs') },
+  { id: 'plan', title: 'Build Sunday’s plan', how: 'Plan → add songs, scriptures, slides and parts; save it as “Sunday service”.', done: () => !!(state.settings.plan || []).length, go: () => $('planBtn').click() },
+  { id: 'phones', title: 'Let phones connect', how: 'Outputs → Allow other computers on the church network → Apply. Then members, ushers, the band and the prayer team scan their QR codes.', done: () => !!state.settings.server?.network, go: () => $('outputsBtn').click() },
+  { id: 'backup', title: 'Keep a backup somewhere safe', how: 'Settings → Backup → Also keep the daily backup in a folder (USB stick, OneDrive, Google Drive).', done: () => !!state.settings.backupFolder, go: () => $('settingsBtn').click() },
+  { id: 'ai', title: 'Add the Anthropic key (optional)', how: 'Settings → Anthropic API key: Content Studio and finding passages on a topic.', done: () => !!state.settings.anthropicKey, go: () => $('settingsBtn').click() },
+];
+function renderStart() {
+  const done = STEPS.filter((s) => s.done()).length;
+  $('startProgress').textContent = `${done} of ${STEPS.length} done`;
+  $('startList').innerHTML = STEPS.map((s, i) => `<li class="${s.done() ? 'done' : ''}"><span class="tick">${s.done() ? '&#10003;' : i + 1}</span><div><b>${esc(s.title)}</b><p class="hint">${esc(s.how)}</p></div><button type="button" class="btn ghost small" data-step="${i}">Show me</button></li>`).join('');
+}
+function openStart() { renderStart(); $('startDialog').showModal(); }
+$('startList').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-step]');
+  if (!b) return;
+  $('startDialog').close();
+  STEPS[+b.dataset.step].go();
+});
+$('startOpen').onclick = () => { $('settings').close(); openStart(); };
+$('keysStart').onclick = () => { $('keysDialog').close(); openStart(); };
 
 // ---------- updates ----------
 
@@ -1480,6 +1512,8 @@ plan = initPlan({ api, $, esc, toast, state, applySettings, goLive, logEntry, sh
 studio = await initStudio({ api, $, esc, toast, state, applySettings, openSettings, makeSlides: (title, notes) => { showTab('slides'); slides?.buildFromNotes(title, notes); } });
 api.sendTimer(state.timer);
 renderQuick();
+// The first time SAM Jet opens, show the checklist.
+if (!state.settings.welcomed) { applySettings({ welcomed: true }); setTimeout(openStart, 800); }
 maybeCheckForUpdate();
 window.addEventListener('resize', () => {
   renderSlide($('preview'), state.preview || { kind: 'blank' }, state.settings);
