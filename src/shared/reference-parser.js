@@ -110,7 +110,7 @@ function refRegex(alternation) {
       `\\s*(?:,\\s*)?(?:chapter\\s*)?${NUM}` +
       `(?:` +
         `\\s*[:.]\\s*${NUM}` + // John 3:16
-        `|\\s*,?\\s*(?:verses?|vv?\\.?|vs\\.?)\\s*${NUM}` + // John 3 verse 16
+        `|\\s*[,.]?\\s*(?:verses?|vv?\\.?|vs\\.?)\\s*${NUM}` + // John 3 verse 16, or "John 3. Verse 16." after a pause
         `|(?:\\s*,\\s*|\\s+)${NUM}(?![\\d:])` + // John 3 16 (spoken numbers), or "John 3, 16" as Deepgram writes it
       `)?` +
       RANGE +
@@ -137,6 +137,25 @@ export function findReferences(text, opts = {}) {
   const fixed = correctBookName(text);
   if (!fixed) return found;
   return findExact(fixed.text, opts).map((r) => ({ ...r, corrected: fixed.book }));
+}
+
+// ---------- a reference split by a pause ----------
+
+/**
+ * When a spoken line ends with a book, or a book and chapter, and no verse
+ * ("Turn to James 1." then a pause, then "verse 5"), the next line finishes it.
+ * Returns { bookIndex, chapter } (chapter may be null), or null.
+ */
+export function pendingContext(text, opts = {}) {
+  const { lookup, alternation } = TABLES.transcript;
+  const normalized = wordsToDigits(text).toLowerCase().replace(/[’']/g, "'");
+  const m = normalized.match(new RegExp(`(?<![a-z])(${alternation})\\.?(?:\\s*,?\\s*(?:chapter\\s*)?${NUM})?\\s*[.,!?:;]*\\s*$`, 'i'));
+  if (!m) return null;
+  const bookIndex = lookup.get(m[1].replace(/\s+/g, ' ').toLowerCase());
+  if (bookIndex === undefined) return null;
+  const chapter = m[2] ? +m[2] : null;
+  if (chapter && opts.counts && chapter > (opts.counts[bookIndex]?.length || 0)) return null;
+  return { bookIndex, chapter };
 }
 
 // ---------- spelling mistakes in typed book names ----------
@@ -210,6 +229,7 @@ function findExact(text, opts = {}) {
       const base = [...results].reverse().find((r) => r.index < m.index) || opts.lastRef;
       if (!base) continue;
       const chapter = m[1] ? +m[1] : base.chapter;
+      if (!chapter) continue; // "Turn to James." then "verse 5": which chapter isn't known
       const verseStart = +m[2];
       const verseEnd = m[3] ? +m[3] : verseStart;
       const ref = validate({ bookIndex: base.bookIndex, chapter, verseStart, verseEnd, confidence: 75, kind: 'follow-on', match: m[0], index: m.index }, opts.counts);

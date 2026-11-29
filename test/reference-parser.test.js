@@ -86,3 +86,26 @@ test('typed book names forgive spelling mistakes', () => {
   // Speech is never "corrected", so ordinary words don't become books.
   assert.deepEqual(findReferences('the mattew 5 thing', { mode: 'transcript' }), []);
 });
+
+import { pendingContext } from '../src/shared/reference-parser.js';
+
+test('a reference split by a pause: "James 1." then "verse 5"', () => {
+  const t = (text, lastRef) => findReferences(text, { mode: 'transcript', lastRef }).map((r) => r.label);
+  // Line 1 ends with a book and chapter: nothing shown, but it is remembered.
+  assert.deepEqual(t('Turn with me to James 1.'), []);
+  const pending = pendingContext('Turn with me to James 1.');
+  assert.equal(pending.chapter, 1);
+  // Line 2 finishes it.
+  assert.deepEqual(t('Verse 5.', pending), ['James 1:5']);
+  assert.deepEqual(t('verses five to six', pending), ['James 1:5-6']);
+  // A book alone, then "chapter 1 verse 5".
+  const bookOnly = pendingContext('Let us go to the book of James.');
+  assert.equal(bookOnly.chapter, null);
+  assert.deepEqual(t('Chapter one verse five.', bookOnly), ['James 1:5']);
+  assert.deepEqual(t('verse five', bookOnly), []); // which chapter? not known
+  // A full stop between chapter and verse, in one line.
+  assert.deepEqual(t('James 1. Verse 5.'), ['James 1:5']);
+  // Only the end of a line counts, and ordinary words are not books.
+  assert.equal(pendingContext('James 1 verse 5 says ask for wisdom'), null);
+  assert.equal(pendingContext('I went to the market.'), null);
+});

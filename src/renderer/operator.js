@@ -1,5 +1,5 @@
 import { search, getPassage, stepPassage, splitPassage, verseCounts, chapterPassage, BOOKS } from '../shared/bible.js';
-import { findReferences } from '../shared/reference-parser.js';
+import { findReferences, pendingContext } from '../shared/reference-parser.js';
 import { voiceCommands } from '../shared/voice-commands.js';
 import { suggestExcerpts } from '../shared/excerpts.js';
 import { renderSlide } from './slide.js';
@@ -541,7 +541,13 @@ let interimEl = null;
 
 function handleSpeech({ text, isFinal }) {
   transcriptEl.querySelector('.empty')?.remove();
-  const refs = isFinal ? findReferences(text, { mode: 'transcript', counts: state.counts, lastRef: state.lastRef }) : [];
+  // A book (and chapter) said just before a pause carries on into the next line: "James 1." ... "verse 5".
+  const pending = state.pending && Date.now() - state.pending.at < 25000 ? state.pending : null;
+  const refs = isFinal ? findReferences(text, { mode: 'transcript', counts: state.counts, lastRef: pending || state.lastRef }) : [];
+  if (isFinal) {
+    const next = pendingContext(text, { counts: state.counts });
+    state.pending = next ? { ...next, at: Date.now() } : refs.length ? null : pending;
+  }
   const html = refs.length ? highlight(text, refs) : esc(text);
   if (!interimEl) {
     interimEl = document.createElement('p');
