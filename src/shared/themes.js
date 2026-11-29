@@ -86,14 +86,15 @@ export const SHOWS = {
   lyrics: 'Song lyrics only',
   slides: 'Slides only',
   timer: 'Timer only (stage monitor)',
+  stage: 'Stage display (now, next, clock, messages)',
 };
 
-const KIND_FOR = { verse: 'scripture', text: 'scripture', lyrics: 'lyrics', page: 'slides' };
+const KIND_FOR = { verse: 'scripture', text: 'scripture', caption: 'scripture', lyrics: 'lyrics', page: 'slides' };
 
 /** What this output should display for the live slide (blank when it doesn't show that kind). */
 export function slideForOutput(output, slide) {
   if (!slide || ['blank', 'black', 'logo'].includes(slide.kind)) return output.shows === 'timer' ? { kind: 'blank' } : slide || { kind: 'blank' };
-  if (output.shows === 'all') return slide;
+  if (output.shows === 'all' || output.shows === 'stage') return slide;
   if (output.shows === 'timer') return { kind: 'blank' };
   return KIND_FOR[slide.kind] === output.shows ? slide : { kind: 'blank' };
 }

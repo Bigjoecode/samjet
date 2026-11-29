@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { createHub } from './hub.js';
 import { checkBackup, makeBackup, restoreBackup, writeAuto } from './backup.js';
+import { buildSite } from '../shared/site-export.js';
 import { generate as studioGenerate, cancel as studioCancel } from './studio.js';
 import { deckToPptx, easyWorshipSongs, findEasyWorship, pptxPages, songFilesIn, songFromFile } from './importers.js';
 
@@ -306,6 +307,45 @@ ipcMain.handle('rec:folder', () => {
 });
 app.on('before-quit', () => { for (const r of recordings.values()) r.stream.end(); });
 
+// ---------- calendar (announcements) and members' website ----------
+
+// Only when the operator asks: fetch the church calendar's iCal address.
+ipcMain.handle('calendar:fetch', async (_e, address) => {
+  let url;
+  try {
+    url = new URL(String(address).trim().replace(/^webcal:/i, 'https:'));
+  } catch {
+    throw new Error('That is not a web address. In Google Calendar: Settings → your calendar → "Secret address in iCal format".');
+  }
+  if (!/^https?:$/.test(url.protocol)) throw new Error('The calendar address must start with https://');
+  const res = await net.fetch(url.toString(), { headers: { Accept: 'text/calendar' } });
+  if (!res.ok) throw new Error(`The calendar could not be fetched (${res.status}). Check the address.`);
+  const text = await res.text();
+  if (text.length > 5_000_000) throw new Error('That calendar is too large.');
+  if (!text.includes('BEGIN:VCALENDAR')) throw new Error('That address did not return a calendar (.ics).');
+  return text;
+});
+ipcMain.handle('calendar:file', async () => {
+  const res = await dialog.showOpenDialog(operatorWin, { title: 'Open a calendar file', properties: ['openFile'], filters: [{ name: 'Calendar', extensions: ['ics', 'ical'] }] });
+  if (res.canceled || !res.filePaths[0]) return null;
+  return fs.readFileSync(res.filePaths[0], 'utf8').slice(0, 5_000_000);
+});
+// Writes the members' website into a new folder; uploading it is up to the church.
+ipcMain.handle('site:export', async (_e, kinds) => {
+  const res = await dialog.showOpenDialog(operatorWin, { title: 'Choose where to save the members’ website', properties: ['openDirectory', 'createDirectory'] });
+  if (res.canceled || !res.filePaths[0]) return null;
+  const dir = path.join(res.filePaths[0], 'SAM Jet members site');
+  fs.mkdirSync(dir, { recursive: true });
+  let notes = [];
+  try {
+    notes = JSON.parse(fs.readFileSync(path.join(app.getPath('userData'), 'studio.json'), 'utf8')).contents.filter((c) => c.published).map((c) => ({ title: c.title, kind: c.kind, body: c.body, at: c.publishedAt || c.createdAt }));
+  } catch { /* nothing published yet */ }
+  const files = buildSite({ church: readSettings().churchName || 'Our church', notes, kinds });
+  for (const [name, content] of Object.entries(files)) fs.writeFileSync(path.join(dir, name), content);
+  shell.openPath(dir);
+  return { dir, pages: notes.length };
+});
+
 // ---------- backups ----------
 
 ipcMain.handle('backup:save', async (_e, { includeKeys }) => {
@@ -362,6 +402,8 @@ ipcMain.handle('server:restart', () => hub.startServers());
 ipcMain.on('output:timer', (_e, timer) => hub.timer(timer));
 ipcMain.on('output:show', (_e, slide) => hub.show(slide));
 ipcMain.on('output:alert', (_e, alert) => hub.alert(alert));
+ipcMain.on('output:next', (_e, next) => hub.next(next));
+ipcMain.on('output:stagemsg', (_e, msg) => hub.stageMessage(msg));
 
 ipcMain.handle('media:pick', async () => {
   const res = await dialog.showOpenDialog(operatorWin, { title: 'Choose a background video', properties: ['openFile'], filters: [{ name: 'Video', extensions: ['mp4', 'webm', 'mov', 'm4v'] }] });

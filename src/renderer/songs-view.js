@@ -584,6 +584,7 @@ export async function initSongs(ctx) {
     refresh: () => { S.slides = byId(S.selectedId) ? slidesFor(byId(S.selectedId)) : []; if (S.live) S.live.slides = slidesFor(byId(S.live.songId)); renderSlides(); },
     get liveSong() { return S.live; },
     list: () => S.songs,
+    peekNext: () => { const n = S.live?.slides[S.live.index + 1]; return n ? { label: `${n.title} · ${n.label}`, text: n.lines.join('\n') } : null; },
     presentSong: (id) => { if (byId(id)) { select(id); present(0); } },
   };
 }

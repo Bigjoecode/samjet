@@ -3,6 +3,7 @@
 import { LAYOUTS, newId, pagesFromNotes, suggestPage } from '../shared/decks.js';
 import { findReferences } from '../shared/reference-parser.js';
 import { getPassage } from '../shared/bible.js';
+import { upcomingEvents } from '../shared/ical.js';
 import { renderSlide } from './slide.js';
 
 export async function initSlides(ctx) {
@@ -439,6 +440,50 @@ export async function initSlides(ctx) {
     }
   };
 
+  // ---------- announcements from the church calendar ----------
+
+  function deckFromCalendar(ics) {
+    const days = Math.max(1, Math.min(120, +$('calDays').value || 21));
+    const events = upcomingEvents(ics, { from: new Date(), days });
+    if (!events.length) return toast(`No events in the next ${days} days`);
+    const when = (e) => {
+      const date = e.start.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+      return e.allDay ? date : `${date}, ${e.start.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
+    };
+    const church = ctx.state.settings.churchName || '';
+    const pages = [
+      { id: newId(), layout: 'title', title: 'What’s happening', lines: [church || `The next ${days} days`], notes: '' },
+      ...events.map((e) => ({
+        id: newId(),
+        layout: 'text',
+        title: e.title,
+        lines: [when(e), e.location, ...e.description.split('\n').map((l) => l.trim()).filter(Boolean).slice(0, 3)].filter(Boolean),
+        notes: e.description,
+      })),
+    ];
+    addDeck(`Announcements ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`, pages);
+    toast(`Made ${events.length} announcement slide${events.length === 1 ? '' : 's'}. Edit them, then use Loop before the service.`);
+  }
+  $('calUrl').value = ctx.state.settings.calendarUrl || '';
+  for (const id of ['calUrl', 'calDays']) $(id).addEventListener('keydown', (e) => e.stopPropagation());
+  $('calBuild').onclick = async () => {
+    const url = $('calUrl').value.trim();
+    if (!url) return toast('Paste the calendar’s iCal address first, or open an .ics file');
+    $('deckStatus').textContent = 'Fetching the calendar…';
+    try {
+      const ics = await api.calendar.fetch(url);
+      ctx.applySettings?.({ calendarUrl: url });
+      $('deckStatus').textContent = '';
+      deckFromCalendar(ics);
+    } catch (err) {
+      $('deckStatus').textContent = String(err.message || err).replace(/^Error invoking remote method '[^']+': (?:Error: )?/, '');
+    }
+  };
+  $('calFile').onclick = async () => {
+    const ics = await api.calendar.file();
+    if (ics) deckFromCalendar(ics);
+  };
+
   // ---------- deck menu ----------
 
   $('deckSearch').addEventListener('input', renderDecks);
@@ -517,5 +562,5 @@ export async function initSlides(ctx) {
     toast(`Built ${pages.length} slides from the sermon note`);
   }
 
-  return { list: () => D.decks, presentDeck: (id) => { if (deck(id)) { selectDeck(id); present(0); } }, onLive, onSpeech, handleKey, step, buildFromNotes, refresh: () => { renderDecks(); renderPages(); renderEditor(); } };
+  return { peekNext: () => { const d = D.live && deck(D.live.deckId); const p = d?.pages[D.live.index + 1]; return p ? { label: `${d.title} · page ${D.live.index + 2}`, text: [p.title, ...(p.lines || [])].filter(Boolean).join('\n') } : null; }, list: () => D.decks, presentDeck: (id) => { if (deck(id)) { selectDeck(id); present(0); } }, onLive, onSpeech, handleKey, step, buildFromNotes, refresh: () => { renderDecks(); renderPages(); renderEditor(); } };
 }

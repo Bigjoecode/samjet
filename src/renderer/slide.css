@@ -241,3 +241,24 @@ div.page-body { padding: 0; }
 @media (prefers-reduced-motion: reduce) { .bg-motion, .bg-motion::before { animation-duration: 120s !important; } }
 
 .cv-second { font-size: 0.72em; margin-top: 0.55em; padding-top: 0.45em; border-top: 0.08em solid color-mix(in srgb, currentColor 35%, transparent); opacity: 0.88; font-style: italic; }
+
+/* ---------- stage display (confidence monitor) ---------- */
+.stage-display { position: fixed; inset: 0; background: #000; color: #fff; display: grid; grid-template-rows: auto auto minmax(0, 1.6fr) minmax(0, 1fr); gap: 1.5vh; padding: 2vh 3vw; font-family: 'Segoe UI', system-ui, sans-serif; box-sizing: border-box; }
+.sd-top { display: flex; justify-content: space-between; align-items: baseline; font-size: 6vh; font-weight: 700; font-variant-numeric: tabular-nums; }
+.sd-clock { color: #c9cfdd; }
+.sd-timer.warn { color: #f5a524; }
+.sd-timer.over { color: #ff4d4f; }
+.sd-msg { background: #f5c400; color: #000; font-weight: 800; font-size: 6vh; padding: 1vh 2vw; border-radius: 1vh; text-align: center; }
+.sd-now, .sd-next { min-height: 0; display: flex; flex-direction: column; border-top: 0.3vh solid #333; padding-top: 1vh; }
+.sd-label { font-size: 2.6vh; letter-spacing: 0.15em; text-transform: uppercase; color: #e2b64a; font-weight: 700; }
+.sd-next .sd-label { color: #7d8aa8; }
+.sd-text { flex: 1; min-height: 0; overflow: hidden; white-space: pre-wrap; line-height: 1.25; }
+.sd-next .sd-text { color: #aab3c8; }
+.sd-quiet { color: #555; }
+.sd-plan { color: #7d8aa8; font-size: 2.6vh; }
+
+/* ---------- speaker captions ---------- */
+.caption-box { position: absolute; left: 5cqw; bottom: 9cqh; max-width: 70cqw; padding: 1.8cqh 3cqw 2cqh 2.4cqw; background: linear-gradient(90deg, rgba(5, 7, 12, 0.92), rgba(10, 26, 63, 0.88)); border-left: 0.7cqw solid var(--gold); border-radius: 0 1.2cqh 1.2cqh 0; font-family: 'Segoe UI', system-ui, sans-serif; animation: caption-in 0.5s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.caption-name { font-size: 5.2cqh; font-weight: 800; color: #fff; line-height: 1.1; }
+.caption-role { font-size: 3cqh; font-weight: 600; color: var(--gold); letter-spacing: 0.06em; margin-top: 0.6cqh; text-transform: uppercase; }
+@keyframes caption-in { from { transform: translateX(-6cqw); opacity: 0; } to { transform: none; opacity: 1; } }

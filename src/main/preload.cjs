@@ -12,6 +12,8 @@ contextBridge.exposeInMainWorld('samjet', {
   outputStatus: () => ipcRenderer.invoke('output:status'),
   restartServer: () => ipcRenderer.invoke('server:restart'),
   sendAlert: (alert) => ipcRenderer.send('output:alert', alert),
+  sendNext: (next) => ipcRenderer.send('output:next', next),
+  sendStageMessage: (msg) => ipcRenderer.send('output:stagemsg', msg),
   show: (slide) => ipcRenderer.send('output:show', slide),
   sendTimer: (timer) => ipcRenderer.send('output:timer', timer),
   openStage: (displayId) => ipcRenderer.invoke('stage:open', displayId),
@@ -28,6 +30,11 @@ contextBridge.exposeInMainWorld('samjet', {
   pickMedia: () => ipcRenderer.invoke('media:pick'),
   loadLexicon: () => ipcRenderer.invoke('lexicon:load'),
   loadInterlinear: (book) => ipcRenderer.invoke('interlinear:load', book),
+  calendar: {
+    fetch: (url) => ipcRenderer.invoke('calendar:fetch', url),
+    file: () => ipcRenderer.invoke('calendar:file'),
+  },
+  exportSite: (kinds) => ipcRenderer.invoke('site:export', kinds),
   requests: {
     load: () => ipcRenderer.invoke('requests:load'),
     save: (list) => ipcRenderer.invoke('requests:save', list),
@@ -64,7 +71,7 @@ contextBridge.exposeInMainWorld('samjet', {
     exportUsage: (csv) => ipcRenderer.invoke('songs:exportUsage', csv),
   },
   on: (channel, fn) => {
-    const allowed = ['requests:new', 'studio:chunk', 'print:deck', 'remote:command', 'output:alert', 'output:show', 'output:settings', 'output:timer', 'output:state', 'stage:state', 'displays:changed'];
+    const allowed = ['output:next', 'output:stagemsg', 'requests:new', 'studio:chunk', 'print:deck', 'remote:command', 'output:alert', 'output:show', 'output:settings', 'output:timer', 'output:state', 'stage:state', 'displays:changed'];
     if (!allowed.includes(channel)) return;
     ipcRenderer.on(channel, (_e, data) => fn(data));
   },

@@ -17,6 +17,10 @@ export function initPlan(ctx) {
   const label = (it) => {
     if (it.type === 'song') return ctx.songs()?.find((s) => s.id === it.ref)?.title || 'Song (removed)';
     if (it.type === 'deck') return ctx.decks()?.find((d) => d.id === it.ref)?.title || 'Deck (removed)';
+    if (it.type === 'scripture' && !it.title) {
+      const ref = findReferences(it.ref || '', { mode: 'search', counts: state.counts })[0];
+      if (ref) return formatReference(ref);
+    }
     return it.title || it.ref || TYPES[it.type];
   };
 

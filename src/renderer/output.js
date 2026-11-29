@@ -4,6 +4,7 @@
 // for the timer-only stage monitor.
 import { renderSlide } from './slide.js';
 import { renderTimer } from './timer-view.js';
+import { DEFAULT_LOOK, timerView } from '../shared/timer.js';
 import { renderAlert } from './alert-view.js';
 import { findTheme, outputsFrom, slideForOutput } from '../shared/themes.js';
 
@@ -28,11 +29,46 @@ let output = { id: outputId, shows: isStage ? 'timer' : 'all', themeId: 'full', 
 let slide = { kind: 'blank' };
 let timer = null;
 let alert = null;
+let next = null; // what comes next, from the operator
+let stageMsg = null; // a message from the media desk
 
 const look = () => findTheme(settings.themes, isStage ? 'full' : output.themeId);
 const timerOnly = () => isStage || output.shows === 'timer';
 
+// Stage display: what the preacher or worship leader needs, large and plain.
+const plainText = (s) => {
+  if (!s) return '';
+  if (s.kind === 'verse') return s.verses.map((v) => v.text).join(' ');
+  if (s.kind === 'lyrics') return s.lines.join('\n');
+  if (s.kind === 'text') return `“${s.text}”`;
+  if (s.kind === 'page') return [s.title, ...(s.lines || [])].filter(Boolean).join('\n');
+  if (s.kind === 'caption') return `${s.name}${s.role ? ` · ${s.role}` : ''}`;
+  return '';
+};
+const plainLabel = (s) => (s ? s.reference || s.title || '' : '');
+function drawStage() {
+  stage.className = 'stage-display';
+  stage.removeAttribute('style');
+  const now = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const esc = (t) => String(t).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
+  const nowText = slide.kind === 'black' ? 'Screen is black' : slide.kind === 'blank' ? '' : plainText(slide);
+  stage.innerHTML = `<div class="sd-top"><span class="sd-clock">${now}</span><span class="sd-timer" id="sdTimer"></span></div>
+    ${stageMsg?.text ? `<div class="sd-msg">${esc(stageMsg.text)}</div>` : ''}
+    <div class="sd-now"><div class="sd-label">Now ${esc(plainLabel(slide))}</div><div class="sd-text">${esc(nowText) || '<span class="sd-quiet">Nothing on screen</span>'}</div></div>
+    <div class="sd-next"><div class="sd-label">Next ${esc(next?.label || '')}</div><div class="sd-text">${esc(next?.text || '')}</div>${next?.plan ? `<div class="sd-plan">Then in the plan: ${esc(next.plan)}</div>` : ''}</div>`;
+  fitStage();
+}
+function fitStage() {
+  for (const el of stage.querySelectorAll('.sd-text')) {
+    let size = el.closest('.sd-now') ? 9 : 5;
+    el.style.fontSize = `${size}vh`;
+    while ((el.scrollHeight > el.clientHeight + 2) && size > 2) { size -= 0.4; el.style.fontSize = `${size}vh`; }
+  }
+}
+const isStageDisplay = () => !isStage && output.shows === 'stage';
+
 function draw() {
+  if (isStageDisplay()) { drawStage(); drawOverlays(); return; }
   const theme = look();
   const shown = timerOnly() ? { kind: 'blank' } : slideForOutput(output, slide);
   renderSlide(stage, shown, { ...settings, look: isStage ? { ...theme, background: { ...theme.background, type: 'color', color: '#000000' } } : theme });
@@ -42,6 +78,20 @@ function draw() {
 }
 
 function drawOverlays() {
+  if (isStageDisplay()) {
+    // The timer sits in the top bar; alerts still show.
+    const t = document.getElementById('sdTimer');
+    if (t) {
+      renderTimer(timerLayer, null, {}, { visible: false });
+      const view = timerView(timer, { ...DEFAULT_LOOK, ...(settings.timerLook || {}) });
+      t.textContent = view.active ? `${view.name} ${view.text}` : '';
+      t.className = `sd-timer ${view.active ? view.phase : ''}`;
+    }
+    const clock = stage.querySelector('.sd-clock');
+    if (clock) clock.textContent = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    renderAlert(alertLayer, alert);
+    return;
+  }
   const theme = look();
   const shown = timerOnly() ? { kind: 'blank' } : slideForOutput(output, slide);
   const content = !['blank', 'black'].includes(shown.kind);
@@ -63,6 +113,8 @@ bridge.on('output:settings', (s) => {
 bridge.on('output:show', (s) => { slide = s || { kind: 'blank' }; draw(); });
 bridge.on('output:timer', (t) => { timer = t; drawOverlays(); });
 bridge.on('output:alert', (a) => { alert = a; drawOverlays(); });
+bridge.on('output:next', (n) => { next = n; if (isStageDisplay()) draw(); });
+bridge.on('output:stagemsg', (m) => { stageMsg = m; if (isStageDisplay()) draw(); });
 window.addEventListener('resize', draw);
 setInterval(drawOverlays, 250);
 draw();

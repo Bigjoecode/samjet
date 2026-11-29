@@ -65,3 +65,9 @@ test('canvas elements are cleaned up', () => {
   assert.equal(themeElements(custom).length, 1);
   assert.equal(themeLayout(custom), 'top');
 });
+
+test('the stage display sees everything, and captions go with scripture', () => {
+  assert.equal(slideForOutput({ shows: 'stage' }, { kind: 'lyrics' }).kind, 'lyrics');
+  assert.equal(slideForOutput({ shows: 'scripture' }, { kind: 'caption' }).kind, 'caption');
+  assert.equal(slideForOutput({ shows: 'lyrics' }, { kind: 'caption' }).kind, 'blank');
+});
