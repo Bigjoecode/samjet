@@ -1166,47 +1166,54 @@ document.addEventListener('keydown', (e) => { if (e.key === 'F1') { e.preventDef
 // ---------- updates ----------
 
 let update = null;
+let updateStage = 'none'; // none -> available -> downloading -> ready
+// Checks GitHub for a newer version. On Windows the update downloads straight away
+// in the background; on a Mac the Update button opens the download page.
 async function checkForUpdate({ quiet = true } = {}) {
+  if (updateStage === 'downloading' || updateStage === 'ready') return;
   const r = await api.checkUpdate();
   $('updateStatus').textContent = r.error ? `${r.error}. This is SAM Jet ${r.current}.`
-    : r.newer ? `SAM Jet ${r.latest} is ready (this is ${r.current}).`
+    : r.newer ? `SAM Jet ${r.latest} is out (this is ${r.current}).`
     : `This is SAM Jet ${r.current}, the newest version.`;
-  if (!r.error) localStorage.setItem('samjet-update-checked', String(Date.now()));
   update = r.newer ? r : null;
   $('updateBtn').hidden = !update;
-  if (update) $('updateBtn').title = `SAM Jet ${update.latest} is ready to download (this is ${update.current})`;
-  if (update && !quiet) api.openUpdate(update.url);
-  if (update && quiet) toast(`SAM Jet ${update.latest} is out. Press Update to download it.`);
-}
-let updateStage = 'available'; // available -> downloading -> ready
-api.on('update:progress', (pct) => { if (updateStage === 'downloading') $('updateBtn').lastChild.textContent = `${pct}%`; });
-$('updateBtn').onclick = async () => {
   if (!update) return;
-  if (updateStage === 'ready') return api.restartToUpdate();
-  if (updateStage === 'downloading') return;
-  if ((await api.updateMode()) !== 'install') return api.openUpdate(update.url);
+  updateStage = 'available';
+  $('updateBtn').title = `SAM Jet ${update.latest} is out (this is ${update.current})`;
+  if ((await api.updateMode()) === 'install') return downloadUpdate();
+  if (!quiet) api.openUpdate(update.url);
+  else toast(`SAM Jet ${update.latest} is out. Press Update to download it.`);
+}
+async function downloadUpdate() {
   updateStage = 'downloading';
   $('updateBtn').lastChild.textContent = '0%';
-  toast(`Downloading SAM Jet ${update.latest}… you can keep working.`);
+  $('updateBtn').title = `Downloading SAM Jet ${update.latest} in the background`;
   const r = await api.installUpdate();
   if (r?.ready) {
     updateStage = 'ready';
     $('updateBtn').lastChild.textContent = 'Restart';
-    $('updateBtn').title = `SAM Jet ${update.latest} is ready. Press to restart into it now, or it installs when SAM Jet closes.`;
-    toast(`SAM Jet ${update.latest} is ready. Press Restart when the service is over (or it installs when SAM Jet closes).`);
+    $('updateBtn').title = `SAM Jet ${update.latest} is ready. Press to restart into it now; it also installs when SAM Jet is closed and opened again.`;
+    toast(`SAM Jet ${update.latest} is ready: press Restart (top right), or close and reopen SAM Jet.`);
   } else {
-    // No installable update on GitHub (or no internet): the download page instead.
+    // Nothing installable on GitHub (or no internet): Update opens the download page instead.
     updateStage = 'available';
     $('updateBtn').lastChild.textContent = 'Update';
-    api.openUpdate(update.url);
+    $('updateBtn').title = `SAM Jet ${update.latest} is out. Press to open the download page.`;
   }
+}
+api.on('update:progress', (pct) => { if (updateStage === 'downloading') $('updateBtn').lastChild.textContent = `${pct}%`; });
+$('updateBtn').onclick = async () => {
+  if (!update || updateStage === 'downloading') return;
+  if (updateStage === 'ready') return api.restartToUpdate();
+  if ((await api.updateMode()) === 'install') return downloadUpdate();
+  api.openUpdate(update.url);
 };
 $('checkNow').onclick = () => checkForUpdate({ quiet: false });
 function maybeCheckForUpdate() {
   if (state.settings.checkUpdates === false) return;
-  let last = 0;
-  try { last = +localStorage.getItem('samjet-update-checked') || 0; } catch { /* none */ }
-  if (Date.now() - last > 20 * 3600 * 1000) setTimeout(() => checkForUpdate().catch(() => {}), 15000);
+  // Every time SAM Jet opens, and every two hours while it runs.
+  setTimeout(() => checkForUpdate().catch(() => {}), 3000);
+  setInterval(() => checkForUpdate().catch(() => {}), 2 * 3600 * 1000);
 }
 
 // ---------- your own Bibles (Settings) ----------

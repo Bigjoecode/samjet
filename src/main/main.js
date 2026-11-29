@@ -658,6 +658,7 @@ ipcMain.handle('update:install', async () => {
   autoUpdater.removeAllListeners('download-progress');
   autoUpdater.on('download-progress', (p) => operatorWin?.webContents.send('update:progress', Math.round(p.percent || 0)));
   try {
+    autoUpdater.allowDowngrade = false;
     const found = await autoUpdater.checkForUpdates();
     if (!found?.isUpdateAvailable && !found?.updateInfo) return { manual: true };
     await autoUpdater.downloadUpdate();

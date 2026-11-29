@@ -1,6 +1,6 @@
 {
   "name": "sam-jet",
-  "version": "0.10.0",
+  "version": "0.12.0",
   "description": "SAM Jet - live scripture presentation for SGMI",
   "main": "src/main/main.js",
   "scripts": {
