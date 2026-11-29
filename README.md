@@ -81,6 +81,17 @@ The first time SAM Jet opens, a **Getting started** checklist shows the steps be
 - **Songs in two languages**: in the song editor, add the second-language lyrics with the same part names ([Verse 1], [Chorus]); both show on each slide.
 - Saying "read it in Yoruba / Igbo / Hausa" switches the Bible.
 
+## Tuning with the pastor's recordings
+
+Make detection better and better with your own pastor's messages:
+
+1. Under the transcript, press **Practise with a recording** and choose a recorded message (MP3, M4A, WAV, or a video). SAM Jet listens to it exactly as on Sunday (Deepgram), at 1×, 1.25× or 1.5×, with **Hear it** to play it through the speakers too. Practice stays out of the service report, the Sermons library and the live words.
+2. Mark each detection **✓ right** or **✗ wrong**, and on a transcript line where it missed something, press **+ Missed verse** and type the verse (e.g. Psalm 119:8). The **Tuning** window shows every line with its time in the recording, and can be opened again later.
+3. **Copy report** (or **Save report…**) and send it to the SAM Jet team: it has the pastor's exact words for each miss and wrong detection, so the rules can be fixed and tested with them.
+4. After each update, open the session and press **Check again with this version**: detection runs on the same words again (no audio, no cost) and shows which misses are now caught.
+
+**Words to listen for** (Settings): add the pastor's name, the church's name, places and Yoruba, Igbo or Hausa words he uses, one per line; Deepgram listens out for them, live and in practice.
+
 ## Sermon library
 
 **Sermons** (top bar) lists every sermon SAM Jet has listened to, newest first:

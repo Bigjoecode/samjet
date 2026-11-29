@@ -52,6 +52,20 @@
         <input id="testInput" placeholder="No microphone? Type a sentence to test" autocomplete="off" />
       </form>
       <button id="listenBtn" class="btn gold listen">Start listening</button>
+      <div class="practice-row">
+        <label class="btn ghost small file-btn" title="Play one of the pastor's recorded messages into SAM Jet, to tune detection">&#9654; Practise with a recording<input type="file" id="prFile" accept="audio/*,video/*,.mp3,.m4a,.wav,.ogg,.webm,.mp4" hidden /></label>
+        <button type="button" id="tuneOpen" class="btn ghost small" title="Practice sessions: marks, missed verses, and the tuning report">Tuning</button>
+      </div>
+      <div id="practiceBar" class="timerbar practice-bar" hidden>
+        <div class="tb-info"><span class="tb-name">Practice: <span id="prName"></span></span><span id="prTime" class="tb-next"></span></div>
+        <div class="btnrow">
+          <button type="button" id="prPause" class="btn ghost">Pause</button>
+          <select id="prSpeed" title="Playing speed"><option value="1">1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option></select>
+          <label class="toggle small"><input type="checkbox" id="prHear" checked /> <span>Hear it</span></label>
+          <button type="button" id="prTune" class="btn ghost">Tuning</button>
+          <button type="button" id="prStop" class="btn ghost">Stop</button>
+        </div>
+      </div>
     </section>
 
     <section class="panel p-detections">
@@ -545,6 +559,21 @@
     </form>
   </dialog>
 
+  <dialog id="tuningDialog" class="library tuning">
+    <form method="dialog" class="settings">
+      <div class="dialog-head"><h2>Tuning</h2><select id="tuneSessions" title="Practice sessions"></select><button value="close" class="icon-btn" title="Close">&times;</button></div>
+      <p class="hint">Each line SAM Jet heard, with what it detected. Mark each detection <b>✓ right</b> or <b>✗ wrong</b>, and type the verse it should have caught where it missed one. <b>Copy report</b> for the SAM Jet team: it has the pastor’s exact words to improve detection with. After an update, <b>Check again</b> runs detection on the same words (no audio, no cost) to show what is now caught.</p>
+      <p id="tuneSummary" class="tune-summary"></p>
+      <div class="btnrow">
+        <button type="button" id="tuneCheck" class="btn gold small">Check again with this version</button>
+        <button type="button" id="tuneCopy" class="btn ghost small">Copy report</button>
+        <button type="button" id="tuneSave" class="btn ghost small">Save report&hellip;</button>
+        <button type="button" id="tuneDelete" class="btn ghost small danger-text">Delete session</button>
+      </div>
+      <ol id="tuneBody" class="tune-lines"></ol>
+    </form>
+  </dialog>
+
   <dialog id="helpDialog" class="library help">
     <form method="dialog" class="settings">
       <div class="dialog-head"><h2>Help</h2><button value="close" class="icon-btn" title="Close">&times;</button></div>
@@ -678,6 +707,9 @@
       </label>
       <div class="btnrow"><button type="button" id="aiTest" class="btn ghost small">Test AI with a Bible story</button><span id="aiTestResult" class="hint-inline"></span></div>
       <label class="toggle"><input type="checkbox" id="aiStories" /> <span>While listening, find the Bible stories and passages the preacher talks about without giving a reference (e.g. “Moses killed an Egyptian”), with AI. Needs the Anthropic key below; each sentence or two of speech is one short request.</span></label>
+      <label>Words to listen for <span class="hint-inline">one per line: the pastor’s name, the church, places and Yoruba, Igbo or Hausa words he uses; Deepgram listens out for them</span>
+        <textarea id="listenWords" rows="3" placeholder="Pastor Sam&#10;Salvation Gospel Mission&#10;Olorun"></textarea>
+      </label>
       <h3>Live words</h3>
       <label class="toggle"><input type="checkbox" id="liveWords" /> <span>While listening, share the preacher’s words with members’ phones (<b>Live words</b>) and as subtitles on outputs set to show them</span></label>
       <label>Translate the live words into <span class="hint-inline">needs the Anthropic key; each sentence or two is one short request</span>

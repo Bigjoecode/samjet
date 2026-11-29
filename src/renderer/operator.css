@@ -766,3 +766,31 @@ dialog.library { max-width: none; }
 .p-output .panel-head { flex-wrap: wrap; row-gap: 4px; }
 .p-output .panel-head .look-pick { margin-left: auto; }
 .p-output .panel-head #outputState { flex-basis: 100%; margin-left: 0; text-align: right; font-size: 11px; }
+
+/* Practice with a recording, and tuning */
+.practice-row { display: flex; gap: 6px; margin-top: 8px; }
+.practice-row .file-btn { flex: 1; text-align: center; }
+.practice-bar { margin-top: 8px; }
+.practice-bar select { font-size: 12px; }
+.transcript .miss-btn { color: var(--gold); }
+.miss-input { font-size: 12px; padding: 2px 6px; margin-left: 6px; width: 200px; }
+.miss-tag { margin-left: 6px; font-size: 11px; color: var(--gold); }
+.tune-mark { min-width: 34px; }
+.tune-mark.on-right { background: #1f6f43; border-color: #1f6f43; color: #fff; }
+.tune-mark.on-wrong { background: var(--red); border-color: var(--red); color: #fff; }
+dialog.tuning #tuneSessions { margin-left: auto; margin-right: 10px; max-width: 320px; }
+.tune-summary { font-weight: 600; margin: 6px 0; }
+.tune-lines { list-style: none; margin: 10px 0 0; padding: 0; max-height: 56vh; overflow-y: auto; }
+.tune-lines li { display: grid; grid-template-columns: 48px 1fr; gap: 10px; padding: 8px 4px; border-bottom: 1px solid var(--line); }
+.tune-lines time { color: var(--muted); font-size: 12px; padding-top: 2px; }
+.tune-lines p { margin: 0 0 4px; }
+.tune-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.tune-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px 2px 8px; border: 1px solid var(--line); border-radius: 999px; font-size: 12px; background: var(--panel-2); }
+.tune-chip small { color: var(--muted); }
+.tune-chip button { border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 13px; padding: 0 4px; }
+.tune-chip.right { border-color: #2e9e5e; }
+.tune-chip.right button[data-mark=right] { color: #3ecf8e; }
+.tune-chip.wrong { border-color: var(--red); text-decoration: line-through; }
+.tune-chip.wrong button[data-mark=wrong] { color: var(--red); }
+.tune-chip.missed { border-style: dashed; border-color: var(--gold); color: var(--gold); }
+.tune-miss input { font-size: 12px; padding: 3px 8px; width: 230px; }

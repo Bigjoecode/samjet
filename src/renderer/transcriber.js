@@ -3,9 +3,13 @@
 // chunks; Deepgram sends back interim and final text.
 
 export class Transcriber {
-  constructor({ apiKey, deviceId, onText, onStatus }) {
+  // stream: listen to this instead of a microphone (a recording played for practice).
+  // keyterms: words the church uses that Deepgram should listen for (names, places, Yoruba words).
+  constructor({ apiKey, deviceId, onText, onStatus, stream = null, keyterms = [] }) {
     this.apiKey = apiKey;
     this.deviceId = deviceId;
+    this.givenStream = stream;
+    this.keyterms = (keyterms || []).map((k) => String(k).trim()).filter((k) => k && k.length <= 50).slice(0, 50);
     this.onText = onText; // ({ text, isFinal })
     this.onStatus = onStatus; // ('connecting' | 'listening' | 'stopped' | 'error', detail?)
     this.stopped = true;
@@ -26,7 +30,7 @@ export class Transcriber {
     if (!this.apiKey) throw new Error('Add your Deepgram API key in Settings first.');
     this.stopped = false;
     this.onStatus('connecting');
-    this.stream = await navigator.mediaDevices.getUserMedia({
+    this.stream = this.givenStream || await navigator.mediaDevices.getUserMedia({
       audio: {
         deviceId: this.deviceId ? { exact: this.deviceId } : undefined,
         echoCancellation: false,
@@ -49,6 +53,7 @@ export class Transcriber {
       keyterm: 'Habakkuk',
     });
     for (const k of ['Philippians', 'Thessalonians', 'Colossians', 'Ecclesiastes', 'Deuteronomy', 'Zephaniah', 'Lamentations']) params.append('keyterm', k);
+    for (const k of this.keyterms) params.append('keyterm', k);
     const ws = new WebSocket(`wss://api.deepgram.com/v1/listen?${params}`, ['token', this.apiKey]);
     this.ws = ws;
 

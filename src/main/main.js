@@ -681,6 +681,38 @@ ipcMain.handle('update:open', (_e, url) => {
   shell.openExternal(safe);
 });
 
+// ---------- practice sessions (tuning with the pastor's recordings) ----------
+const PRACTICE_DIR = () => path.join(app.getPath('userData'), 'practice');
+const PRACTICE_ID = /^pr[a-z0-9]{4,20}$/;
+ipcMain.handle('practice:save', (_e, s) => {
+  if (!s || !PRACTICE_ID.test(String(s.id))) return false;
+  saveJson(path.join(PRACTICE_DIR(), `${s.id}.json`), { ...s, lines: (s.lines || []).slice(0, 20000) });
+  return true;
+});
+ipcMain.handle('practice:list', () => {
+  try {
+    return fs.readdirSync(PRACTICE_DIR()).filter((f) => f.endsWith('.json')).map((f) => {
+      try { const s = JSON.parse(fs.readFileSync(path.join(PRACTICE_DIR(), f), 'utf8')); return { id: s.id, name: s.name, startedAt: s.startedAt }; } catch { return null; }
+    }).filter(Boolean).sort((a, b) => b.startedAt - a.startedAt);
+  } catch { return []; }
+});
+ipcMain.handle('practice:load', (_e, id) => {
+  if (!PRACTICE_ID.test(String(id))) return null;
+  try { return JSON.parse(fs.readFileSync(path.join(PRACTICE_DIR(), `${id}.json`), 'utf8')); } catch { return null; }
+});
+ipcMain.handle('practice:delete', (_e, id) => {
+  if (!PRACTICE_ID.test(String(id))) return false;
+  fs.rmSync(path.join(PRACTICE_DIR(), `${id}.json`), { force: true });
+  return true;
+});
+ipcMain.handle('practice:exportReport', async (_e, { name, text }) => {
+  const res = await dialog.showSaveDialog(operatorWin, { title: 'Save the tuning report', defaultPath: `SAM Jet tuning - ${safeName(name || 'practice')}.txt`, filters: [{ name: 'Text', extensions: ['txt'] }] });
+  if (res.canceled || !res.filePath) return false;
+  fs.writeFileSync(res.filePath, String(text));
+  return true;
+});
+ipcMain.handle('app:version', () => app.getVersion());
+
 // ---------- service log (for the service report) ----------
 // One file a day in userData/services: what went on screen, and when.
 const SERVICES_DIR = () => path.join(app.getPath('userData'), 'services');
