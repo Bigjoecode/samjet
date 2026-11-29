@@ -107,6 +107,8 @@ function drawOverlays() {
   const shown = timerOnly() ? { kind: 'blank' } : slideForOutput(output, slide);
   const content = !['blank', 'black'].includes(shown.kind);
   timerLayer.classList.toggle('lower-third-live', content && theme.layout !== 'full');
+  // Words in a lower third already use the bottom of the screen.
+  document.body.classList.toggle('subs-hidden', content && theme.layout !== 'full');
   renderTimer(timerLayer, timer, settings.timerLook || {}, {
     placement: content ? 'corner' : 'center',
     // Black means nothing on screen, so the timer goes too (except on a timer-only screen).
@@ -122,6 +124,19 @@ bridge.on('output:settings', (s) => {
   draw();
 });
 bridge.on('output:show', (s) => { slide = s || { kind: 'blank' }; draw(); });
+// Subtitles: the preacher's latest words along the bottom, while nothing else is down there.
+const subs = Object.assign(document.createElement('div'), { className: 'subtitles' });
+document.body.append(subs);
+let subsTimer;
+bridge.on('output:words', (w) => {
+  const mode = output.subtitles;
+  const line = mode === 'original' ? w?.text : mode === 'translated' ? w?.translated : null;
+  if (!line || isStage) return;
+  subs.textContent = line;
+  subs.classList.add('on');
+  clearTimeout(subsTimer);
+  subsTimer = setTimeout(() => subs.classList.remove('on'), 9000);
+});
 // Videos: play, pause and seek with the operator.
 let mediaCtl = null;
 const soundOn = () => !isStage && output.shows !== 'stage' && output.shows !== 'timer' && output.sound;

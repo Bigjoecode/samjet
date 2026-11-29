@@ -95,6 +95,31 @@ export async function generate({ jobId, apiKey, request, onText }) {
   }
 }
 
+// ---------- live translation of the sermon ----------
+
+/** One passage of what the preacher said, translated for members' phones and subtitles. */
+export async function translateLive({ apiKey, text, language }) {
+  const client = new Anthropic({ apiKey });
+  try {
+    const message = await client.beta.messages.create({
+      model: 'claude-opus-5-5',
+      max_tokens: 16000,
+      // If the model declines, the API retries on a fallback model in the same call.
+      betas: ['server-side-fallback-2026-07-01'],
+      fallbacks: 'default',
+      output_config: { effort: 'low' }, // short and quick: people are reading along live
+      system: `You translate a church sermon live, a sentence or two at a time, for members to read on their phones and as subtitles.
+Translate the text into ${language}. Keep the preacher's meaning and tone, simple and natural for church members. Keep Bible references (e.g. John 3:16) and names as they are.
+The text comes from speech recognition and may have small mistakes; translate what was clearly meant. Reply with the translation only.`,
+      messages: [{ role: 'user', content: String(text).slice(0, 2000) }],
+    });
+    if (message.stop_reason === 'refusal') return '';
+    return message.content.filter((b) => b.type === 'text').map((b) => b.text).join('').trim();
+  } catch (err) {
+    throw new Error(friendlyError(err));
+  }
+}
+
 // ---------- verses on a topic ----------
 
 const TOPIC_SYSTEM = `You help a church media team find Bible passages on a topic during a service or while preparing one.

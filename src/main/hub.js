@@ -14,6 +14,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { BrowserWindow, screen } from 'electron';
 import { outputsFrom } from '../shared/themes.js';
+import { addWords } from '../shared/live-words.js';
 
 export const COMMANDS = ['next', 'prev', 'clear', 'black', 'logo', 'live', 'show', 'play', 'pause', 'plan', 'planitem', 'fade', 'quick', 'say'];
 
@@ -37,7 +38,7 @@ export function publicSettings(s) {
 export function createHub({ ROOT, preload, readSettings, onCommand, onState, mediaDir, getPublished = () => [], onRequest = () => {}, getAttendance = () => null, onAttendance = () => null, getRequests = () => [], onRequestUpdate = () => null }) {
   const recent = new Map(); // phone address -> times of its last requests (rate limit)
   // history: what has been on screen today, for members who join late.
-  const state = { slide: { kind: 'blank' }, timer: null, alert: null, history: [], next: null, stageMessage: null, media: null, plan: null, quick: null };
+  const state = { slide: { kind: 'blank' }, timer: null, alert: null, history: [], next: null, stageMessage: null, media: null, plan: null, quick: null, words: [] };
   const windows = new Map(); // output id -> BrowserWindow
   let stageWin = null;
   const clients = new Set(); // web outputs listening for updates
@@ -194,7 +195,7 @@ export function createHub({ ROOT, preload, readSettings, onCommand, onState, med
     }
     if (p === '/events') {
       res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
-      const first = { settings: publicSettings(readSettings()), show: state.slide, timer: state.timer, alert: state.alert, next: state.next, stagemsg: state.stageMessage, media: state.media || undefined, plan: state.plan || undefined, quick: state.quick || undefined };
+      const first = { settings: publicSettings(readSettings()), show: state.slide, timer: state.timer, alert: state.alert, next: state.next, stagemsg: state.stageMessage, media: state.media || undefined, plan: state.plan || undefined, quick: state.quick || undefined, wordsall: state.words };
       for (const [type, data] of Object.entries(first)) if (data !== undefined) res.write(`event: ${type}\ndata: ${JSON.stringify(data)}\n\n`);
       clients.add(res);
       report();
@@ -349,6 +350,16 @@ export function createHub({ ROOT, preload, readSettings, onCommand, onState, med
     media(m) { state.media = m; send('media', m); },
     plan(p) { state.plan = p; send('plan', p); },
     quick(q) { state.quick = q; send('quick', q); },
+    // Live words: what the preacher says (and its translation), for phones and subtitles.
+    words(w) {
+      if (!w || typeof w !== 'object') return;
+      if (w.clear) { state.words = []; send('wordsall', []); return; }
+      const entry = { id: w.id, at: Date.now() };
+      if (w.text) entry.text = String(w.text).slice(0, 2000);
+      if (w.translated) { entry.translated = String(w.translated).slice(0, 4000); entry.lang = String(w.lang || '').slice(0, 40); }
+      state.words = addWords(state.words, entry);
+      send('words', state.words.find((e) => e.id === w.id));
+    },
     settingsChanged() { send('settings', publicSettings(readSettings())); },
     openOutput,
     closeOutput,

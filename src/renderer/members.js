@@ -68,8 +68,41 @@ events.addEventListener('show', (e) => {
 });
 setInterval(load, 60000); // pick up newly published notes
 
+// ---------- live words (and their translation) ----------
+
+let liveWords = [];
+let wordsView = 'text'; // 'text' (as spoken) or 'translated'
+function drawWords() {
+  const langs = [...new Set(liveWords.filter((w) => w.translated).map((w) => w.lang))];
+  $('tabWords').hidden = !liveWords.length;
+  $('wordsLang').hidden = !langs.length;
+  if (langs.length) $('wordsLang').innerHTML = `<button data-v="text" class="${wordsView === 'text' ? 'on' : ''}">As spoken</button>${langs.map((l) => `<button data-v="translated" data-l="${esc(l)}" class="${wordsView === 'translated' ? 'on' : ''}">${esc(l)}</button>`).join('')}`;
+  const list = wordsView === 'translated'
+    ? liveWords.filter((w) => w.translated).sort((a, b) => +a.id.slice(1) - +b.id.slice(1)).map((w) => w.translated)
+    : liveWords.filter((w) => w.text).map((w) => w.text);
+  if (!list.length) return;
+  const box = $('wordsList');
+  box.innerHTML = list.slice(-40).map((t) => `<p>${esc(t)}</p>`).join('');
+  if ($('wordsFollow').checked) box.scrollTop = box.scrollHeight;
+}
+$('wordsLang').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-v]');
+  if (!b) return;
+  wordsView = b.dataset.v;
+  drawWords();
+});
+events.addEventListener('wordsall', (e) => { liveWords = JSON.parse(e.data) || []; drawWords(); });
+events.addEventListener('words', (e) => {
+  const w = JSON.parse(e.data);
+  if (!w) return;
+  const i = liveWords.findIndex((x) => x.id === w.id);
+  if (i >= 0) liveWords[i] = w; else liveWords.push(w);
+  liveWords = liveWords.slice(-120);
+  drawWords();
+});
+
 function tab(name) {
-  for (const [t, sec] of [['tabVerses', 'verses'], ['tabNotes', 'notes'], ['tabAsk', 'ask']]) {
+  for (const [t, sec] of [['tabVerses', 'verses'], ['tabWords', 'words'], ['tabNotes', 'notes'], ['tabAsk', 'ask']]) {
     $(t).classList.toggle('on', sec === name);
     $(sec).hidden = sec !== name;
   }
@@ -77,6 +110,7 @@ function tab(name) {
 }
 $('tabVerses').onclick = () => tab('verses');
 $('tabNotes').onclick = () => tab('notes');
+$('tabWords').onclick = () => { tab('words'); drawWords(); };
 $('tabAsk').onclick = () => tab('ask');
 $('askForm').addEventListener('submit', async (e) => {
   e.preventDefault();

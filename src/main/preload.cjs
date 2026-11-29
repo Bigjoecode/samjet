@@ -18,6 +18,7 @@ contextBridge.exposeInMainWorld('samjet', {
   sendNext: (next) => ipcRenderer.send('output:next', next),
   sendPlan: (plan) => ipcRenderer.send('output:plan', plan),
   sendQuick: (list) => ipcRenderer.send('output:quick', list),
+  sendWords: (w) => ipcRenderer.send('output:words', w),
   sendStageMessage: (msg) => ipcRenderer.send('output:stagemsg', msg),
   show: (slide) => ipcRenderer.send('output:show', slide),
   sendTimer: (timer) => ipcRenderer.send('output:timer', timer),
@@ -81,6 +82,7 @@ contextBridge.exposeInMainWorld('samjet', {
     save: (data) => ipcRenderer.invoke('studio:save', data),
     generate: (jobId, request) => ipcRenderer.invoke('studio:generate', { jobId, request }),
     findVerses: (topic) => ipcRenderer.invoke('studio:findVerses', topic),
+    translateLive: (text, language) => ipcRenderer.invoke('studio:translateLive', { text, language }),
     cancel: (jobId) => ipcRenderer.invoke('studio:cancel', jobId),
     exportText: (title, text) => ipcRenderer.invoke('studio:exportText', { title, text }),
     exportPdf: (title, html) => ipcRenderer.invoke('studio:exportPdf', { title, html }),
@@ -97,7 +99,7 @@ contextBridge.exposeInMainWorld('samjet', {
     exportUsage: (csv) => ipcRenderer.invoke('songs:exportUsage', csv),
   },
   on: (channel, fn) => {
-    const allowed = ['requests:changed', 'ushers:update', 'output:media', 'output:next', 'output:stagemsg', 'requests:new', 'studio:chunk', 'print:deck', 'remote:command', 'output:alert', 'output:show', 'output:settings', 'output:timer', 'output:state', 'stage:state', 'displays:changed'];
+    const allowed = ['output:words', 'requests:changed', 'ushers:update', 'output:media', 'output:next', 'output:stagemsg', 'requests:new', 'studio:chunk', 'print:deck', 'remote:command', 'output:alert', 'output:show', 'output:settings', 'output:timer', 'output:state', 'stage:state', 'displays:changed'];
     if (!allowed.includes(channel)) return;
     ipcRenderer.on(channel, (_e, data) => fn(data));
   },
