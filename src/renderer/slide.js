@@ -1,7 +1,10 @@
 // Draws one slide into a container. Used by the projector output and by the
 // operator's preview and live monitors, so they always look the same.
-import { FONTS, findTheme, themeLayout } from '../shared/themes.js';
-import { renderCanvas } from './canvas-slide.js';
+import { CANVAS, FONTS, findTheme, fontFamily, themeElements, themeLayout } from '../shared/themes.js';
+import { buildElement, renderCanvas, sizeText } from './canvas-slide.js';
+
+/** Where a stored video is loaded from: the media scheme in windows, /media/ on the web server. */
+export const mediaUrl = (name) => (location.protocol.startsWith('http') ? `/media/${name}` : `samjet-media://media/${name}`);
 
 /** Applies a theme's colours, font, background and layout to a slide container. */
 export function applyTheme(container, look) {
@@ -16,7 +19,8 @@ export function applyTheme(container, look) {
   let background;
   if (bg.type === 'transparent') { background = 'transparent'; container.classList.add('see-through'); }
   else if (bg.type === 'color') background = bg.color;
-  else if (bg.type === 'image' && bg.image) background = `linear-gradient(rgba(0,0,0,0.35), rgba(0,0,0,0.35)), url("${bg.image}") center / cover no-repeat, ${bg.color}`;
+  else if (bg.type === 'image' && bg.image) background = `linear-gradient(rgba(0,0,0,${bg.dim}), rgba(0,0,0,${bg.dim})), url("${bg.image}") center / cover no-repeat, ${bg.color}`;
+  else if (bg.type === 'video') background = bg.color;
   else background = `radial-gradient(120% 90% at 50% 0%, color-mix(in srgb, ${bg.color}, #3f6fff 45%), transparent 60%), linear-gradient(180deg, ${bg.color}, ${bg.color2} 85%)`;
   container.style.background = background;
   container.style.color = look.textColor;
@@ -29,7 +33,17 @@ export function renderSlide(container, slide, settings = {}) {
   const look = settings.look || findTheme(settings.themes, settings.theme || 'full');
   settings = { ...settings, fontScale: (settings.fontScale || 1) * look.textScale };
   applyTheme(container, look);
+  // A background video keeps playing from slide to slide instead of restarting.
+  const video = container.querySelector(':scope > video.bg-video');
   container.innerHTML = '';
+  if (look.background.type === 'video' && look.background.video && slide?.kind !== 'black' && !settings.noVideo) {
+    const src = mediaUrl(look.background.video);
+    const v = video && video.dataset.src === src ? video : Object.assign(document.createElement('video'), { className: 'bg-video', muted: true, loop: true, autoplay: true, playsInline: true });
+    if (v !== video) { v.dataset.src = src; v.src = src; }
+    v.style.filter = `brightness(${1 - look.background.dim})`;
+    container.prepend(v);
+    v.play?.().catch(() => {});
+  }
   container.classList.toggle('slide-black', slide?.kind === 'black');
   if (!slide || slide.kind === 'blank' || slide.kind === 'black') return;
   if (slide.kind === 'logo') {
@@ -38,7 +52,7 @@ export function renderSlide(container, slide, settings = {}) {
   }
 
   if (slide.kind === 'page') {
-    renderPage(container, slide, settings);
+    renderPage(container, slide, settings, look);
     return;
   }
 
@@ -119,10 +133,11 @@ const overflows = (e) => e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > 
 
 // A page from a slide deck. Layouts: title, points, text (announcement),
 // scripture, quote and image (a picture, optionally with a caption).
-function renderPage(container, page, settings) {
+function renderPage(container, page, settings, look) {
   const layout = page.layout || 'text';
   const lines = page.lines || [];
   const box = el('div', `slide-box page page-${layout}`);
+  if (look && layout !== 'image') placePage(container, box, look);
   container.append(box);
   if (layout === 'image') {
     container.classList.add('page-picture');
@@ -160,4 +175,37 @@ function renderPage(container, page, settings) {
   for (const line of lines) body.append(el(layout === 'points' ? 'li' : 'p', null, line));
   box.append(body);
   fit(container, body, settings.fontScale || 1, 0.09);
+}
+
+// Slide pages follow the theme: its font, colours and alignment always, and when
+// the theme's words area is large enough, its position plus the theme's other
+// items (a logo, the church name, a box behind the words).
+function placePage(container, box, look) {
+  const els = themeElements(look);
+  const words = els.find((e) => e.type === 'scripture');
+  const ref = els.find((e) => e.type === 'reference');
+  if (!words) return;
+  const rgba = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`; };
+  box.style.fontFamily = fontFamily(words.style.font);
+  box.style.color = rgba(words.style.color, words.style.opacity);
+  box.style.textAlign = words.style.align === 'justify' ? 'left' : words.style.align;
+  if (ref) container.style.setProperty('--gold', ref.style.color);
+  if (words.h < CANVAS.h * 0.4) return; // lower thirds: pages keep the full screen
+  const pad = words.style.padding;
+  const cq = (v, of) => `${(v / of) * 100}cq${of === CANVAS.w ? 'w' : 'h'}`;
+  box.style.setProperty('inset', `${cq(words.y + pad, CANVAS.h)} auto auto ${cq(words.x + pad, CANVAS.w)}`, 'important');
+  box.style.width = cq(words.w - pad * 2, CANVAS.w);
+  box.style.height = cq(words.h - pad * 2, CANVAS.h);
+  const layer = el('div', 'cv-layer');
+  for (const item of els) {
+    if (item.type === 'scripture' || item.type === 'reference') {
+      // Keep the box behind the words, if the theme has one.
+      if (item.type === 'scripture' && item.style.fill.on) layer.append(buildElement({ ...item, type: 'shape' }, { kind: 'none' }));
+      continue;
+    }
+    const node = buildElement(item, { kind: 'none' });
+    if (node) layer.append(node);
+  }
+  container.append(layer);
+  sizeText(container);
 }

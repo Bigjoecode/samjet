@@ -1,10 +1,13 @@
 // SAM Jet main process: windows, displays, settings and Bible files.
-import { app, BrowserWindow, dialog, ipcMain, screen, session, systemPreferences } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, net, protocol, screen, session, systemPreferences } from 'electron';
+import crypto from 'node:crypto';
+import { pathToFileURL } from 'node:url';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { createHub } from './hub.js';
+import { generate as studioGenerate, cancel as studioCancel } from './studio.js';
 import { deckToPptx, easyWorshipSongs, findEasyWorship, pptxPages, songFilesIn, songFromFile } from './importers.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -47,7 +50,13 @@ function writeSettings(patch) {
 const preload = path.join(ROOT, 'src/main/preload.cjs');
 
 // Output windows, the stage monitor, the web outputs for OBS and remote control.
+// Videos (and other big media) for theme backgrounds live in userData/media.
+// Windows load them as samjet-media://media/<name>; the web server serves /media/<name>.
+const MEDIA_DIR = () => path.join(app.getPath('userData'), 'media');
+protocol.registerSchemesAsPrivileged([{ scheme: 'samjet-media', privileges: { standard: true, secure: true, stream: true, supportFetchAPI: true } }]);
+
 const hub = createHub({
+  mediaDir: MEDIA_DIR,
   ROOT,
   preload,
   readSettings,
@@ -201,6 +210,43 @@ ipcMain.handle('themes:export', async (_e, theme) => {
   return true;
 });
 
+// ---------- Content Studio ----------
+
+const STUDIO_FILE = () => path.join(app.getPath('userData'), 'studio.json');
+ipcMain.handle('studio:load', () => {
+  try {
+    return JSON.parse(fs.readFileSync(STUDIO_FILE(), 'utf8'));
+  } catch {
+    return { transcripts: [], contents: [] };
+  }
+});
+ipcMain.handle('studio:save', (_e, data) => (saveJson(STUDIO_FILE(), data), true));
+ipcMain.handle('studio:generate', async (_e, { jobId, request }) => {
+  const apiKey = readSettings().anthropicKey;
+  if (!apiKey) throw new Error('Add an Anthropic API key in Settings to write with AI.');
+  return studioGenerate({ jobId, apiKey, request, onText: (text) => operatorWin?.webContents.send('studio:chunk', { jobId, text }) });
+});
+ipcMain.handle('studio:cancel', (_e, jobId) => studioCancel(jobId));
+ipcMain.handle('studio:exportText', async (_e, { title, text }) => {
+  const res = await dialog.showSaveDialog(operatorWin, { title: 'Save as text', defaultPath: `${safeName(title)}.txt`, filters: [{ name: 'Text', extensions: ['txt', 'md'] }] });
+  if (res.canceled || !res.filePath) return false;
+  fs.writeFileSync(res.filePath, text);
+  return true;
+});
+ipcMain.handle('studio:exportPdf', async (_e, { title, html }) => {
+  const res = await dialog.showSaveDialog(operatorWin, { title: 'Save as PDF', defaultPath: `${safeName(title)}.pdf`, filters: [{ name: 'PDF', extensions: ['pdf'] }] });
+  if (res.canceled || !res.filePath) return false;
+  const win = new BrowserWindow({ show: false, webPreferences: { javascript: false, sandbox: true } });
+  try {
+    await win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
+    fs.writeFileSync(res.filePath, await win.webContents.printToPDF({ pageSize: 'A4', printBackground: true, margins: { marginType: 'default' } }));
+    return true;
+  } finally {
+    win.destroy();
+  }
+});
+
+ipcMain.handle('lexicon:load', () => JSON.parse(fs.readFileSync(path.join(ROOT, 'data/lexicon/strongs.json'), 'utf8')));
 ipcMain.handle('bibles:list', () => JSON.parse(fs.readFileSync(path.join(BIBLE_DIR, 'index.json'), 'utf8')));
 ipcMain.handle('bibles:load', (_e, id) => {
   if (!/^[A-Za-z0-9_-]+$/.test(id)) throw new Error('Bad translation id');
@@ -230,7 +276,26 @@ ipcMain.on('output:timer', (_e, timer) => hub.timer(timer));
 ipcMain.on('output:show', (_e, slide) => hub.show(slide));
 ipcMain.on('output:alert', (_e, alert) => hub.alert(alert));
 
+ipcMain.handle('media:pick', async () => {
+  const res = await dialog.showOpenDialog(operatorWin, { title: 'Choose a background video', properties: ['openFile'], filters: [{ name: 'Video', extensions: ['mp4', 'webm', 'mov', 'm4v'] }] });
+  if (res.canceled || !res.filePaths[0]) return null;
+  const src = res.filePaths[0];
+  // Name the copy by its contents, so the same video is only stored once.
+  const hash = crypto.createHash('sha1');
+  await new Promise((resolve, reject) => fs.createReadStream(src).on('data', (d) => hash.update(d)).on('end', resolve).on('error', reject));
+  const name = `${hash.digest('hex').slice(0, 16)}${path.extname(src).toLowerCase()}`;
+  fs.mkdirSync(MEDIA_DIR(), { recursive: true });
+  const dest = path.join(MEDIA_DIR(), name);
+  if (!fs.existsSync(dest)) await fs.promises.copyFile(src, dest);
+  return { name, label: path.basename(src), size: fs.statSync(dest).size };
+});
+
 app.whenReady().then(async () => {
+  protocol.handle('samjet-media', (req) => {
+    const name = decodeURIComponent(new URL(req.url).pathname.replace(/^\//, ''));
+    if (!/^[a-f0-9]{16}\.(mp4|webm|mov|m4v)$/.test(name)) return new Response('Not found', { status: 404 });
+    return net.fetch(pathToFileURL(path.join(MEDIA_DIR(), name)).toString());
+  });
   if (process.platform === 'darwin') await systemPreferences.askForMediaAccess('microphone').catch(() => {});
   // Allow the microphone for live transcription; nothing else.
   session.defaultSession.setPermissionRequestHandler((_wc, permission, cb) => cb(permission === 'media'));

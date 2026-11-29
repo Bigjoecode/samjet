@@ -8,6 +8,8 @@ import { initSongs } from './songs-view.js';
 import { initSlides } from './slides-view.js';
 import { initOutputs } from './outputs-view.js';
 import { initDesigner } from './theme-designer.js';
+import { initWordStudy } from './word-study.js';
+import { initStudio } from './studio-view.js';
 import { findTheme } from '../shared/themes.js';
 import { renderTimer } from './timer-view.js';
 import { DEFAULT_LOOK, adjust, newTimer, nextPart, parseRunOrder, pause, resume, startPart, stop, timerView } from '../shared/timer.js';
@@ -50,6 +52,8 @@ state.timer = newTimer(state.settings.runOrder || []);
 
 let songs = null; // the Songs tab, set up once the page has loaded
 let slides = null; // the Slides tab
+let words = null; // the Word study tab
+let studio = null; // Content Studio
 
 // ---------- tabs ----------
 
@@ -236,6 +240,9 @@ $('search').addEventListener('keydown', (e) => {
 });
 
 function itemHtml(s, extra = '') {
+  if (s.wordStudy) {
+    return `<div class="item-row"><span class="item-ref">${esc(s.title)}</span>${extra}</div><div class="item-text">${esc(s.lines[0] || '')}</div>`;
+  }
   if (s.kind === 'text') {
     return `<div class="item-row"><span class="item-ref">Excerpt</span>${extra}</div><div class="item-text">${esc(s.text)}</div>`;
   }
@@ -389,7 +396,7 @@ function renderQueue() {
     .join('');
 }
 function addToQueue(p) {
-  if (!p || (p.kind !== 'verse' && p.kind !== 'text')) return;
+  if (!p || (p.kind !== 'verse' && p.kind !== 'text' && !p.wordStudy)) return;
   if (state.queue.some((q) => sameSlide(q, p))) return toast('That is already in the queue');
   state.queue.push(p);
   renderQueue();
@@ -448,6 +455,8 @@ function handleSpeech({ text, isFinal }) {
     runVoiceCommands(text);
     songs?.onSpeech(text);
     slides?.onSpeech(text);
+    words?.onSpeech(text);
+    studio?.recordLine(text);
   }
   transcriptEl.scrollTop = transcriptEl.scrollHeight;
 }
@@ -516,6 +525,7 @@ function onDetected(ref) {
   const quote = ref.kind === 'quote';
   // A weak quote match should not redirect "verse 4" follow-ons.
   if (!quote || ref.confidence >= 60) state.lastRef = passage;
+  if (!quote || ref.confidence >= 75) studio?.noteReference(passage);
   state.detections.unshift({ passage, confidence: ref.confidence, quote, at: now });
   state.detections = state.detections.slice(0, 50);
   renderDetections();
@@ -556,17 +566,18 @@ $('detections').addEventListener('dblclick', (e) => {
 
 // ---------- excerpts ----------
 
-document.querySelectorAll('.subtab').forEach((b) =>
-  b.addEventListener('click', () => {
-    document.querySelectorAll('.subtab').forEach((t) => t.classList.toggle('active', t === b));
-    const ex = b.dataset.sub === 'excerpts';
-    $('detections').hidden = ex;
-    $('excerptsPane').hidden = !ex;
-  })
-);
+// Detections, Excerpts and Word study share one panel.
+function showPane(name) {
+  document.querySelectorAll('.subtab[data-sub]').forEach((t) => t.classList.toggle('active', t.dataset.sub === name));
+  $('detections').hidden = name !== 'detections';
+  $('excerptsPane').hidden = name !== 'excerpts';
+  $('wordPane').hidden = name !== 'words';
+  if (name === 'words') words?.refresh();
+}
+document.querySelectorAll('.subtab[data-sub]').forEach((b) => b.addEventListener('click', () => showPane(b.dataset.sub)));
 $('clearDetections').onclick = () => {
-  if ($('excerptsPane').hidden) { state.detections = []; renderDetections(); }
-  else { state.excerpts = []; renderExcerpts(); }
+  if (!$('detections').hidden) { state.detections = []; renderDetections(); }
+  else if (!$('excerptsPane').hidden) { state.excerpts = []; renderExcerpts(); }
 };
 
 const excerptSlide = (text) => ({ kind: 'text', text, reference: text.slice(0, 40) });
@@ -621,6 +632,8 @@ $('testForm').addEventListener('submit', (e) => {
 });
 
 function setListenStatus(status, detail) {
+  if (status === 'listening') studio?.startSession();
+  if (status === 'stopped') studio?.endSession();
   const el = $('listenStatus');
   el.className = `status ${status}`;
   el.textContent = detail || { connecting: 'Connecting…', listening: 'Listening', stopped: 'Not listening', error: 'Error' }[status];
@@ -685,6 +698,7 @@ async function openSettings() {
   $('dgKey').value = state.settings.deepgramKey || '';
   $('threshold').value = state.settings.autoThreshold;
   $('autoClear').value = state.settings.autoClear || 0;
+  $('anthropicKey').value = state.settings.anthropicKey || '';
   $('ccliLicence').value = state.settings.ccliLicence || '';
   $('lyricLines').value = state.settings.lyricLines || 4;
   $('settings').showModal();
@@ -698,6 +712,7 @@ $('settings').addEventListener('close', () => {
   if ($('settings').returnValue !== 'save') return;
   applySettings({
     deepgramKey: $('dgKey').value.trim(),
+    anthropicKey: $('anthropicKey').value.trim(),
     micDeviceId: $('micInput').value,
     autoThreshold: Math.max(50, Math.min(100, +$('threshold').value || 90)),
     autoClear: Math.max(0, Math.min(600, Math.round(+$('autoClear').value || 0))),
@@ -999,6 +1014,8 @@ songs = await initSongs({ api, $, esc, toast, state, goLive, showTab });
 slides = await initSlides({ api, $, esc, toast, state, goLive, showTab });
 await initOutputs({ api, $, esc, toast, state, applySettings, onStageState });
 initDesigner({ api, $, esc, toast, state, applySettings });
+words = initWordStudy({ api, $, esc, toast, state, goLive, addToQueue, showPane });
+studio = await initStudio({ api, $, esc, toast, state, applySettings, openSettings, makeSlides: (title, notes) => { showTab('slides'); slides?.buildFromNotes(title, notes); } });
 api.sendTimer(state.timer);
 window.addEventListener('resize', () => {
   renderSlide($('preview'), state.preview || { kind: 'blank' }, state.settings);

@@ -60,6 +60,7 @@
     }
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0",
     "@tesseract.js-data/eng": "^1.0.0",
     "pdfjs-dist": "^4.10.38",
     "pptxgenjs": "^3.12.0",

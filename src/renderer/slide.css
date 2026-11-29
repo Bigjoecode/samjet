@@ -215,3 +215,5 @@ div.page-body { padding: 0; }
 .cv-text { width: 100%; height: 100%; display: flex; flex-direction: column; overflow: hidden; text-wrap: balance; }
 .cv-text sup { color: var(--gold); font-size: 0.55em; margin-right: 0.2em; font-family: system-ui, 'Segoe UI', sans-serif; font-weight: 700; }
 .cv-placeholder { opacity: 0.45; font-style: italic; }
+.slide > video.bg-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 0; pointer-events: none; }
+.slide > :not(video) { z-index: 1; }

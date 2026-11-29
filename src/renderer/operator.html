@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; connect-src 'self' wss://api.deepgram.com; media-src 'self' blob: mediastream:" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; media-src 'self' samjet-media: blob: mediastream:; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; connect-src 'self' wss://api.deepgram.com;" />
   <title>SAM Jet</title>
   <link rel="stylesheet" href="slide.css" />
   <link rel="stylesheet" href="operator.css" />
@@ -25,6 +25,7 @@
       <button id="outputsBtn" class="tool" title="Screens, livestream and remote control"><span class="tool-icon">&#9634;</span>Outputs</button>
       <button id="themesBtn" class="tool" title="Theme Designer: how the words look on each screen"><span class="tool-icon">&#9998;</span>Themes</button>
       <button id="alertsBtn" class="tool" title="Show a message on every screen"><span class="tool-icon">&#9888;</span>Alerts</button>
+      <button id="studioBtn" class="tool" title="Content Studio: notes, newsletters and devotionals from the sermon"><span class="tool-icon">&#9998;</span>Studio</button>
       <button id="timerBtn" class="tool" title="Timer (T)"><span class="tool-icon">&#9201;</span>Timer</button>
       <button id="settingsBtn" class="tool" title="Settings"><span class="tool-icon">&#9881;</span>Settings</button>
     </div>
@@ -52,11 +53,21 @@
         <div class="subtabs">
           <button class="subtab active" data-sub="detections">Detections</button>
           <button class="subtab" data-sub="excerpts">Excerpts</button>
+          <button class="subtab" data-sub="words">Word study</button>
         </div>
         <label class="toggle small" title="Send strong spoken references straight to the screen"><input type="checkbox" id="auto" /> <span>Auto</span></label>
         <button id="clearDetections" class="icon-btn" title="Clear the list">&times;</button>
       </div>
       <ol id="detections" class="list detections"></ol>
+      <div id="wordPane" class="excerpts" hidden>
+        <div class="searchbar">
+          <select id="wordLang" title="Greek, Hebrew or both"><option value="">Greek &amp; Hebrew</option><option value="G">Greek</option><option value="H">Hebrew</option></select>
+          <input id="wordSearch" type="search" placeholder="agape, chesed, grace, G26" autocomplete="off" spellcheck="false" />
+        </div>
+        <div id="wordChips" class="chips"></div>
+        <ol id="wordResults" class="list"></ol>
+        <p class="hint credit">Strong’s dictionaries: Open Scriptures, CC-BY-SA.</p>
+      </div>
       <div id="excerptsPane" class="excerpts" hidden>
         <div class="btnrow">
           <button id="findExcerpts" class="btn ghost" title="Pick the strongest lines said so far">&#10022; Find</button>
@@ -378,6 +389,11 @@
             <div class="dz-overlay" id="dzOverlay"></div>
           </div>
         </div>
+        <div class="dz-zoom">
+          <button type="button" class="dz-tool" id="dzZoomOut" title="Zoom out">&minus;</button>
+          <button type="button" class="dz-tool" id="dzZoomFit" title="Fit to the window"><span id="dzZoomLabel">100%</span></button>
+          <button type="button" class="dz-tool" id="dzZoomIn" title="Zoom in (Ctrl + mouse wheel)">+</button>
+        </div>
         <p class="hint dz-help">Click to select. Drag to move, pull a corner to resize (Shift keeps the shape). Double-click text to edit it. <kbd>Del</kbd> removes, arrow keys nudge (<kbd>Shift</kbd> for 10).</p>
         <input type="file" id="dzImageFile" accept="image/*" hidden />
       </main>
@@ -386,6 +402,33 @@
   </dialog>
 
   <div id="themeMenu" class="ctx-menu" hidden></div>
+
+  <dialog id="studio" class="designer studio">
+    <div class="dz-top">
+      <h2 class="dz-title">Content Studio</h2>
+      <div class="spacer"></div>
+      <button type="button" id="stClose" class="btn ghost">&times; Close</button>
+    </div>
+    <div class="st-body">
+      <section class="st-left">
+        <h3 class="st-q">What would you like to create today?</h3>
+        <div class="st-kinds">
+          <button type="button" class="st-card" data-kind="sermon-note"><span>&#128221;</span>Sermon note</button>
+          <button type="button" class="st-card" data-kind="newsletter"><span>&#9993;</span>Newsletter</button>
+          <button type="button" class="st-card" data-kind="devotional"><span>&#128197;</span>Daily devotional</button>
+          <button type="button" class="st-card" data-kind="tract"><span>&#10084;</span>Tract material</button>
+          <button type="button" class="st-card" data-kind="publication"><span>&#128240;</span>Church publication</button>
+        </div>
+        <div class="st-tabs">
+          <button type="button" class="subtab active" data-st="contents">Contents</button>
+          <button type="button" class="subtab" data-st="transcripts">Transcripts</button>
+        </div>
+        <input id="stSearch" type="search" placeholder="Search" autocomplete="off" />
+        <ol id="stList" class="st-list"></ol>
+      </section>
+      <section class="st-right" id="stEditor"></section>
+    </div>
+  </dialog>
 
 
   <dialog id="alertsDialog">
@@ -422,6 +465,9 @@
       </label>
       <label>Clear a verse from the screen automatically after
         <span class="inline"><input id="autoClear" type="number" min="0" max="600" step="5" /> seconds (0 = never)</span>
+      </label>
+      <label>Anthropic API key (Content Studio: writing notes, newsletters and devotionals with AI)
+        <input id="anthropicKey" type="password" placeholder="sk-ant-... from console.anthropic.com" autocomplete="off" />
       </label>
       <h3>Songs</h3>
       <label>CCLI licence number (shown on each song's first slide)

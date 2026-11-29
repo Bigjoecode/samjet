@@ -21,7 +21,7 @@ export function publicSettings(s) {
   return { theme: s.theme, themes: s.themes || [], outputs: outputsFrom(s), fontScale: s.fontScale, timerLook: s.timerLook || {} };
 }
 
-export function createHub({ ROOT, preload, readSettings, onCommand, onState }) {
+export function createHub({ ROOT, preload, readSettings, onCommand, onState, mediaDir }) {
   const state = { slide: { kind: 'blank' }, timer: null, alert: null };
   const windows = new Map(); // output id -> BrowserWindow
   let stageWin = null;
@@ -124,6 +124,21 @@ export function createHub({ ROOT, preload, readSettings, onCommand, onState }) {
     return false;
   }
 
+  function serveMedia(req, res, file, ext) {
+    if (!fs.existsSync(file)) { res.writeHead(404); return res.end(); }
+    const size = fs.statSync(file).size;
+    const type = { mp4: 'video/mp4', m4v: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime' }[ext];
+    const range = req.headers.range?.match(/bytes=(\d*)-(\d*)/);
+    if (range) {
+      const start = range[1] ? +range[1] : 0;
+      const end = range[2] ? Math.min(+range[2], size - 1) : size - 1;
+      res.writeHead(206, { 'Content-Type': type, 'Content-Range': `bytes ${start}-${end}/${size}`, 'Accept-Ranges': 'bytes', 'Content-Length': end - start + 1 });
+      return fs.createReadStream(file, { start, end }).pipe(res);
+    }
+    res.writeHead(200, { 'Content-Type': type, 'Content-Length': size, 'Accept-Ranges': 'bytes' });
+    fs.createReadStream(file).pipe(res);
+  }
+
   function json(res, code, data) {
     res.writeHead(code, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
     res.end(JSON.stringify(data));
@@ -168,6 +183,9 @@ export function createHub({ ROOT, preload, readSettings, onCommand, onState }) {
       return json(res, 200, { ok: true, command: cmd[1] });
     }
     if (p.startsWith('/api/')) return json(res, 404, { error: 'Unknown command', commands: COMMANDS });
+    // Background videos, with range requests so OBS can seek and loop.
+    const media = p.match(/^\/media\/([a-f0-9]{16}\.(mp4|webm|mov|m4v))$/);
+    if (media && mediaDir) return serveMedia(req, res, path.join(mediaDir(), media[1]), media[2]);
     if (req.method === 'GET' && serveFile(res, p)) return;
     res.writeHead(404, { 'Content-Type': 'text/plain' });
     res.end('Not found');

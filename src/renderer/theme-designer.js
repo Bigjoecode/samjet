@@ -42,7 +42,7 @@ export function initDesigner(ctx) {
       .join('');
     $('dzThemes').querySelectorAll('li').forEach((li) => {
       const t = li.dataset.id === D.themeId && D.draft ? D.draft : all().find((x) => x.id === li.dataset.id);
-      renderSlide(li.querySelector('.thumb'), sampleSlide(), { ...state.settings, look: normalizeTheme(t) });
+      renderSlide(li.querySelector('.thumb'), sampleSlide(), { ...state.settings, look: normalizeTheme(t), noVideo: true });
     });
   }
 
@@ -259,9 +259,11 @@ export function initDesigner(ctx) {
     if (!el) {
       const bg = D.draft.background;
       html += `<h3>Theme</h3>${field('Name', `<input data-k="theme.name" value="${esc(D.draft.name)}" maxlength="40" />`)}
-        <h3>Background</h3>${seg('theme.background.type', bg.type, [['gradient', 'Gradient'], ['color', 'Colour'], ['image', 'Picture'], ['transparent', 'None', 'Transparent, for OBS']])}`;
+        <h3>Background</h3>${seg('theme.background.type', bg.type, [['gradient', 'Gradient'], ['color', 'Colour'], ['image', 'Picture'], ['video', 'Video'], ['transparent', 'None', 'Transparent, for OBS']])}`;
       if (bg.type !== 'transparent') html += `<div class="dz-row">${field('Colour', colourIn('theme.background.color', bg.color))}${bg.type === 'gradient' ? field('Fades to', colourIn('theme.background.color2', bg.color2)) : ''}</div>`;
       if (bg.type === 'image') html += `<button type="button" class="btn ghost small" data-act="bgImage">Choose picture&hellip;</button>`;
+      if (bg.type === 'video') html += `<button type="button" class="btn ghost small" data-act="bgVideo">${bg.video ? 'Change video' : 'Choose video'}&hellip;</button><p class="hint">MP4 or WebM, played muted on a loop. Keep it calm so the words stay easy to read.</p>`;
+      if (bg.type === 'image' || bg.type === 'video') html += field(`Darken ${Math.round(bg.dim * 100)}%`, `<input type="range" data-k="theme.background.dimPct" min="0" max="90" step="5" value="${Math.round(bg.dim * 100)}" />`);
       html += `<h3>On this theme</h3><ol class="dz-layers">${[...D.draft.elements].reverse().map((e) => `<li data-sel="${e.id}">${esc(ELEMENT_TYPES[e.type])}${e.type === 'text' ? `: ${esc(e.text.slice(0, 24))}` : ''}</li>`).join('')}</ol>
         <p class="hint">Click an item on the canvas or in this list to style it.</p>`;
     } else {
@@ -316,10 +318,15 @@ export function initDesigner(ctx) {
     const el = selected();
     if (!merge) snapshot();
     let rerenderProps = false;
-    if (k.startsWith('theme.')) {
+    if (k === 'theme.background.dimPct') {
+      D.draft.background.dim = +raw / 100;
+      const lbl = input?.closest('label')?.querySelector('span');
+      if (lbl) lbl.textContent = `Darken ${raw}%`;
+    } else if (k.startsWith('theme.')) {
       setPath(D.draft, k.slice(6), raw);
       rerenderProps = k === 'theme.background.type';
       if (k === 'theme.background.type' && raw === 'image' && !D.draft.background.image) { await chooseBackground(); return; }
+      if (k === 'theme.background.type' && raw === 'video' && !D.draft.background.video) { await chooseVideo(); return; }
     } else if (el) {
       if (k === 'sizeMode') { el.style.size = raw === 'auto' ? 'auto' : 72; rerenderProps = true; }
       else if (k === 'qr') { el.text = raw; el.image = await api.makeQr(raw || ' '); }
@@ -374,6 +381,7 @@ export function initDesigner(ctx) {
     if (layer) { D.sel = layer.dataset.sel; renderOverlay(); renderProps(); return; }
     const act = e.target.closest('[data-act]')?.dataset.act;
     if (act === 'bgImage') chooseBackground();
+    if (act === 'bgVideo') chooseVideo();
     if (act === 'replaceImage') {
       const url = await pickImage();
       if (url) { snapshot(); selected().image = url; setDirty(true); renderCanvas(); }
@@ -390,6 +398,17 @@ export function initDesigner(ctx) {
     setDirty(true);
     renderAll();
   }
+  async function chooseVideo() {
+    const media = await api.pickMedia();
+    if (!media) { renderProps(); return; }
+    snapshot();
+    D.draft.background.type = 'video';
+    D.draft.background.video = media.name;
+    setDirty(true);
+    renderAll();
+    toast(`Using ${media.label} (${Math.round(media.size / 1048576)} MB)`);
+  }
+
   function alignToCanvas(where) {
     arrange((el) => {
       if (where === 'left') el.x = 0;
@@ -541,6 +560,22 @@ export function initDesigner(ctx) {
   $('dzSearch').addEventListener('keydown', (e) => e.stopPropagation());
   $('dzSample').onchange = (e) => { D.sample = e.target.value; renderCanvas(); renderList(); };
   new ResizeObserver(() => D.draft && renderCanvas()).observe($('dzFrame'));
+
+  // Zoom: the canvas can be shown larger or smaller; the stage scrolls when it doesn't fit.
+  let zoom = 1;
+  function setZoom(z) {
+    zoom = Math.min(3, Math.max(0.25, Math.round(z * 20) / 20));
+    $('dzFrame').style.setProperty('--zoom', zoom);
+    $('dzZoomLabel').textContent = `${Math.round(zoom * 100)}%`;
+  }
+  $('dzZoomIn').onclick = () => setZoom(zoom + 0.1);
+  $('dzZoomOut').onclick = () => setZoom(zoom - 0.1);
+  $('dzZoomFit').onclick = () => setZoom(1);
+  document.querySelector('.dz-stage').addEventListener('wheel', (e) => {
+    if (!e.ctrlKey) return;
+    e.preventDefault();
+    setZoom(zoom * (e.deltaY < 0 ? 1.1 : 0.9));
+  }, { passive: false });
 
   function renderAll() {
     $('dzLocked').hidden = !isBuiltIn(D.themeId);

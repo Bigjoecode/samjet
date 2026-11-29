@@ -25,6 +25,16 @@ contextBridge.exposeInMainWorld('samjet', {
   },
   printReady: () => ipcRenderer.send('print:ready'),
   makeQr: (text) => ipcRenderer.invoke('qr:make', text),
+  pickMedia: () => ipcRenderer.invoke('media:pick'),
+  loadLexicon: () => ipcRenderer.invoke('lexicon:load'),
+  studio: {
+    load: () => ipcRenderer.invoke('studio:load'),
+    save: (data) => ipcRenderer.invoke('studio:save', data),
+    generate: (jobId, request) => ipcRenderer.invoke('studio:generate', { jobId, request }),
+    cancel: (jobId) => ipcRenderer.invoke('studio:cancel', jobId),
+    exportText: (title, text) => ipcRenderer.invoke('studio:exportText', { title, text }),
+    exportPdf: (title, html) => ipcRenderer.invoke('studio:exportPdf', { title, html }),
+  },
   exportTheme: (theme) => ipcRenderer.invoke('themes:export', theme),
   songs: {
     load: () => ipcRenderer.invoke('songs:load'),
@@ -37,7 +47,7 @@ contextBridge.exposeInMainWorld('samjet', {
     exportUsage: (csv) => ipcRenderer.invoke('songs:exportUsage', csv),
   },
   on: (channel, fn) => {
-    const allowed = ['print:deck', 'remote:command', 'output:alert', 'output:show', 'output:settings', 'output:timer', 'output:state', 'stage:state', 'displays:changed'];
+    const allowed = ['studio:chunk', 'print:deck', 'remote:command', 'output:alert', 'output:show', 'output:settings', 'output:timer', 'output:state', 'stage:state', 'displays:changed'];
     if (!allowed.includes(channel)) return;
     ipcRenderer.on(channel, (_e, data) => fn(data));
   },

@@ -21,7 +21,7 @@ export const FONTS = {
 
 const BASE = {
   layout: 'full',
-  background: { type: 'gradient', color: '#0a1a3f', color2: '#05070c', image: '' },
+  background: { type: 'gradient', color: '#0a1a3f', color2: '#05070c', image: '', video: '' },
   font: 'serif',
   textColor: '#ffffff',
   accentColor: '#e2b64a',
@@ -51,10 +51,12 @@ export function normalizeTheme(t = {}) {
     ...t,
     layout: ['full', 'lower-third', 'top'].includes(t.layout) ? t.layout : BASE.layout,
     background: {
-      type: ['gradient', 'color', 'image', 'transparent'].includes(bg.type) ? bg.type : 'gradient',
+      type: ['gradient', 'color', 'image', 'video', 'transparent'].includes(bg.type) ? bg.type : 'gradient',
       color: colour(bg.color, BASE.background.color),
       color2: colour(bg.color2, BASE.background.color2),
       image: typeof bg.image === 'string' ? bg.image : '',
+      video: /^[a-f0-9]{16}\.(mp4|webm|mov|m4v)$/.test(bg.video || '') ? bg.video : '',
+      dim: Number.isFinite(+bg.dim) ? Math.min(0.9, Math.max(0, +bg.dim)) : 0.35,
     },
     font: FONTS[t.font] ? t.font : BASE.font,
     textColor: colour(t.textColor, BASE.textColor),

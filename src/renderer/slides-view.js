@@ -453,5 +453,14 @@ export async function initSlides(ctx) {
   renderSuggestion();
   if (D.decks.length) $('newDeck').hidden = true;
 
-  return { onLive, onSpeech, handleKey, step, refresh: () => { renderDecks(); renderPages(); renderEditor(); } };
+  /** A deck from sermon notes written in the Content Studio. */
+  function buildFromNotes(title, notes) {
+    const pages = pagesFromNotes(notes, { isReference });
+    if (!pages.length) return toast('Nothing to build slides from');
+    for (const p of pages) if (p.layout === 'scripture') fillScripture(p);
+    addDeck(title || pages[0].title, pages);
+    toast(`Built ${pages.length} slides from the sermon note`);
+  }
+
+  return { onLive, onSpeech, handleKey, step, buildFromNotes, refresh: () => { renderDecks(); renderPages(); renderEditor(); } };
 }
