@@ -3,9 +3,6 @@
   "version": "0.1.0",
   "description": "SAM Jet - live scripture presentation for SGMI",
   "main": "src/main/main.js",
-  "directories": {
-    "test": "test"
-  },
   "scripts": {
     "start": "node scripts/start.mjs",
     "test": "node --test test/*.test.js",
