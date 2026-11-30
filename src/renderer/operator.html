@@ -112,6 +112,7 @@
     <section class="panel p-bible">
       <div class="searchbar">
         <select id="translation" title="Bible translation"></select>
+        <a href="#" id="apiBibleCredit" class="api-credit" hidden>via API.Bible</a>
         <div class="mode" role="group" title="Tab switches between reference and keyword search">
           <button id="modeRef" class="mode-btn active" title="Search by reference">Ref</button>
           <button id="modeWords" class="mode-btn" title="Search by words">Words</button>
@@ -770,6 +771,14 @@
         </div>
         <div class="btnrow"><button type="button" id="bibleSave" class="btn gold small">Add this Bible</button><button type="button" id="bibleCancel" class="btn ghost small">Cancel</button></div>
       </div>
+      <h3>Online Bibles (Amplified, NKJV, NLT…)</h3>
+      <p class="hint">Copyrighted translations, fetched a verse at a time from <a href="#" id="apiBibleLink">API.Bible</a> (American Bible Society). Its Starter plan is free for churches (no ads or sales): sign up at api.bible, create an app, and paste its key here. The free plan allows 5,000 look-ups a month and up to 3 copyrighted Bibles (open ones such as the WEB don't count). Verses are kept on this computer for 30 days, so a verse shown again costs nothing. The internet is needed the first time a verse is shown.</p>
+      <label>API.Bible key
+        <input id="apiBibleKey" type="password" placeholder="from api.bible → your app" autocomplete="off" />
+      </label>
+      <div class="btnrow"><button type="button" id="apiBibleLoad" class="btn ghost small">Show the Bibles this key can use</button><span id="apiBibleStatus" class="hint-inline"></span></div>
+      <input id="apiBibleFilter" type="search" placeholder="Filter: amplified, nkjv, english…" hidden />
+      <ol id="apiBibleList" class="list api-bibles"></ol>
       <label>Anthropic API key (Content Studio: writing notes, newsletters and devotionals with AI)
         <input id="anthropicKey" type="password" placeholder="sk-ant-... from console.anthropic.com" autocomplete="off" />
       </label>

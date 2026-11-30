@@ -10,6 +10,7 @@ import { createHub, publicSettings } from './hub.js';
 import { checkBackup, makeBackup, restoreBackup, writeAuto } from './backup.js';
 import { buildSite } from '../shared/site-export.js';
 import { generate as studioGenerate, cancel as studioCancel, findVerses, translateLive, findAllusions } from './studio.js';
+import { createApiBible } from './api-bible.js';
 import { deckToPptx, easyWorshipSongs, findEasyWorship, pptxPages, readBibleFile, songFilesIn, songFromFile } from './importers.js';
 import { layoutBible, suggestId } from '../shared/bible-import.js';
 import { findReferences } from '../shared/reference-parser.js';
@@ -303,6 +304,17 @@ ipcMain.handle('studio:generate', async (_e, { jobId, request }) => {
   return studioGenerate({ jobId, apiKey, request, onText: (text) => operatorWin?.webContents.send('studio:chunk', { jobId, text }) });
 });
 ipcMain.handle('studio:cancel', (_e, jobId) => studioCancel(jobId));
+
+// ---------- online Bibles (API.Bible, with the church's own free key) ----------
+let apiBible = null;
+const onlineBibles = () => (apiBible ||= createApiBible(app.getPath('userData')));
+ipcMain.handle('apibible:list', (_e, key) => onlineBibles().list(String(key || readSettings().apiBibleKey || '').trim()));
+ipcMain.handle('apibible:passage', (_e, { bibleId, ref }) => {
+  const r = { bookIndex: +ref?.bookIndex, chapter: +ref?.chapter, verseStart: +ref?.verseStart, verseEnd: +(ref?.verseEnd ?? ref?.verseStart) };
+  return onlineBibles().passage(readSettings().apiBibleKey, String(bibleId), r);
+});
+ipcMain.handle('apibible:viewed', (_e, token) => onlineBibles().viewed(String(token || '')));
+ipcMain.handle('apibible:open', () => shell.openExternal('https://api.bible'));
 ipcMain.handle('studio:translateLive', async (_e, { text, language }) => {
   const apiKey = readSettings().anthropicKey;
   if (!apiKey) throw new Error('Add an Anthropic API key in Settings to translate the live words.');
