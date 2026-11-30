@@ -71,3 +71,15 @@ test('a translation named on its own: "Amplified version.", "New Living Translat
   assert.equal(tr('Okay.'), null);
   assert.equal(tr('I love the King James'), null);
 });
+
+import { passageId, splitVerses, shortName, namesMatch } from '../src/shared/api-bible.js';
+test('API.Bible: passage ids, verses from plain text, names the preacher says', () => {
+  assert.equal(passageId({ bookIndex: 42, chapter: 3, verseStart: 16, verseEnd: 16 }), 'JHN.3.16');
+  assert.equal(passageId({ bookIndex: 57, chapter: 5, verseStart: 13, verseEnd: 14 }), 'HEB.5.13-HEB.5.14');
+  assert.equal(passageId({ bookIndex: 21, chapter: 1, verseStart: 2, verseEnd: 2 }), 'SNG.1.2');
+  assert.deepEqual(splitVerses('     [13] For everyone who lives on milk is [doctrinally inexperienced]. [14] But solid food is for the [spiritually] mature,', 13, 14),
+    [{ n: 13, text: 'For everyone who lives on milk is [doctrinally inexperienced].' }, { n: 14, text: 'But solid food is for the [spiritually] mature,' }]);
+  assert.deepEqual(splitVerses('For God so loved the world', 16), [{ n: 16, text: 'For God so loved the world' }]);
+  assert.equal(shortName({ abbreviation: 'AMP', abbreviationLocal: 'AMP', name: 'Amplified Bible' }), 'AMP');
+  assert.ok(namesMatch('AMP', 'AMP') && namesMatch('NASB', 'NASB2020') && !namesMatch('NKJV', 'NIV'));
+});

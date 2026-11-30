@@ -2,6 +2,7 @@ import { search, getPassage, stepPassage, splitPassage, verseCounts, chapterPass
 import { findReferences, pendingContext, settledReferences } from '../shared/reference-parser.js';
 import { tokens as quoteTokens } from '../shared/scripture-matcher.js';
 import { voiceCommands } from '../shared/voice-commands.js';
+import { namesMatch, shortName } from '../shared/api-bible.js';
 import { suggestExcerpts } from '../shared/excerpts.js';
 import { renderSlide } from './slide.js';
 import { Transcriber } from './transcriber.js';
@@ -51,6 +52,7 @@ const state = {
   excerpts: [],
   transcriptLines: [],
   lastRef: null,
+  online: null, // the online Bible (API.Bible) the words on screen come from, or null
   transcriber: null,
   outputOpen: false,
   stageOpen: false,
@@ -126,8 +128,12 @@ matcher.onmessage = ({ data }) => {
 
 async function fillTranslations() {
   state.translations = await api.listBibles();
-  $('translation').innerHTML = state.translations.map((t) => `<option value="${t.id}" title="${esc(t.name)}">${t.id}</option>`).join('');
-  if (state.bible) $('translation').value = state.bible.id;
+  const online = state.settings.onlineBibles || [];
+  $('translation').innerHTML = state.translations.map((t) => `<option value="${t.id}" title="${esc(t.name)}">${t.id}</option>`).join('') +
+    (online.length ? `<optgroup label="Online (API.Bible)">${online.map((b) => `<option value="online:${esc(b.id)}" title="${esc(b.name)}">${esc(b.abbr)}</option>`).join('')}</optgroup>` : '');
+  if (state.online && !online.some((b) => b.id === state.online.id)) state.online = null;
+  if (state.bible) $('translation').value = state.online ? `online:${state.online.id}` : state.bible.id;
+  showOnlineCredit();
   $('secondTranslation').innerHTML = '<option value="">None</option>' + state.translations.map((t) => `<option value="${t.id}">${t.id} · ${esc(t.name)}</option>`).join('');
   $('secondTranslation').value = state.settings.secondTranslation || '';
   renderMyBibles();
@@ -135,10 +141,64 @@ async function fillTranslations() {
 async function initBibles() {
   await fillTranslations();
   const id = state.translations.some((t) => t.id === state.settings.translation) ? state.settings.translation : 'KJV';
+  state.online = (state.settings.onlineBibles || []).find((b) => b.id === state.settings.onlineTranslation) || null;
   await useTranslation(id);
+  if (state.online) $('translation').value = `online:${state.online.id}`;
+  showOnlineCredit();
   if (!state.chapter) showChapter(42, 3); // John 3 to start with
 }
-$('translation').onchange = (e) => useTranslation(e.target.value);
+$('translation').onchange = (e) => {
+  const v = e.target.value;
+  if (v.startsWith('online:')) useOnline(v.slice(7));
+  else { useOnline(null); useTranslation(v); }
+};
+
+// ---------- online Bibles (API.Bible) ----------
+// The words on screen come from the online Bible; search, listening and the chapter list
+// keep using the Bible on this computer. A verse not yet kept on this computer is fetched
+// (well under a second on a normal connection); if the internet is slow, the local
+// translation goes up first and the online words replace it when they arrive.
+function useOnline(id) {
+  const b = id ? (state.settings.onlineBibles || []).find((x) => x.id === id) : null;
+  if ((state.online?.id || null) === (b?.id || null)) return;
+  state.online = b;
+  api.setSettings({ onlineTranslation: b?.id || '' }).then((s) => { state.settings = s; });
+  $('translation').value = b ? `online:${b.id}` : state.bible.id;
+  showOnlineCredit();
+  if (state.live.kind === 'verse') {
+    const local = getPassage(state.bible, state.live);
+    if (local) goLive({ ...local, part: state.live.part }, { quiet: true });
+  }
+}
+function showOnlineCredit(copyright = '') {
+  const el = $('apiBibleCredit');
+  el.hidden = !state.online;
+  el.title = copyright || 'Bible text from API.Bible (American Bible Society). Click to open api.bible.';
+}
+$('apiBibleCredit').onclick = (e) => { e.preventDefault(); api.apiBible.open(); };
+let onlineSeq = 0;
+let onlineFails = 0;
+function goLiveOnline(slide, opts) {
+  const part = splitForScreen(slide);
+  const seq = ++onlineSeq;
+  const b = state.online;
+  let shown = false;
+  const local = () => { if (!shown && seq === onlineSeq) { shown = true; goLive({ ...part, localOnly: true }, { ...opts, keepOnline: true }); } };
+  const slow = setTimeout(local, 1500);
+  api.apiBible.passage(b.id, part).then((r) => {
+    clearTimeout(slow);
+    if (seq !== onlineSeq) return;
+    if (!r) return local();
+    onlineFails = 0;
+    goLive({ ...part, verses: r.verses, translation: b.abbr, online: true, copyright: r.copyright, fumsToken: r.fumsToken, localOnly: undefined }, opts);
+    showOnlineCredit(r.copyright);
+  }).catch((err) => {
+    clearTimeout(slow);
+    local();
+    onlineFails++;
+    if (onlineFails === 1 || onlineFails % 10 === 0) toast(`${b.abbr} from API.Bible: ${cleanErr(err)}. Showing ${state.bible.id} instead.`);
+  });
+}
 
 // ---------- the passage (chapter list) ----------
 
@@ -366,9 +426,12 @@ function splitForScreen(slide) {
   return parts[0];
 }
 
-function goLive(slide, { quiet = false } = {}) {
+function goLive(slide, { quiet = false, keepOnline = false } = {}) {
   if (!slide) return;
+  if (slide.kind === 'verse' && state.online && !slide.online && !slide.localOnly) return goLiveOnline(slide, { quiet });
+  if (!keepOnline) onlineSeq++; // a newer slide: an online verse still on its way is not shown
   slide = withSecond(splitForScreen(slide));
+  if (slide.online && slide.fumsToken && !quiet) api.apiBible.viewed(slide.fumsToken);
   if (slide.kind !== 'black') state.beforeBlack = null;
   state.live = slide;
   if (slide.kind === 'verse') {
@@ -615,12 +678,17 @@ function runVoiceCommands(text) {
       else toast(`The preacher asked for hymn ${cmd.number}, which no song in the library has as its number`);
     } else if (cmd.type === 'step' && state.live.kind === 'verse') {
       step(cmd.delta);
-    } else if (cmd.type === 'translation' && cmd.id !== state.bible.id) {
+    } else if (cmd.type === 'translation') {
+      const online = (state.settings.onlineBibles || []).find((b) => namesMatch(cmd.id, b.abbr));
+      if (cmd.id === state.bible.id && !state.online) continue;
       if (state.translations.some((t) => t.id === cmd.id)) {
-        useTranslation(cmd.id);
+        useOnline(null);
+        if (cmd.id !== state.bible.id) useTranslation(cmd.id);
         toast(`Switched to ${cmd.id}, as the preacher asked`);
+      } else if (online) {
+        if (state.online?.id !== online.id) { useOnline(online.id); toast(`Switched to ${online.abbr} (online), as the preacher asked`); }
       } else {
-        toast(`The preacher asked for ${cmd.id}. It isn't in SAM Jet (it's copyrighted, so it can't come with it): if the church has a copy, import it in Settings → Your own Bibles.`);
+        toast(`The preacher asked for ${cmd.id}. It isn't in SAM Jet (it's copyrighted, so it can't come with it): add it free from API.Bible in Settings → Online Bibles, or import the church's copy in Settings → Your own Bibles.`);
       }
     }
   }
@@ -1382,6 +1450,41 @@ function maybeCheckForUpdate() {
 // ---------- your own Bibles (Settings) ----------
 
 let pendingBible = null;
+// Settings → Online Bibles: the Bibles the church's API.Bible key can use, to tick.
+let apiBibleAll = null;
+let apiBibleChosen = new Map();
+function drawApiBibles() {
+  const f = $('apiBibleFilter').value.trim().toLowerCase();
+  const list = apiBibleAll || [...apiBibleChosen.values()].map((b) => ({ ...b, chosen: true }));
+  $('apiBibleFilter').hidden = !apiBibleAll;
+  const shown = list.filter((b) => !f || `${b.abbr} ${b.name} ${b.language || ''}`.toLowerCase().includes(f)).slice(0, 200);
+  $('apiBibleList').innerHTML = shown.length
+    ? shown.map((b) => `<li><label class="toggle"><input type="checkbox" data-api="${esc(b.id)}" ${apiBibleChosen.has(b.id) ? 'checked' : ''} /> <span><b>${esc(b.abbr)}</b> ${esc(b.name)} <small>${esc(b.language || '')}</small></span></label></li>`).join('')
+    : `<li class="empty">${apiBibleAll ? 'No Bible matches.' : 'None yet: add your key and press “Show the Bibles this key can use”.'}</li>`;
+}
+$('apiBibleList').addEventListener('change', (e) => {
+  const id = e.target.dataset.api;
+  if (!id) return;
+  const b = (apiBibleAll || []).find((x) => x.id === id) || apiBibleChosen.get(id);
+  if (e.target.checked && b) apiBibleChosen.set(id, { id: b.id, abbr: b.abbr, name: b.name });
+  else apiBibleChosen.delete(id);
+});
+$('apiBibleFilter').addEventListener('input', drawApiBibles);
+$('apiBibleFilter').addEventListener('keydown', (e) => e.stopPropagation());
+$('apiBibleLink').onclick = (e) => { e.preventDefault(); api.apiBible.open(); };
+$('apiBibleLoad').onclick = async () => {
+  $('apiBibleStatus').textContent = 'Asking API.Bible…';
+  try {
+    const all = await api.apiBible.list($('apiBibleKey').value.trim());
+    apiBibleAll = all.map((b) => ({ id: b.id, abbr: shortName(b), name: b.name, language: b.language }))
+      .sort((a, b) => (a.language === 'English' ? 0 : 1) - (b.language === 'English' ? 0 : 1) || a.abbr.localeCompare(b.abbr));
+    $('apiBibleStatus').textContent = `It works: ${all.length} Bibles. Tick the ones to use (they appear in the translation list), then Save.`;
+    drawApiBibles();
+  } catch (err) {
+    $('apiBibleStatus').textContent = cleanErr(err);
+  }
+};
+
 function renderMyBibles() {
   const mine = state.translations.filter((t) => t.imported);
   $('myBibles').innerHTML = mine.length
@@ -1463,6 +1566,10 @@ async function openSettings() {
   await fillTranslations();
   $('bibleConfirm').hidden = true;
   $('anthropicKey').value = state.settings.anthropicKey || '';
+  $('apiBibleKey').value = state.settings.apiBibleKey || '';
+  apiBibleChosen = new Map((state.settings.onlineBibles || []).map((b) => [b.id, b]));
+  apiBibleAll = null;
+  drawApiBibles();
   $('recordSermon').checked = !!state.settings.recordSermon;
   $('ccliLicence').value = state.settings.ccliLicence || '';
   $('lyricLines').value = state.settings.lyricLines || 4;
@@ -1496,6 +1603,8 @@ $('settings').addEventListener('close', () => {
   applySettings({
     deepgramKey: $('dgKey').value.trim(),
     anthropicKey: $('anthropicKey').value.trim(),
+    apiBibleKey: $('apiBibleKey').value.trim(),
+    onlineBibles: [...apiBibleChosen.values()],
     secondTranslation: $('secondTranslation').value,
     recordSermon: $('recordSermon').checked,
     micDeviceId: $('micInput').value,
@@ -1512,6 +1621,7 @@ $('settings').addEventListener('close', () => {
     ccliLicence: $('ccliLicence').value.trim(),
     lyricLines: Math.max(1, Math.min(8, Math.round(+$('lyricLines').value || 4))),
   }).then(() => {
+    fillTranslations();
     songs?.refresh();
     if (state.live.kind === 'verse') goLive({ ...state.live, second: undefined }, { quiet: true });
     if (state.preview?.kind === 'verse') setPreview({ ...state.preview, second: undefined }, { fromSwap: true });

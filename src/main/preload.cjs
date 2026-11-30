@@ -93,6 +93,12 @@ contextBridge.exposeInMainWorld('samjet', {
     folder: () => ipcRenderer.invoke('backup:folder'),
     pickFolder: () => ipcRenderer.invoke('backup:pickFolder'),
   },
+  apiBible: {
+    list: (key) => ipcRenderer.invoke('apibible:list', key),
+    passage: (bibleId, ref) => ipcRenderer.invoke('apibible:passage', { bibleId, ref }),
+    viewed: (token) => ipcRenderer.invoke('apibible:viewed', token),
+    open: () => ipcRenderer.invoke('apibible:open'),
+  },
   studio: {
     load: () => ipcRenderer.invoke('studio:load'),
     save: (data) => ipcRenderer.invoke('studio:save', data),

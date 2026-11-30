@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const FILES = ['settings.json', 'songs.json', 'decks.json', 'studio.json'];
-const SECRET_KEYS = ['deepgramKey', 'anthropicKey'];
+const SECRET_KEYS = ['deepgramKey', 'anthropicKey', 'apiBibleKey'];
 
 export function makeBackup(userData, { includeKeys = false } = {}) {
   const data = {};
