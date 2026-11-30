@@ -160,3 +160,14 @@ test('references are taken while the preacher is still talking, once they are fi
   // A chapter alone is not shown while talking.
   assert.deepEqual(live('James chapter 1 if any'), []);
 });
+
+test('"verse number 12" and "chapter number 4" as Pst Sam says them', () => {
+  assert.deepEqual(spoken('Hebrews chapter 4 verse number 12'), ['Hebrews 4:12']);
+  assert.deepEqual(spoken('Matthew chapter seven verse number twenty four'), ['Matthew 7:24']);
+  assert.deepEqual(spoken('Acts chapter number 20 verse number 32'), ['Acts 20:32']);
+  assert.deepEqual(spoken('Romans 1 verse no. 16'), ['Romans 1:16']);
+  const counts = verseCounts(JSON.parse(fs.readFileSync(new URL('../data/bibles/KJV.json', import.meta.url), 'utf8')));
+  // Not cut short at "verse number" while he is still saying it.
+  assert.deepEqual(settledReferences('Hebrews chapter 4 verse number', { counts }).map((r) => r.label), []);
+  assert.deepEqual(settledReferences('Hebrews chapter 4 verse number 12 for the word', { counts }).map((r) => r.label), ['Hebrews 4:12']);
+});

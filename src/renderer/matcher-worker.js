@@ -14,7 +14,7 @@ self.onmessage = ({ data }) => {
     for (const id of data.translations) {
       const index = indexes.get(id);
       if (!index) continue;
-      for (const m of matchScripture(index, data.text)) {
+      for (const m of matchScripture(index, data.text, { focus: data.focus || null })) {
         const key = `${m.bookIndex}:${m.chapter}:${m.verseStart}`;
         if (!best.has(key) || best.get(key).confidence < m.confidence) best.set(key, m);
       }
