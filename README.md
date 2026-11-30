@@ -239,7 +239,7 @@ Push a version tag and GitHub Actions builds the Windows and Mac installers and 
 git tag v0.2.0 && git push origin v0.2.0
 ```
 
-The tag sets the version inside the installers, and the release includes `latest.yml`, so SAM Jet on Windows can download and install it itself. SAM Jet checks for the newest release each time it opens and every two hours (Settings → *Updates* can turn this off). On Windows it downloads and installs it on the next restart; on a Mac the **Update** button opens the release page. Only GitHub's public release information is fetched; nothing about the church is sent.
+Each computer type publishes its own installer in the release as soon as it is built: Windows doesn't wait for the Mac build (GitHub's Mac machines are sometimes busy for a long time), and the Mac files are added when they are ready. The tag sets the version inside the installers, and the release includes `latest.yml`, so SAM Jet on Windows can download and install it itself. SAM Jet checks for the newest release each time it opens and every two hours (Settings → *Updates* can turn this off). On Windows it downloads and installs it on the next restart; on a Mac the **Update** button opens the release page. Only GitHub's public release information is fetched; nothing about the church is sent.
 
 The code is laid out like this:
 
