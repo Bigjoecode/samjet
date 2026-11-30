@@ -630,9 +630,15 @@ function runVoiceCommands(text) {
 // from it is looked for there first, from only a few words.
 function noteChapter(refs) {
   const r = refs.filter((x) => x.bookIndex != null && x.chapter).at(-1);
-  if (r) state.focus = { bookIndex: r.bookIndex, chapter: r.chapter, at: Date.now() };
+  if (r) state.focus = { bookIndex: r.bookIndex, chapter: r.chapter, verse: r.verseStart ?? null, at: Date.now() };
 }
-const currentFocus = () => (state.focus && Date.now() - state.focus.at < 5 * 60000 ? { bookIndex: state.focus.bookIndex, chapter: state.focus.chapter } : null);
+function currentFocus() {
+  const f = state.focus;
+  const age = f ? Date.now() - f.at : Infinity;
+  if (age > 5 * 60000) return null;
+  // Just named without a verse: he is about to read from it, and any verse of it may come.
+  return { bookIndex: f.bookIndex, chapter: f.chapter, anyVerse: f.verse == null && age < 60000 };
+}
 
 // Quotes in the words still coming in, at most every 400 ms.
 let liveQuoteAt = 0;
@@ -751,7 +757,15 @@ function onDetected(ref) {
     if (spoken && spoken.passage.reference !== passage.reference) {
       const verse = new Set(quoteTokens(spoken.passage.verses.map((v) => v.text).join(' ')));
       const said = quoteTokens(state.quoteWindow || '');
-      if (said.filter((w) => verse.has(w)).length >= 4) return;
+      const shared = said.filter((w) => verse.has(w)).length;
+      if (shared >= 4) return;
+      // Another verse of the same chapter, sharing words with the one he named, is
+      // the named verse being read ("John 8:44 … your father … murderer" is not 8:38 or 8:49).
+      // The next few verses can follow on, as he reads on.
+      const p = spoken.passage;
+      const sameChapter = p.bookIndex === passage.bookIndex && p.chapter === passage.chapter;
+      const readingOn = passage.verseStart > p.verseEnd && passage.verseStart <= p.verseEnd + 3;
+      if (sameChapter && !readingOn && shared >= 2) return;
     }
   }
   // A weak quote match should not redirect "verse 4" follow-ons.
