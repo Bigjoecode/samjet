@@ -45,3 +45,19 @@ test('ordinary church talk is not mistaken for scripture', () => {
     assert.deepEqual(matchScripture(index, q), [], q);
   }
 });
+
+test('common church phrases are not mistaken for quotes (from a real sermon)', () => {
+  // Each of these was shown as a quote in a tuning session and marked wrong.
+  for (const line of [
+    'This is the year of prosperity God has given us a word.',
+    'Let our life be guided by the word, directed by the word, and let us live by the word of God.',
+    'God. So what does the word of God do to us? He builds us up.',
+    "And not see glory in your life. You can't look at the word",
+    'is made manifest. So when you want to see the nature of God, it is when we',
+  ]) assert.equal(top(line), null, line);
+  // Real quotes are still found, short ones too.
+  assert.equal(top('he said it is more blessed to give than to receive.'), 'Acts 20:35');
+  assert.equal(top('the joy of the Lord is your strength'), 'Nehemiah 8:10');
+  assert.equal(top('Be still and know that I am God'), 'Psalms 46:10');
+  assert.equal(top('The Lord is my shepherd, I shall not want'), 'Psalms 23:1');
+});

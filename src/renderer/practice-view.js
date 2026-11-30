@@ -11,6 +11,7 @@ export function initPractice(ctx) {
   let audio = null;
   let audioCtx = null;
   let viewing = null; // the session open in the tuning window
+  let early = []; // detections made before their line was finished
 
   const fmt = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
   const save = () => session && api.practice.save(session);
@@ -78,14 +79,24 @@ export function initPractice(ctx) {
   function onLine(text) {
     if (!session) return null;
     session.lines.push({ t: audio ? Math.round(audio.currentTime) : null, text, found: [], missed: [] });
+    const line = session.lines.length - 1;
+    for (const e of early) { session.lines[line].found.push(e.found); Object.assign(e.tag, { line, i: session.lines[line].found.length - 1 }); }
+    early = [];
     save();
-    return session.lines.length - 1;
+    return line;
   }
   /** Something was detected: returns a tag for marking it right or wrong. */
   function onDetection(reference, ref) {
-    if (!session || !session.lines.length) return null;
-    const line = session.lines.length - 1;
+    if (!session) return null;
     const kind = ref.kind === 'quote' ? 'quote' : ref.kind === 'story' ? 'story' : 'spoken';
+    if (ref.interim) {
+      // Found while the words were still coming in: it goes with the line when it is finished.
+      const tag = { id: session.id, line: -1, i: -1 };
+      early.push({ tag, found: { ref: reference, kind, confidence: ref.confidence, mark: null, early: true } });
+      return tag;
+    }
+    if (!session.lines.length) return null;
+    const line = session.lines.length - 1;
     session.lines[line].found.push({ ref: reference, kind, confidence: ref.confidence, mark: null });
     save();
     return { id: session.id, line, i: session.lines[line].found.length - 1 };

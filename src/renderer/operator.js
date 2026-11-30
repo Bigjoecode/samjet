@@ -1,5 +1,6 @@
 import { search, getPassage, stepPassage, splitPassage, verseCounts, chapterPassage, BOOKS } from '../shared/bible.js';
-import { findReferences, pendingContext } from '../shared/reference-parser.js';
+import { findReferences, pendingContext, settledReferences } from '../shared/reference-parser.js';
+import { tokens as quoteTokens } from '../shared/scripture-matcher.js';
 import { voiceCommands } from '../shared/voice-commands.js';
 import { suggestExcerpts } from '../shared/excerpts.js';
 import { renderSlide } from './slide.js';
@@ -116,9 +117,11 @@ async function indexForMatching(id) {
   indexed.add(id);
   matcher.postMessage({ type: 'index', bible: await loadBible(id) });
 }
+const liveSeqs = new Set(); // matches asked for while the words were still coming in
 matcher.onmessage = ({ data }) => {
   if (data.type !== 'matches') return;
-  for (const m of data.matches) onDetected(m);
+  const interim = liveSeqs.delete(data.seq);
+  for (const m of data.matches) onDetected(interim ? { ...m, interim: true } : m);
 };
 
 async function fillTranslations() {
@@ -555,6 +558,12 @@ function handleSpeech({ text, isFinal }) {
     const next = pendingContext(text, { counts: state.counts });
     state.pending = next ? { ...next, at: Date.now() } : refs.length ? null : pending;
   }
+  // While the preacher is still speaking: finished references go up at once, and
+  // quoted verses are looked for in the words so far (the final line is checked again).
+  if (!isFinal && text.trim()) {
+    for (const r of settledReferences(text, { counts: state.counts, lastRef: pending || state.lastRef })) onDetected({ ...r, interim: true });
+    findQuotesLive(text);
+  }
   const html = refs.length ? highlight(text, refs) : esc(text);
   if (!interimEl) {
     interimEl = document.createElement('p');
@@ -614,8 +623,27 @@ function runVoiceCommands(text) {
 
 // Look for scripture quoted without a reference. The previous sentence is included
 // because Deepgram often splits a verse across two pieces of text.
+// Quotes in the words still coming in, at most every 400 ms.
+let liveQuoteAt = 0;
+let liveQuoteTimer = null;
+function findQuotesLive(text) {
+  const run = () => {
+    liveQuoteAt = Date.now();
+    if (state.live.kind === 'lyrics') return;
+    const window = `${state.prevFinal} ${text}`.split(/\s+/).slice(-60).join(' ');
+    state.quoteWindow = window;
+    liveSeqs.add(++state.matchSeq);
+    if (liveSeqs.size > 50) liveSeqs.delete(liveSeqs.values().next().value);
+    matcher.postMessage({ type: 'match', seq: state.matchSeq, text: window, translations: [...new Set([state.bible.id, 'KJV'])] });
+  };
+  clearTimeout(liveQuoteTimer);
+  const wait = 400 - (Date.now() - liveQuoteAt);
+  if (wait <= 0) run(); else liveQuoteTimer = setTimeout(run, wait);
+}
 function findQuotes(text) {
+  clearTimeout(liveQuoteTimer);
   const window = `${state.prevFinal} ${text}`.split(/\s+/).slice(-60).join(' ');
+  state.quoteWindow = window;
   state.prevFinal = text;
   // While a song is on screen the words are lyrics, which often echo scripture.
   if (state.live.kind === 'lyrics') return;
@@ -702,13 +730,24 @@ function onDetected(ref) {
   const dup = state.detections.find((d) => d.passage.reference === passage.reference && now - d.at < 60000);
   if (dup) return;
   const quote = ref.kind === 'quote' || ref.kind === 'story';
+  // The preacher just gave the reference and is reading it: other verses with the
+  // same words (Matthew 4:4 read aloud also matches Luke 4:4 and Deuteronomy 8:3) are left out.
+  if (ref.kind === 'quote') {
+    const spoken = state.detections.find((d) => !d.quote && now - d.at < 45000);
+    if (spoken && spoken.passage.reference !== passage.reference) {
+      const verse = new Set(quoteTokens(spoken.passage.verses.map((v) => v.text).join(' ')));
+      const said = quoteTokens(state.quoteWindow || '');
+      if (said.filter((w) => verse.has(w)).length >= 4) return;
+    }
+  }
   // A weak quote match should not redirect "verse 4" follow-ons.
   if (!quote || ref.confidence >= 60) state.lastRef = passage;
   if (!quote || ref.confidence >= 75) studio?.noteReference(passage);
   state.detections.unshift({ passage, confidence: ref.confidence, quote, story: ref.kind === 'story', why: ref.why, at: now, tune: practice?.onDetection(passage.reference, ref) || null });
   state.detections = state.detections.slice(0, 50);
   renderDetections();
-  if (state.settings.autoMode && ref.confidence >= state.settings.autoThreshold) goLive(passage);
+  const threshold = ref.kind === 'quote' ? (state.settings.autoQuoteThreshold ?? 60) : state.settings.autoThreshold;
+  if (state.settings.autoMode && ref.confidence >= threshold) goLive(passage);
   // Spoken references go to Preview. Quotes wait in the list for the operator.
   else if (!quote) setPreview(passage);
 }
@@ -1376,6 +1415,7 @@ $('auto').onchange = (e) => {
 async function openSettings() {
   $('dgKey').value = state.settings.deepgramKey || '';
   $('threshold').value = state.settings.autoThreshold;
+  $('quoteThreshold').value = state.settings.autoQuoteThreshold ?? 60;
   $('autoClear').value = state.settings.autoClear || 0;
   $('splitWords').value = state.settings.splitWords ?? 80;
   $('checkUpdates').checked = state.settings.checkUpdates !== false;
@@ -1425,6 +1465,7 @@ $('settings').addEventListener('close', () => {
     recordSermon: $('recordSermon').checked,
     micDeviceId: $('micInput').value,
     autoThreshold: Math.max(50, Math.min(100, +$('threshold').value || 90)),
+    autoQuoteThreshold: Math.max(35, Math.min(101, +$('quoteThreshold').value || 60)),
     autoClear: Math.max(0, Math.min(600, Math.round(+$('autoClear').value || 0))),
     splitWords: Math.max(0, Math.min(500, Math.round(+$('splitWords').value || 0))),
     checkUpdates: $('checkUpdates').checked,
