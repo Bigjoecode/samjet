@@ -145,6 +145,27 @@ export function findReferences(text, opts = {}) {
   return findExact(fixed.text, opts).map((r) => ({ ...r, corrected: fixed.book }));
 }
 
+// ---------- references while the preacher is still talking ----------
+
+// Words that can carry a reference on: "John 3 16 to 18", "verse 16 and 17", "chapter".
+const CARRIES_ON = /^\s*[,.;:!?]?\s*(?:\d|verses?\b|vv?\b|vs\b|chapter\b|to\b|through\b|thru\b|and\b|&|-|–|—|:)/i;
+
+/**
+ * References in words that are still coming in (Deepgram's interim results), only
+ * when they are finished: a word follows that can't be part of them. "Romans 8 28
+ * says" is finished; "Psalm one one" is not ("nine" may follow).
+ */
+export function settledReferences(text, opts = {}) {
+  const normalized = joinSplitChapter(wordsToDigits(text).toLowerCase().replace(/[’']/g, "'"), 'transcript', opts.counts);
+  return findReferences(text, { ...opts, mode: 'transcript' }).filter((r) => {
+    if (r.verseStart == null || r.confidence < 85) return false;
+    const at = normalized.indexOf(r.match.toLowerCase(), Math.max(0, r.index - 2));
+    if (at < 0) return false;
+    const rest = normalized.slice(at + r.match.length);
+    return /[a-z]/i.test(rest) && !CARRIES_ON.test(rest);
+  });
+}
+
 // ---------- chapter numbers written in pieces ----------
 
 const VERSE_AFTER = /^\s*[,.]?\s*(?:verses?\b|vv?\.|vs\.?|:)/;
@@ -255,7 +276,7 @@ function findExact(text, opts = {}) {
     let confidence;
     if (m[3]) confidence = 98;
     else if (m[4]) confidence = 95;
-    else if (m[5]) confidence = 85;
+    else if (m[5]) confidence = 90; // "John 3 16": the chapter and verse are checked against the Bible below
     else if (mode === 'search') confidence = 75;
     else if (/chapter/.test(m[0]) || BOOKS[bookIndex].name === 'Psalms') confidence = 60;
     else continue; // "Mark 1" alone in speech is too often not a reference

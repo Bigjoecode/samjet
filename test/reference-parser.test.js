@@ -141,3 +141,22 @@ test('"Corinthians 8 verse 9" with no number means 1 Corinthians (or 2 when only
   assert.deepEqual(say('John 3 verse 16'), ['John 3:16']); // the Gospel, not 1 John
   assert.deepEqual(say('the story of Samuel and Eli'), []);
 });
+
+import { settledReferences } from '../src/shared/reference-parser.js';
+
+test('references are taken while the preacher is still talking, once they are finished', () => {
+  const counts = verseCounts(JSON.parse(fs.readFileSync(new URL('../data/bibles/KJV.json', import.meta.url), 'utf8')));
+  const live = (t) => settledReferences(t, { counts }).map((r) => r.label);
+  assert.deepEqual(live('turn with me to Romans 8 28 it says'), ['Romans 8:28']);
+  assert.deepEqual(live('John three sixteen for God so'), ['John 3:16']);
+  assert.deepEqual(live('James chapter 1 verse 5 if any'), ['James 1:5']);
+  // Not finished yet: more of the reference may come.
+  assert.deepEqual(live('turn to Romans 8 28'), []);
+  assert.deepEqual(live('John 3 16 to'), []);
+  assert.deepEqual(live('Psalm one one'), []);
+  assert.deepEqual(live('Psalm one one nine'), []);
+  assert.deepEqual(live('Psalm one one nine verse eight and'), []);
+  assert.deepEqual(live('Psalm one one nine verse eight the psalmist'), ['Psalms 119:8']);
+  // A chapter alone is not shown while talking.
+  assert.deepEqual(live('James chapter 1 if any'), []);
+});

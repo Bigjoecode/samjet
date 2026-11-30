@@ -133,6 +133,14 @@ export function matchScripture(index, text, { limit = 3, minConfidence = 35 } = 
   if (query.size < 2) return [];
   const score = new Map();
   const hits = new Map();
+  // Rare word pairs are what make a quote: "shepherd ... want" is in one verse,
+  // "word ... God" in seventy. Common phrases preachers say all the time ("the
+  // word of God", "see his glory") match many verses through common pairs only.
+  const n = index.refs.length;
+  const RARE = Math.log(n / 6.5); // a pair in 6 verses or fewer
+  const VERY_RARE = Math.log(n / 2.5); // in 2 verses or fewer
+  const rare = new Map();
+  const veryRare = new Map();
   for (const k of query) {
     const list = index.postings.get(k);
     if (!list) continue;
@@ -140,12 +148,17 @@ export function matchScripture(index, text, { limit = 3, minConfidence = 35 } = 
     for (const id of list) {
       score.set(id, (score.get(id) || 0) + w);
       hits.set(id, (hits.get(id) || 0) + 1);
+      if (w >= RARE) rare.set(id, (rare.get(id) || 0) + 1);
+      if (w >= VERY_RARE) veryRare.set(id, (veryRare.get(id) || 0) + 1);
     }
   }
   const out = [];
   for (const [id, s] of score) {
     const m = hits.get(id);
     if (m < 2) continue;
+    // At least two rare pairs, or one very rare pair with more words around it.
+    const r = rare.get(id) || 0;
+    if (r < 2 && !((veryRare.get(id) || 0) >= 1 && m >= 3)) continue;
     // How much of the verse was said, and how much evidence there is overall.
     const coverage = Math.min(1, s / index.weight[id]);
     const evidence = Math.min(1, m / 8);
