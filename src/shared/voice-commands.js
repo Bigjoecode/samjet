@@ -31,9 +31,12 @@ export const TRANSLATION_NAMES = {
   GNT: ['good news', 'good news bible', 'gnt'],
 };
 
+// Names that are everyday words too: only with "version" or "translation" after them.
+const AMBIGUOUS = new Set(['MSG', 'GNT', 'Webster', 'Darby', 'KJV']);
+
 const spelled = (s) => s.replace(/\b([a-z])\s(?=[a-z]\b)/gi, '$1'); // "n l t" -> "nlt"
 
-function findTranslation(phrase) {
+export function findTranslation(phrase) {
   const p = spelled(phrase.toLowerCase().replace(/[.,!?]/g, ' ').replace(/\s+/g, ' ').trim());
   // Longest names first, so "new king james" wins over "king james".
   const names = Object.entries(TRANSLATION_NAMES)
@@ -61,6 +64,13 @@ export function voiceCommands(text) {
       const id = findTranslation(m[1]);
       if (id && !out.some((c) => c.type === 'translation')) out.push({ type: 'translation', id });
     }
+  }
+  // Right after the reference: "1 Corinthians 10:13 amplified", "John 3:16 in the NKJV."
+  // ("John 3:16 the message is clear" is not a request: those names need "version" there.)
+  if (!out.some((c) => c.type === 'translation')) {
+    const after = text.match(/\d\s*,?\s+(?:in\s+|from\s+)?(?:the\s+)?([a-z][a-z' ]{1,30}?)\s*(version|translation|bible)?\s*(?:[.,!?]|$)/i);
+    const id = after && findTranslation(after[1]);
+    if (id && (after[2] || !AMBIGUOUS.has(id))) out.push({ type: 'translation', id });
   }
   // A translation named on its own, as a request to the media team: "Amplified version.",
   // "Can you help us with New Living Translation?"

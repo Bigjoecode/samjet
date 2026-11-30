@@ -105,7 +105,10 @@ function buildBookTable(mode) {
   return { lookup, alternation, bare };
 }
 
+const COMMON_WORDS = new Set(['job', 'mark', 'acts', 'numbers', 'proverb', 'kings', 'judges', 'lamentations', 'revelation']);
 const TABLES = { search: buildBookTable('search'), transcript: buildBookTable('transcript') };
+const TABLES_ALT = { search: TABLES.search.alternation, transcript: TABLES.transcript.alternation };
+const BOOK_WORD = Object.fromEntries(['search', 'transcript'].map((mode) => [mode, new RegExp(`(?<![a-z])(${TABLES_ALT[mode]})(?![a-z])`, 'gi')]));
 
 const NUM = '(\\d{1,3})';
 const RANGE = `(?:\\s*(?:-|–|—|to|through|thru|and|&)\\s*(?:verses?\\s*)?${NUM}(?!\\s*:))?`;
@@ -281,6 +284,9 @@ function findExact(text, opts = {}) {
     else if (m[5]) confidence = 90; // "John 3 16": the chapter and verse are checked against the Bible below
     else if (mode === 'search') confidence = 75;
     else if (/chapter/.test(m[0]) || BOOKS[bookIndex].name === 'Psalms') confidence = 60;
+    // "Isaiah 53" in speech, without "chapter": asked for (opts.bareChapters) as the chapter a
+    // following "verse seven" is from; never shown on its own. Not for books that are everyday words.
+    else if (opts.bareChapters && !COMMON_WORDS.has(form)) confidence = 50;
     else continue; // "Mark 1" alone in speech is too often not a reference
     if (verseStart === null && m[6]) { verseEnd = null; } // "Psalm 23 and 24": treat as chapter only
     const ref = validate({ bookIndex, chapter, verseStart, verseEnd, confidence, kind: verseStart ? 'verse' : 'chapter', match: m[0], index: m.index }, opts.counts, mode === 'transcript');
@@ -318,9 +324,14 @@ function findExact(text, opts = {}) {
       if (!chapter) continue; // "Turn to James." then "verse 5": which chapter isn't known
       const verseStart = +m[2];
       const verseEnd = m[3] ? +m[3] : verseStart;
-      // Reading on from a verse ("verse two") is as sure as a full reference; after a chapter alone it is a guess.
-      const sure = base.verseStart != null && !m[1];
-      const ref = validate({ bookIndex: base.bookIndex, chapter, verseStart, verseEnd, confidence: sure ? 90 : 75, kind: 'follow-on', match: m[0], index: m.index }, opts.counts, true);
+      // Reading on from a verse he named ("verse two"), or a verse of the chapter he just named
+      // ("Isaiah 53 … verse seven"), is as sure as a full reference. After a quoted verse found
+      // from his words, or when he named two chapters at once, it is a guess.
+      // And when another book is named just before it ("the book of Romans about eight verse
+      // number 14", where "about eight" wasn't caught), it is not from the earlier chapter.
+      const otherBook = [...normalized.slice(0, m.index).matchAll(BOOK_WORD[mode])].some((b) => lookup.get(b[1].replace(/\s+/g, ' ').toLowerCase()) !== base.bookIndex);
+      const sure = !m[1] && !base.fromQuote && !base.ambiguous;
+      const ref = validate({ bookIndex: base.bookIndex, chapter, verseStart, verseEnd, confidence: otherBook ? 60 : sure ? 90 : 75, kind: 'follow-on', match: m[0], index: m.index }, opts.counts, true);
       if (ref) results.push(ref);
     }
     results.sort((a, b) => a.index - b.index);

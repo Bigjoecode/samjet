@@ -1,7 +1,7 @@
 import { search, getPassage, stepPassage, splitPassage, verseCounts, chapterPassage, BOOKS } from '../shared/bible.js';
 import { findReferences, pendingContext, settledReferences } from '../shared/reference-parser.js';
 import { tokens as quoteTokens } from '../shared/scripture-matcher.js';
-import { voiceCommands } from '../shared/voice-commands.js';
+import { voiceCommands, findTranslation } from '../shared/voice-commands.js';
 import { namesMatch, shortName } from '../shared/api-bible.js';
 import { suggestExcerpts } from '../shared/excerpts.js';
 import { renderSlide } from './slide.js';
@@ -276,9 +276,32 @@ $('modeWords').onclick = () => setMode('words');
 
 // Reference mode opens the chapter and selects the verse as you type.
 // Words mode lists matching verses.
+// Switch to a translation by the name or short name said or typed ("AMP", "amplified",
+// "NKJV"): one on this computer, else an online one. Returns its name, 'same', or null.
+function switchTranslation(name) {
+  const id = findTranslation(name) || String(name).trim().toUpperCase();
+  const local = state.translations.find((t) => t.id.toUpperCase() === id.toUpperCase());
+  const online = (state.settings.onlineBibles || []).find((b) => namesMatch(id, b.abbr));
+  if (local) {
+    if (local.id === state.bible.id && !state.online) return 'same';
+    useOnline(null);
+    if (local.id !== state.bible.id) useTranslation(local.id);
+    return local.id;
+  }
+  if (online) {
+    if (state.online?.id === online.id) return 'same';
+    useOnline(online.id);
+    return `${online.abbr} (online)`;
+  }
+  return null;
+}
+
 function runSearch() {
-  const q = $('search').value.trim();
+  let q = $('search').value.trim();
   if (state.mode === 'ref') {
+    // "1 Corinthians 10:13 AMP" or "John 3:16 in the amplified": that verse, in that translation.
+    const tr = q.match(/^(.*\d)\s*,?\s*(?:in\s+(?:the\s+)?)?([a-z][a-z0-9' ]{1,30}?)\s*$/i);
+    if (tr && switchTranslation(tr[2])) q = tr[1];
     if (!q) return;
     const ref = findReferences(q, { mode: 'search', counts: state.counts })[0];
     if (!ref) return;
@@ -435,7 +458,7 @@ function goLive(slide, { quiet = false, keepOnline = false } = {}) {
   if (slide.kind !== 'black') state.beforeBlack = null;
   state.live = slide;
   if (slide.kind === 'verse') {
-    state.lastRef = slide;
+    if (!(state.lastRef?.fromQuote && state.lastRef.reference === slide.reference)) state.lastRef = slide;
     if (!state.chapter || state.chapter.bookIndex !== slide.bookIndex || state.chapter.chapter !== slide.chapter) {
       if (document.activeElement !== $('search')) showChapter(slide.bookIndex, slide.chapter);
     }
@@ -618,15 +641,17 @@ function handleSpeech({ text, isFinal }) {
   const pending = state.pending && Date.now() - state.pending.at < 25000 ? state.pending : null;
   // Just after a spoken verse, a number on its own is the verse he moves to ("…verse 15," "14, the bible says").
   const recent = state.lastRef && Date.now() - (state.lastSpokenAt || 0) < 10000 ? { ...state.lastRef, bareVerse: true } : state.lastRef;
-  const refs = isFinal ? findReferences(text, { mode: 'transcript', counts: state.counts, lastRef: pending || recent }) : [];
+  const refs = isFinal ? findReferences(text, { mode: 'transcript', counts: state.counts, lastRef: pending || recent, bareChapters: true }) : [];
   if (isFinal) {
     const next = pendingContext(text, { counts: state.counts });
-    state.pending = next ? { ...next, at: Date.now() } : refs.length ? null : pending;
+    // "Galatians chapter four, reading from Galatians chapter three," — two chapters: "verse four" next is a guess.
+    const named = new Set(refs.filter((r) => r.verseStart == null).map((r) => `${r.bookIndex}:${r.chapter}`));
+    state.pending = next ? { ...next, at: Date.now(), ambiguous: named.size > 1 } : refs.length ? null : pending;
   }
   // While the preacher is still speaking: finished references go up at once, and
   // quoted verses are looked for in the words so far (the final line is checked again).
   if (!isFinal && text.trim()) {
-    noteChapter(findReferences(text, { mode: 'transcript', counts: state.counts, lastRef: pending || recent }));
+    noteChapter(findReferences(text, { mode: 'transcript', counts: state.counts, lastRef: pending || recent, bareChapters: true }));
     for (const r of settledReferences(text, { counts: state.counts, lastRef: pending || recent })) if (r.verseStart != null) onDetected({ ...r, interim: true });
     findQuotesLive(text);
   }
@@ -679,15 +704,10 @@ function runVoiceCommands(text) {
     } else if (cmd.type === 'step' && state.live.kind === 'verse') {
       step(cmd.delta);
     } else if (cmd.type === 'translation') {
-      const online = (state.settings.onlineBibles || []).find((b) => namesMatch(cmd.id, b.abbr));
-      if (cmd.id === state.bible.id && !state.online) continue;
-      if (state.translations.some((t) => t.id === cmd.id)) {
-        useOnline(null);
-        if (cmd.id !== state.bible.id) useTranslation(cmd.id);
-        toast(`Switched to ${cmd.id}, as the preacher asked`);
-      } else if (online) {
-        if (state.online?.id !== online.id) { useOnline(online.id); toast(`Switched to ${online.abbr} (online), as the preacher asked`); }
-      } else {
+      const done = switchTranslation(cmd.id);
+      if (done === 'same') continue;
+      if (done) toast(`Switched to ${done}, as the preacher asked`);
+      else {
         toast(`The preacher asked for ${cmd.id}. It isn't in SAM Jet (it's copyrighted, so it can't come with it): add it free from API.Bible in Settings → Online Bibles, or import the church's copy in Settings → Your own Bibles.`);
       }
     }
@@ -703,7 +723,9 @@ function noteChapter(refs) {
   if (!r) return;
   state.focus = { bookIndex: r.bookIndex, chapter: r.chapter, verse: r.verseStart ?? null, at: Date.now() };
   // "Romans chapter eight … verse six": the verse follows on from the chapter just named.
-  if (r.verseStart == null) state.lastRef = { bookIndex: r.bookIndex, chapter: r.chapter, verseStart: null, verseEnd: null };
+  // Two chapters at once ("Galatians chapter four, reading from Galatians chapter three"): which one "verse four" is from isn't sure.
+  const chapters = new Set(refs.filter((x) => x.verseStart == null && x.bookIndex != null).map((x) => `${x.bookIndex}:${x.chapter}`));
+  if (r.verseStart == null) state.lastRef = { bookIndex: r.bookIndex, chapter: r.chapter, verseStart: null, verseEnd: null, ambiguous: chapters.size > 1 };
 }
 function currentFocus() {
   const f = state.focus;
@@ -823,7 +845,7 @@ function onDetected(ref) {
   if (dup) return;
   const quote = ref.kind === 'quote' || ref.kind === 'story';
   // A weak quote from a few words waits for more of them (unless it is from the chapter just named).
-  if (ref.kind === 'quote' && !ref.focus && ref.confidence < (ref.interim ? 55 : 51)) return;
+  if (ref.kind === 'quote' && !ref.focus && ref.confidence < (ref.interim ? 57 : 54)) return;
   // The preacher just gave the reference and is reading it: other verses with the
   // same words (Matthew 4:4 read aloud also matches Luke 4:4 and Deuteronomy 8:3) are left out.
   if (ref.kind === 'quote') {
@@ -843,7 +865,7 @@ function onDetected(ref) {
     }
   }
   // A weak quote match should not redirect "verse 4" follow-ons.
-  if (!quote || ref.confidence >= 60) state.lastRef = passage;
+  if (!quote || ref.confidence >= 60) state.lastRef = quote ? { ...passage, fromQuote: true } : passage;
   if (!quote && passage.verseStart != null) state.lastSpokenAt = now;
   if (!quote || ref.confidence >= 75) studio?.noteReference(passage);
   state.detections.unshift({ passage, confidence: ref.confidence, quote, story: ref.kind === 'story', why: ref.why, at: now, tune: practice?.onDetection(passage.reference, ref) || null });

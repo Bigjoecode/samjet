@@ -83,3 +83,11 @@ test('API.Bible: passage ids, verses from plain text, names the preacher says', 
   assert.equal(shortName({ abbreviation: 'AMP', abbreviationLocal: 'AMP', name: 'Amplified Bible' }), 'AMP');
   assert.ok(namesMatch('AMP', 'AMP') && namesMatch('NASB', 'NASB2020') && !namesMatch('NKJV', 'NIV'));
 });
+
+test('a translation right after the reference: "1 Corinthians 10:13 amplified"', () => {
+  const tr = (t) => voiceCommands(t).find((c) => c.type === 'translation')?.id ?? null;
+  assert.equal(tr('1 Corinthians 10:13 amplified.'), 'AMP');
+  assert.equal(tr('John 3:16 in the NKJV.'), 'NKJV');
+  assert.equal(tr('John 3:16 the message is clear.'), null);
+  assert.equal(tr('John 3:16 the message version.'), 'MSG');
+});

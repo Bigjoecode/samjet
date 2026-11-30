@@ -201,3 +201,19 @@ test('references finished on the next line, misheard numbers, corrections, readi
   // "Verse one, Galatians four one": the reference right after it wins.
   assert.deepEqual(spoken('Verse one, Galatians four one.', { lastRef: { bookIndex: 47, chapter: 3, verseStart: 4, verseEnd: 4 } }), ['Galatians 4:1']);
 });
+
+test('Faith on His Love: "Corinthian 10 verse 13", "Isaiah 53 … from verse seven to 12", not after a quote', () => {
+  assert.deepEqual(spoken('Look at the bible book of Corinthian 10 verse 13 again.'), ['1 Corinthians 10:13']);
+  assert.deepEqual(spoken('Thessalonian chapter 5 verse 23'), ['1 Thessalonians 5:23']);
+  // A bare chapter is only given when asked for, and never for books that are everyday words.
+  assert.deepEqual(spoken('I told you about this love from Isaiah 53 in our last meeting'), []);
+  const i53 = findReferences('I told you about this love from Isaiah 53 in our last meeting', { counts, mode: 'transcript', bareChapters: true });
+  assert.deepEqual(i53.map((r) => [r.label, r.verseStart]), [['Isaiah 53', null]]);
+  assert.deepEqual(spoken('my job 3 years ago', { bareChapters: true }), []);
+  const after = (t, lastRef) => findReferences(t, { counts, mode: 'transcript', lastRef }).map((r) => [r.label, r.confidence]);
+  assert.deepEqual(after('I want again to refresh your mind from verse seven to 12.', { ...i53[0] }), [['Isaiah 53:7-12', 90]]);
+  // After a verse found from his words (a quote), "verse 10" is only a guess, not for Auto.
+  assert.deepEqual(after('verse 10 says', { bookIndex: 0, chapter: 21, verseStart: 19, verseEnd: 19, fromQuote: true }), [['Genesis 21:10', 75]]);
+  // After two chapters at once, too.
+  assert.deepEqual(after('to verse four', { bookIndex: 47, chapter: 3, verseStart: null, verseEnd: null, ambiguous: true }), [['Galatians 3:4', 75]]);
+});
