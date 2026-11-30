@@ -59,7 +59,7 @@ export const BOOKS = [
   { name: '2 Timothy', num: 2, aliases: ['timothy', 'tim', 'ti'] },
   { name: 'Titus', aliases: ['titus', 'tit'] },
   { name: 'Philemon', aliases: ['philemon', 'philem', 'phm', 'phlm'] },
-  { name: 'Hebrews', aliases: ['hebrews', 'heb'] },
+  { name: 'Hebrews', aliases: ['hebrews', 'hebrew', 'heb'] },
   { name: 'James', aliases: ['james', 'jas', 'jm'] },
   { name: '1 Peter', num: 1, aliases: ['peter', 'pet', 'pe', 'pt'] },
   { name: '2 Peter', num: 2, aliases: ['peter', 'pet', 'pe', 'pt'] },

@@ -113,7 +113,7 @@ const RANGE = `(?:\\s*(?:-|–|—|to|through|thru|and|&)\\s*(?:verses?\\s*)?${N
 function refRegex(alternation) {
   return new RegExp(
     `(?<![a-z])(${alternation})\\.?` +
-      `\\s*(?:,\\s*)?(?:chapter\\s*(?:number\\s*|no\\.?\\s*)?)?${NUM}` +
+      `\\s*(?:,\\s*)?(?:chapter\\s*(?:number\\s*|no\\.?\\s*)?|number\\s*|no\\.\\s*)?${NUM}` +
       `(?:` +
         `\\s*[:.]\\s*${NUM}` + // John 3:16
         `|\\s*[,.]?\\s*(?:verses?|vv?\\.?|vs\\.?)\\s*(?:number\\s*|no\\.?\\s*|#\\s*)?${NUM}` + // John 3 verse 16, "verse number 16", or "John 3. Verse 16." after a pause
@@ -202,13 +202,14 @@ function joinSplitChapter(text, mode, counts) {
 export function pendingContext(text, opts = {}) {
   const { lookup, alternation } = TABLES.transcript;
   const normalized = wordsToDigits(text).toLowerCase().replace(/[’']/g, "'");
-  const m = normalized.match(new RegExp(`(?<![a-z])(${alternation})\\.?(?:\\s*,?\\s*(?:chapter\\s*(?:number\\s*)?)?${NUM}(\\s*[,.]?\\s*verses?(?:\\s*number|\\s*no\\.?)?)?)?\\s*[.,!?:;]*\\s*$`, 'i'));
+  const m = normalized.match(new RegExp(`(?<![a-z])(${alternation})\\.?(?:\\s*,?\\s*(?:chapter\\s*(?:number\\s*)?)?${NUM}(\\s*[,.]?\\s*verses?(?:\\s*number|\\s*no\\.?)?)?|\\s*,?\\s*chapter(?:\\s*number|\\s*no\\.?)?|\\s+number)?\\s*[.,!?:;]*\\s*$`, 'i'));
   if (!m) return null;
   const bookIndex = lookup.get(m[1].replace(/\s+/g, ' ').toLowerCase());
   if (bookIndex === undefined) return null;
   const chapter = m[2] ? +m[2] : null;
   if (chapter && opts.counts && chapter > (opts.counts[bookIndex]?.length || 0)) return null;
   // "Proverbs chapter six verse number" … pause … "17": the next line starts with the verse.
+  if (!chapter) return /chapter|number/.test(m[0]) ? { bookIndex, chapter: null, awaitingChapter: true } : { bookIndex, chapter: null };
   return m[3] ? { bookIndex, chapter, awaitingVerse: true } : { bookIndex, chapter };
 }
 
@@ -282,30 +283,44 @@ function findExact(text, opts = {}) {
     else if (/chapter/.test(m[0]) || BOOKS[bookIndex].name === 'Psalms') confidence = 60;
     else continue; // "Mark 1" alone in speech is too often not a reference
     if (verseStart === null && m[6]) { verseEnd = null; } // "Psalm 23 and 24": treat as chapter only
-    const ref = validate({ bookIndex, chapter, verseStart, verseEnd, confidence, kind: verseStart ? 'verse' : 'chapter', match: m[0], index: m.index }, opts.counts);
+    const ref = validate({ bookIndex, chapter, verseStart, verseEnd, confidence, kind: verseStart ? 'verse' : 'chapter', match: m[0], index: m.index }, opts.counts, mode === 'transcript');
     if (ref) { results.push(ref); taken.push([m.index, m.index + m[0].length]); }
   }
 
-  // The verse number on its own, after a line that ended "… chapter six verse number".
-  if (mode === 'transcript' && opts.lastRef?.awaitingVerse && opts.lastRef.chapter) {
-    const m = normalized.match(new RegExp(`^\\s*(?:number\\s*)?${NUM}${RANGE}(?![\\d:])`, 'i'));
-    if (m && !taken.some(([a]) => a < m[0].length)) {
-      const v = +m[1];
-      const ref = validate({ bookIndex: opts.lastRef.bookIndex, chapter: opts.lastRef.chapter, verseStart: v, verseEnd: m[2] ? +m[2] : v, confidence: 95, kind: 'verse', match: m[0].trim(), index: m[0].search(/\d/) }, opts.counts);
-      if (ref) { results.unshift(ref); taken.push([0, m[0].length]); }
+  // A line that starts with the numbers the line before was waiting for:
+  //   "… chapter six verse number" | "17"            -> verse 17
+  //   "… Hebrew chapter number"    | "13 verse five"  -> 13:5
+  //   "Romans 8 verse number 15,"  | "14, the bible says" -> 8:14 (he corrected himself, or reads on)
+  const last = opts.lastRef;
+  if (mode === 'transcript' && last && !results.some((r) => r.index < 4)) {
+    const lead = (re) => normalized.match(new RegExp(`^\\s*(?:and\\s+)?${re}`, 'i'));
+    let m;
+    let ref = null;
+    if (last.chapter == null && (m = lead(`${NUM}\\s*[,.:]?\\s*(?:verses?\\s*(?:number\\s*|no\\.?\\s*)?)?${NUM}${RANGE}(?![\\d:])`)) && (/verse/.test(m[0]) || /:/.test(m[0]) || last.awaitingChapter)) {
+      ref = validate({ bookIndex: last.bookIndex, chapter: +m[1], verseStart: +m[2], verseEnd: m[3] ? +m[3] : +m[2], confidence: 95, kind: 'verse', match: m[0].trim(), index: m[0].search(/\d/) }, opts.counts, true);
+    } else if (last.chapter == null && last.awaitingChapter && (m = lead(`${NUM}(?=\\s*[.,!?;]|\\s*$)`))) {
+      ref = validate({ bookIndex: last.bookIndex, chapter: +m[1], verseStart: null, verseEnd: null, confidence: 60, kind: 'chapter', match: m[0].trim(), index: m[0].search(/\d/) }, opts.counts, true);
+    } else if (last.chapter && (last.awaitingVerse || (last.bareVerse && last.verseStart != null)) &&
+      (m = lead(`(?:verses?\\s*)?(?:number\\s*)?${NUM}${RANGE}(?![\\d:])(?=\\s*[.,!?;]|\\s*$|\\s+(?:the|he|she|it|verse|says?|said|for|and|which|that|where|in)\\b)`))) {
+      ref = validate({ bookIndex: last.bookIndex, chapter: last.chapter, verseStart: +m[1], verseEnd: m[2] ? +m[2] : +m[1], confidence: last.awaitingVerse ? 95 : 90, kind: 'verse', match: m[0].trim(), index: m[0].search(/\d/) }, opts.counts, true);
     }
+    if (ref) { results.unshift(ref); taken.push([0, m[0].length]); }
   }
 
   if (mode === 'transcript' && (opts.lastRef || results.length)) {
     for (const m of normalized.matchAll(RELATIVE_RE)) {
       if (taken.some(([a, b]) => m.index < b && m.index + m[0].length > a)) continue;
+      // "Verse one, Galatians four one": the full reference straight after says which book.
+      if (results.some((r) => r.kind !== 'follow-on' && r.index > m.index && r.index - (m.index + m[0].length) < 25)) continue;
       const base = [...results].reverse().find((r) => r.index < m.index) || opts.lastRef;
       if (!base) continue;
       const chapter = m[1] ? +m[1] : base.chapter;
       if (!chapter) continue; // "Turn to James." then "verse 5": which chapter isn't known
       const verseStart = +m[2];
       const verseEnd = m[3] ? +m[3] : verseStart;
-      const ref = validate({ bookIndex: base.bookIndex, chapter, verseStart, verseEnd, confidence: 75, kind: 'follow-on', match: m[0], index: m.index }, opts.counts);
+      // Reading on from a verse ("verse two") is as sure as a full reference; after a chapter alone it is a guess.
+      const sure = base.verseStart != null && !m[1];
+      const ref = validate({ bookIndex: base.bookIndex, chapter, verseStart, verseEnd, confidence: sure ? 90 : 75, kind: 'follow-on', match: m[0], index: m.index }, opts.counts, true);
       if (ref) results.push(ref);
     }
     results.sort((a, b) => a.index - b.index);
@@ -313,7 +328,19 @@ function findExact(text, opts = {}) {
   return results;
 }
 
-function validate(ref, counts) {
+// Speech recognition often hears "thirteen" as "thirty" (and "fourteen" as "forty"...).
+// When the number said doesn't exist but its teen does, it is the teen.
+const TEEN = { 30: 13, 40: 14, 50: 15, 60: 16, 70: 17, 80: 18, 90: 19 };
+
+function validate(ref, counts, spoken = false) {
+  if (spoken && counts) {
+    const chapters = counts[ref.bookIndex];
+    if (chapters && ref.chapter > chapters.length && TEEN[ref.chapter] && TEEN[ref.chapter] <= chapters.length) ref = { ...ref, chapter: TEEN[ref.chapter], confidence: Math.min(ref.confidence, 90) };
+    const max = chapters?.[ref.chapter - 1];
+    if (max && ref.verseStart > max && TEEN[ref.verseStart] && TEEN[ref.verseStart] <= max) {
+      ref = { ...ref, verseStart: TEEN[ref.verseStart], verseEnd: ref.verseEnd === ref.verseStart ? TEEN[ref.verseStart] : ref.verseEnd, confidence: Math.min(ref.confidence, 90) };
+    }
+  }
   if (ref.chapter < 1) return null;
   if (ref.verseStart !== null && ref.verseStart < 1) return null;
   if (ref.verseEnd !== null && ref.verseStart !== null && ref.verseEnd < ref.verseStart) ref.verseEnd = ref.verseStart;

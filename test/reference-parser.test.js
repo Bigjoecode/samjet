@@ -180,3 +180,24 @@ test('"Proverbs chapter six verse number" … pause … "17" is Proverbs 6:17', 
   // Without "verse" at the end, a number starting the next line is not a verse.
   assert.deepEqual(spoken('17 people came', { lastRef: pendingContext('turn to Proverbs 6.', { counts }) }), []);
 });
+
+test('references finished on the next line, misheard numbers, corrections, reading on (The Language of Faith)', () => {
+  // "Hebrew chapter number" … pause … "13 verse number five"
+  const heb = pendingContext('Hebrew chapter number', { counts });
+  assert.equal(heb.awaitingChapter, true);
+  assert.deepEqual(spoken('13 verse number five. We are gonna begin with it.', { lastRef: heb }), ['Hebrews 13:5']);
+  assert.deepEqual(spoken('Hebrews number 13 verse 5'), ['Hebrews 13:5']);
+  // "verse 30" in a chapter of 14 verses is "verse 13" misheard.
+  assert.deepEqual(spoken('Hebrews chapter five verse 30'), ['Hebrews 5:13']);
+  assert.equal(findReferences('Hebrews chapter five verse 30', { counts, mode: 'transcript' })[0].confidence, 90);
+  // Just after "Romans 8 verse 15", a number on its own is the verse he moves to.
+  const r815 = { bookIndex: 44, chapter: 8, verseStart: 15, verseEnd: 15, bareVerse: true };
+  assert.deepEqual(spoken('14, the bible says, for as many as are led of the spirit', { lastRef: r815 }), ['Romans 8:14']);
+  assert.deepEqual(spoken('17 people came to church', { lastRef: r815 }), []);
+  assert.deepEqual(spoken('14, the bible says', { lastRef: { ...r815, bareVerse: false } }), []);
+  // Reading on from a verse goes up at once (Auto's 90%).
+  const next = findReferences('Who walk not after the flesh. Verse two, for the law', { counts, mode: 'transcript', lastRef: { bookIndex: 44, chapter: 8, verseStart: 1, verseEnd: 1 } });
+  assert.deepEqual(next.map((r) => [r.label, r.confidence]), [['Romans 8:2', 90]]);
+  // "Verse one, Galatians four one": the reference right after it wins.
+  assert.deepEqual(spoken('Verse one, Galatians four one.', { lastRef: { bookIndex: 47, chapter: 3, verseStart: 4, verseEnd: 4 } }), ['Galatians 4:1']);
+});
