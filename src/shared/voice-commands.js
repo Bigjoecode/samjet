@@ -54,13 +54,20 @@ export function voiceCommands(text) {
 
   // "read that in the NLT", "let's read it from the amplified", "in the message bible it says"
   const re = /\b(?:read|reading|see|look at|says?|put|show)\b[^.?!]{0,25}?\b(?:in|from)\s+(?:the\s+)?([a-z' ]{2,30}?)(?=\s*(?:version|translation|bible)?\s*(?:[.,!?]|$|\s(?:it|which|where|and|says?|reads?|puts?)\b))/gi;
-  const alt = /\b(?:in|from)\s+the\s+([a-z' ]{2,30}?)\s+(?:version|translation)\b/gi;
+  const alt = /\b(?:in|from|with)\s+the\s+([a-z' ]{2,30}?)\s+(?:version|translation)\b/gi;
   const says = /\b(?:in|from)\s+the\s+([a-z' ]{2,30}?)\s+(?:it\s+)?(?:says|reads|puts it)\b/gi;
   for (const rx of [re, alt, says]) {
     for (const m of text.matchAll(rx)) {
       const id = findTranslation(m[1]);
       if (id && !out.some((c) => c.type === 'translation')) out.push({ type: 'translation', id });
     }
+  }
+  // A translation named on its own, as a request to the media team: "Amplified version.",
+  // "Can you help us with New Living Translation?"
+  if (!out.some((c) => c.type === 'translation')) {
+    const alone = text.trim().match(/^(?:okay,?\s*)?(?:(?:can|could) you (?:help us |give us |show us |put )?(?:with |in |up )?)?(?:the\s+)?([a-z' ]{2,30}?)\s*(?:version|translation|bible)?\s*[.?!]*$/i);
+    const id = alone && findTranslation(alone[1]);
+    if (id && (alone[1].trim().split(/\s+/).length > 1 || /version|translation|bible/i.test(text))) out.push({ type: 'translation', id });
   }
   return out;
 }

@@ -62,3 +62,12 @@ test('a hymn number said aloud', () => {
   assert.deepEqual(voiceCommands('this hymn has meant so much to me'), []);
   assert.deepEqual(voiceCommands('in 1990 we sang this song'), []);
 });
+
+test('a translation named on its own: "Amplified version.", "New Living Translation?"', () => {
+  const tr = (t) => voiceCommands(t).find((c) => c.type === 'translation')?.id ?? null;
+  assert.equal(tr('Amplified version.'), 'AMP');
+  assert.equal(tr('New Living Translation?'), 'NLT');
+  assert.equal(tr('with the new King James version.'), 'NKJV');
+  assert.equal(tr('Okay.'), null);
+  assert.equal(tr('I love the King James'), null);
+});

@@ -553,7 +553,9 @@ function handleSpeech({ text, isFinal }) {
   transcriptEl.querySelector('.empty')?.remove();
   // A book (and chapter) said just before a pause carries on into the next line: "James 1." ... "verse 5".
   const pending = state.pending && Date.now() - state.pending.at < 25000 ? state.pending : null;
-  const refs = isFinal ? findReferences(text, { mode: 'transcript', counts: state.counts, lastRef: pending || state.lastRef }) : [];
+  // Just after a spoken verse, a number on its own is the verse he moves to ("…verse 15," "14, the bible says").
+  const recent = state.lastRef && Date.now() - (state.lastSpokenAt || 0) < 10000 ? { ...state.lastRef, bareVerse: true } : state.lastRef;
+  const refs = isFinal ? findReferences(text, { mode: 'transcript', counts: state.counts, lastRef: pending || recent }) : [];
   if (isFinal) {
     const next = pendingContext(text, { counts: state.counts });
     state.pending = next ? { ...next, at: Date.now() } : refs.length ? null : pending;
@@ -561,8 +563,8 @@ function handleSpeech({ text, isFinal }) {
   // While the preacher is still speaking: finished references go up at once, and
   // quoted verses are looked for in the words so far (the final line is checked again).
   if (!isFinal && text.trim()) {
-    noteChapter(findReferences(text, { mode: 'transcript', counts: state.counts, lastRef: pending || state.lastRef }));
-    for (const r of settledReferences(text, { counts: state.counts, lastRef: pending || state.lastRef })) if (r.verseStart != null) onDetected({ ...r, interim: true });
+    noteChapter(findReferences(text, { mode: 'transcript', counts: state.counts, lastRef: pending || recent }));
+    for (const r of settledReferences(text, { counts: state.counts, lastRef: pending || recent })) if (r.verseStart != null) onDetected({ ...r, interim: true });
     findQuotesLive(text);
   }
   const html = refs.length ? highlight(text, refs) : esc(text);
@@ -630,7 +632,10 @@ function runVoiceCommands(text) {
 // from it is looked for there first, from only a few words.
 function noteChapter(refs) {
   const r = refs.filter((x) => x.bookIndex != null && x.chapter).at(-1);
-  if (r) state.focus = { bookIndex: r.bookIndex, chapter: r.chapter, verse: r.verseStart ?? null, at: Date.now() };
+  if (!r) return;
+  state.focus = { bookIndex: r.bookIndex, chapter: r.chapter, verse: r.verseStart ?? null, at: Date.now() };
+  // "Romans chapter eight … verse six": the verse follows on from the chapter just named.
+  if (r.verseStart == null) state.lastRef = { bookIndex: r.bookIndex, chapter: r.chapter, verseStart: null, verseEnd: null };
 }
 function currentFocus() {
   const f = state.focus;
@@ -723,8 +728,9 @@ async function askStories(text) {
     storyContext = `${storyContext} ${text}`.split(/\s+/).slice(-80).join(' ');
     storyFails = 0;
     let shown = 0;
-    for (const f of found) {
-      if (f.confidence < 70) continue; // a guess, not a story the preacher is clearly telling
+    // The best one only: two passages for one sentence ("went to Jordan to be baptized") is one too many.
+    for (const f of [...found].sort((a, b) => b.confidence - a.confidence).slice(0, 1)) {
+      if (f.confidence < 75) continue; // a guess, not a story the preacher is clearly telling
       const ref = findReferences(f.reference, { mode: 'search', counts: state.counts, fuzzy: false })[0];
       if (!ref) continue;
       onDetected({ ...(ref.verseStart ? ref : { ...ref, verseStart: 1, verseEnd: 1 }), kind: 'story', confidence: Math.min(90, f.confidence), why: f.why });
@@ -770,6 +776,7 @@ function onDetected(ref) {
   }
   // A weak quote match should not redirect "verse 4" follow-ons.
   if (!quote || ref.confidence >= 60) state.lastRef = passage;
+  if (!quote && passage.verseStart != null) state.lastSpokenAt = now;
   if (!quote || ref.confidence >= 75) studio?.noteReference(passage);
   state.detections.unshift({ passage, confidence: ref.confidence, quote, story: ref.kind === 'story', why: ref.why, at: now, tune: practice?.onDetection(passage.reference, ref) || null });
   state.detections = state.detections.slice(0, 50);

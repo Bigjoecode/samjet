@@ -144,6 +144,8 @@ export function matchScripture(index, text, { limit = 3, minConfidence = 35, foc
   const VERY_RARE = Math.log(n / 2.5); // in 2 verses or fewer
   const rare = new Map();
   const veryRare = new Map();
+  const onlyPair = new Map(); // verse -> a pair it matched (the only one, when it matched one)
+  const inChapter = new Map(); // pair -> how many verses of the focus chapter have it
   for (const k of query) {
     const list = index.postings.get(k);
     if (!list) continue;
@@ -151,6 +153,8 @@ export function matchScripture(index, text, { limit = 3, minConfidence = 35, foc
     for (const id of list) {
       score.set(id, (score.get(id) || 0) + w);
       hits.set(id, (hits.get(id) || 0) + 1);
+      onlyPair.set(id, k);
+      if (focus && index.refs[id][0] === focus.bookIndex && index.refs[id][1] === focus.chapter) inChapter.set(k, (inChapter.get(k) || 0) + 1);
       if (w >= RARE) rare.set(id, (rare.get(id) || 0) + 1);
       if (w >= VERY_RARE) veryRare.set(id, (veryRare.get(id) || 0) + 1);
     }
@@ -162,9 +166,11 @@ export function matchScripture(index, text, { limit = 3, minConfidence = 35, foc
     const inFocus = !!focus && focus.bookIndex === fb && focus.chapter === fc;
     // In the chapter just named, one matching pair is enough: any pair right after a
     // chapter named on its own ("Luke chapter four … the spirit of the Lord"), and later,
-    // or after a verse was named, only a rare one ("proud look", not "sat down").
+    // or after a verse was named, only a very rare one ("proud look", not "sat down").
     if (m < (inFocus ? 1 : 2)) continue;
-    if (inFocus && m < 2 && !focus.anyVerse && !(rare.get(id) || 0)) continue;
+    // A single pair must also point to one verse of the chapter ("Christ Jesus" is in
+    // Galatians 3:26 and 3:28), and later on it must be very rare ("even … right" is not).
+    if (inFocus && m < 2 && (inChapter.get(onlyPair.get(id)) > 1 || (!focus.anyVerse && !(veryRare.get(id) || 0)))) continue;
     // At least two rare pairs, or one very rare pair with more words around it.
     const r = rare.get(id) || 0;
     if (!inFocus && r < 2 && !((veryRare.get(id) || 0) >= 1 && m >= 3)) continue;
