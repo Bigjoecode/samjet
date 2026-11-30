@@ -16,13 +16,19 @@ jobs:
       - run: npm ci
       - run: npm test
 
+  # Each computer type builds its installer and, for a release tag (v0.2.0), adds it to
+  # the GitHub Release straight away: Windows is published as soon as it is ready, and
+  # Mac is added whenever GitHub has a Mac machine free. One never waits for the other.
   build:
     needs: test
     if: github.event_name != 'pull_request'
     strategy:
+      fail-fast: false # a stuck or failed Mac build must not cancel the Windows one
       matrix:
         os: [windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -43,24 +49,25 @@ jobs:
             dist/*.dmg
             dist/*.blockmap
             dist/latest*.yml
-
-  # Pushing a tag such as v0.2.0 publishes the installers as a GitHub Release,
-  # which is what SAM Jet's update check looks for.
-  release:
-    needs: build
-    if: startsWith(github.ref, 'refs/tags/v')
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          path: dist
-          merge-multiple: true
-      - name: Publish the release
+      - name: Publish this installer in the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          ls -la dist
-          # latest.yml and the blockmap let SAM Jet on Windows download and install the update itself.
-          gh release create "$GITHUB_REF_NAME" dist/*.exe dist/*.dmg dist/*.blockmap dist/latest*.yml --repo "$GITHUB_REPOSITORY" --title "SAM Jet ${GITHUB_REF_NAME#v}" --generate-notes
+          set -e
+          shopt -s nullglob
+          TAG="$GITHUB_REF_NAME"
+          INSTALLERS=(dist/*.exe dist/*.dmg dist/*.blockmap)
+          # latest.yml / latest-mac.yml tell SAM Jet an update is ready: they go up last,
+          # so they never point to an installer that isn't there yet.
+          META=(dist/latest*.yml)
+          ls -la "${INSTALLERS[@]}" "${META[@]}"
+          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            if gh release create "$TAG" "${INSTALLERS[@]}" "${META[@]}" --repo "$GITHUB_REPOSITORY" --title "SAM Jet ${TAG#v}" --generate-notes; then
+              exit 0
+            fi
+            echo "The other build made the release at the same moment; adding to it."
+          fi
+          gh release upload "$TAG" "${INSTALLERS[@]}" --repo "$GITHUB_REPOSITORY" --clobber
+          gh release upload "$TAG" "${META[@]}" --repo "$GITHUB_REPOSITORY" --clobber
