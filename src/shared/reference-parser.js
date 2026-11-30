@@ -113,10 +113,10 @@ const RANGE = `(?:\\s*(?:-|–|—|to|through|thru|and|&)\\s*(?:verses?\\s*)?${N
 function refRegex(alternation) {
   return new RegExp(
     `(?<![a-z])(${alternation})\\.?` +
-      `\\s*(?:,\\s*)?(?:chapter\\s*)?${NUM}` +
+      `\\s*(?:,\\s*)?(?:chapter\\s*(?:number\\s*|no\\.?\\s*)?)?${NUM}` +
       `(?:` +
         `\\s*[:.]\\s*${NUM}` + // John 3:16
-        `|\\s*[,.]?\\s*(?:verses?|vv?\\.?|vs\\.?)\\s*${NUM}` + // John 3 verse 16, or "John 3. Verse 16." after a pause
+        `|\\s*[,.]?\\s*(?:verses?|vv?\\.?|vs\\.?)\\s*(?:number\\s*|no\\.?\\s*|#\\s*)?${NUM}` + // John 3 verse 16, "verse number 16", or "John 3. Verse 16." after a pause
         `|(?:\\s*,\\s*|\\s+)${NUM}(?![\\d:])` + // John 3 16 (spoken numbers), or "John 3, 16" as Deepgram writes it
       `)?` +
       RANGE +
@@ -125,7 +125,7 @@ function refRegex(alternation) {
   );
 }
 const REGEX = { search: refRegex(TABLES.search.alternation), transcript: refRegex(TABLES.transcript.alternation) };
-const RELATIVE_RE = new RegExp(`(?<![a-z])(?:(?:chapter\\s*${NUM}\\s*,?\\s*)?verses?|vv?\\.)\\s*${NUM}${RANGE}(?![a-z])`, 'gi');
+const RELATIVE_RE = new RegExp(`(?<![a-z])(?:(?:chapter\\s*(?:number\\s*)?${NUM}\\s*,?\\s*)?verses?|vv?\\.)\\s*(?:number\\s*|no\\.?\\s*)?${NUM}${RANGE}(?![a-z])`, 'gi');
 
 // ---------- main API ----------
 
@@ -148,7 +148,7 @@ export function findReferences(text, opts = {}) {
 // ---------- references while the preacher is still talking ----------
 
 // Words that can carry a reference on: "John 3 16 to 18", "verse 16 and 17", "chapter".
-const CARRIES_ON = /^\s*[,.;:!?]?\s*(?:\d|verses?\b|vv?\b|vs\b|chapter\b|to\b|through\b|thru\b|and\b|&|-|–|—|:)/i;
+const CARRIES_ON = /^\s*[,.;:!?]?\s*(?:\d|verses?\b|vv?\b|vs\b|chapter\b|number\b|no\b|to\b|through\b|thru\b|and\b|&|-|–|—|:)/i;
 
 /**
  * References in words that are still coming in (Deepgram's interim results), only
@@ -202,7 +202,7 @@ function joinSplitChapter(text, mode, counts) {
 export function pendingContext(text, opts = {}) {
   const { lookup, alternation } = TABLES.transcript;
   const normalized = wordsToDigits(text).toLowerCase().replace(/[’']/g, "'");
-  const m = normalized.match(new RegExp(`(?<![a-z])(${alternation})\\.?(?:\\s*,?\\s*(?:chapter\\s*)?${NUM})?\\s*[.,!?:;]*\\s*$`, 'i'));
+  const m = normalized.match(new RegExp(`(?<![a-z])(${alternation})\\.?(?:\\s*,?\\s*(?:chapter\\s*(?:number\\s*)?)?${NUM})?\\s*[.,!?:;]*\\s*$`, 'i'));
   if (!m) return null;
   const bookIndex = lookup.get(m[1].replace(/\s+/g, ' ').toLowerCase());
   if (bookIndex === undefined) return null;

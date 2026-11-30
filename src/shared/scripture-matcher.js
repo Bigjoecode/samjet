@@ -128,9 +128,11 @@ export function buildIndex(bible) {
  * 35 to 89, below the 90+ given to spoken references like "John 3:16", so Auto mode
  * leaves these for the operator unless its threshold is lowered.
  */
-export function matchScripture(index, text, { limit = 3, minConfidence = 35 } = {}) {
+export function matchScripture(index, text, { limit = 3, minConfidence = 35, focus = null } = {}) {
+  // focus: the chapter the preacher just named ("Luke chapter four"). Its verses need
+  // fewer matching words and score higher, so the verse is found as soon as he reads it.
   const query = pairs(tokens(text), index.vocab, false);
-  if (query.size < 2) return [];
+  if (query.size < (focus ? 1 : 2)) return [];
   const score = new Map();
   const hits = new Map();
   // Rare word pairs are what make a quote: "shepherd ... want" is in one verse,
@@ -155,19 +157,21 @@ export function matchScripture(index, text, { limit = 3, minConfidence = 35 } = 
   const out = [];
   for (const [id, s] of score) {
     const m = hits.get(id);
-    if (m < 2) continue;
+    const [fb, fc] = index.refs[id];
+    const inFocus = !!focus && focus.bookIndex === fb && focus.chapter === fc;
+    if (m < (inFocus ? 1 : 2)) continue; // in the chapter just named, one matching pair is enough
     // At least two rare pairs, or one very rare pair with more words around it.
     const r = rare.get(id) || 0;
-    if (r < 2 && !((veryRare.get(id) || 0) >= 1 && m >= 3)) continue;
+    if (!inFocus && r < 2 && !((veryRare.get(id) || 0) >= 1 && m >= 3)) continue;
     // How much of the verse was said, and how much evidence there is overall.
     const coverage = Math.min(1, s / index.weight[id]);
     const evidence = Math.min(1, m / 8);
     const strength = 0.55 * coverage + 0.45 * evidence;
-    if (m < 3 && coverage < 0.6) continue;
-    const confidence = Math.round(35 + 54 * strength);
+    if (!inFocus && m < 3 && coverage < 0.6) continue;
+    const confidence = Math.min(95, Math.round(35 + 54 * strength) + (inFocus ? 30 : 0));
     if (confidence < minConfidence) continue;
     const [bookIndex, chapter, verse] = index.refs[id];
-    out.push({ bookIndex, chapter, verseStart: verse, verseEnd: verse, confidence, kind: 'quote', score: s });
+    out.push({ bookIndex, chapter, verseStart: verse, verseEnd: verse, confidence, kind: 'quote', score: s, focus: inFocus });
   }
   out.sort((a, b) => b.confidence - a.confidence || b.score - a.score);
   return out.slice(0, limit);

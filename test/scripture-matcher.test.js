@@ -61,3 +61,13 @@ test('common church phrases are not mistaken for quotes (from a real sermon)', (
   assert.equal(top('Be still and know that I am God'), 'Psalms 46:10');
   assert.equal(top('The Lord is my shepherd, I shall not want'), 'Psalms 23:1');
 });
+
+test('after "Luke chapter four", the verse he reads from it is found from a few words', () => {
+  const said = 'he said the spirit of the Lord God is upon me';
+  assert.equal(top(said), null); // on its own these words are in too many verses
+  const [m] = matchScripture(index, said, { focus: { bookIndex: 41, chapter: 4 } });
+  assert.equal(formatReference(m), 'Luke 4:18');
+  assert.ok(m.confidence >= 65 && m.focus); // above the 60% Auto level for quotes
+  // Verses elsewhere still need their rare words.
+  assert.equal(matchScripture(index, 'This is the year of prosperity God has given us a word.', { focus: { bookIndex: 41, chapter: 4 } })[0], undefined);
+});

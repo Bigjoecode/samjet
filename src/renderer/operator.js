@@ -561,7 +561,8 @@ function handleSpeech({ text, isFinal }) {
   // While the preacher is still speaking: finished references go up at once, and
   // quoted verses are looked for in the words so far (the final line is checked again).
   if (!isFinal && text.trim()) {
-    for (const r of settledReferences(text, { counts: state.counts, lastRef: pending || state.lastRef })) onDetected({ ...r, interim: true });
+    noteChapter(findReferences(text, { mode: 'transcript', counts: state.counts, lastRef: pending || state.lastRef }));
+    for (const r of settledReferences(text, { counts: state.counts, lastRef: pending || state.lastRef })) if (r.verseStart != null) onDetected({ ...r, interim: true });
     findQuotesLive(text);
   }
   const html = refs.length ? highlight(text, refs) : esc(text);
@@ -581,7 +582,9 @@ function handleSpeech({ text, isFinal }) {
     if (state.transcriptLines.length > 2000) state.transcriptLines.shift();
     interimEl = null;
     while (transcriptEl.children.length > 200) transcriptEl.firstChild.remove();
-    refs.forEach(onDetected);
+    noteChapter(refs);
+    // A chapter on its own isn't shown: the verse he then reads from it is (see noteChapter).
+    refs.filter((r) => r.verseStart != null).forEach(onDetected);
     findQuotes(text);
     findStories(text);
     runVoiceCommands(text);
@@ -623,6 +626,14 @@ function runVoiceCommands(text) {
 
 // Look for scripture quoted without a reference. The previous sentence is included
 // because Deepgram often splits a verse across two pieces of text.
+// The chapter the preacher has just named ("Luke chapter four"): the verse he reads
+// from it is looked for there first, from only a few words.
+function noteChapter(refs) {
+  const r = refs.filter((x) => x.bookIndex != null && x.chapter).at(-1);
+  if (r) state.focus = { bookIndex: r.bookIndex, chapter: r.chapter, at: Date.now() };
+}
+const currentFocus = () => (state.focus && Date.now() - state.focus.at < 5 * 60000 ? { bookIndex: state.focus.bookIndex, chapter: state.focus.chapter } : null);
+
 // Quotes in the words still coming in, at most every 400 ms.
 let liveQuoteAt = 0;
 let liveQuoteTimer = null;
@@ -634,7 +645,7 @@ function findQuotesLive(text) {
     state.quoteWindow = window;
     liveSeqs.add(++state.matchSeq);
     if (liveSeqs.size > 50) liveSeqs.delete(liveSeqs.values().next().value);
-    matcher.postMessage({ type: 'match', seq: state.matchSeq, text: window, translations: [...new Set([state.bible.id, 'KJV'])] });
+    matcher.postMessage({ type: 'match', seq: state.matchSeq, text: window, translations: [...new Set([state.bible.id, 'KJV'])], focus: currentFocus() });
   };
   clearTimeout(liveQuoteTimer);
   const wait = 400 - (Date.now() - liveQuoteAt);
@@ -648,7 +659,7 @@ function findQuotes(text) {
   // While a song is on screen the words are lyrics, which often echo scripture.
   if (state.live.kind === 'lyrics') return;
   const translations = [...new Set([state.bible.id, 'KJV'])];
-  matcher.postMessage({ type: 'match', seq: ++state.matchSeq, text: window, translations });
+  matcher.postMessage({ type: 'match', seq: ++state.matchSeq, text: window, translations, focus: currentFocus() });
 }
 
 // Highlight the words that produced each reference. Matches are found in the
@@ -707,6 +718,7 @@ async function askStories(text) {
     storyFails = 0;
     let shown = 0;
     for (const f of found) {
+      if (f.confidence < 70) continue; // a guess, not a story the preacher is clearly telling
       const ref = findReferences(f.reference, { mode: 'search', counts: state.counts, fuzzy: false })[0];
       if (!ref) continue;
       onDetected({ ...(ref.verseStart ? ref : { ...ref, verseStart: 1, verseEnd: 1 }), kind: 'story', confidence: Math.min(90, f.confidence), why: f.why });
@@ -730,6 +742,8 @@ function onDetected(ref) {
   const dup = state.detections.find((d) => d.passage.reference === passage.reference && now - d.at < 60000);
   if (dup) return;
   const quote = ref.kind === 'quote' || ref.kind === 'story';
+  // A weak quote from a few words waits for more of them (unless it is from the chapter just named).
+  if (ref.kind === 'quote' && !ref.focus && ref.confidence < (ref.interim ? 55 : 51)) return;
   // The preacher just gave the reference and is reading it: other verses with the
   // same words (Matthew 4:4 read aloud also matches Luke 4:4 and Deuteronomy 8:3) are left out.
   if (ref.kind === 'quote') {
