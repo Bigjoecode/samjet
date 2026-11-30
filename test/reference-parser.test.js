@@ -171,3 +171,12 @@ test('"verse number 12" and "chapter number 4" as Pst Sam says them', () => {
   assert.deepEqual(settledReferences('Hebrews chapter 4 verse number', { counts }).map((r) => r.label), []);
   assert.deepEqual(settledReferences('Hebrews chapter 4 verse number 12 for the word', { counts }).map((r) => r.label), ['Hebrews 4:12']);
 });
+
+test('"Proverbs chapter six verse number" … pause … "17" is Proverbs 6:17', () => {
+  const p = pendingContext('A proud look. Proverbs chapter six verse number', { counts });
+  assert.deepEqual(p, { bookIndex: 19, chapter: 6, awaitingVerse: true });
+  assert.deepEqual(spoken('17. Then he said number two, a lying tongue.', { lastRef: p }), ['Proverbs 6:17']);
+  assert.deepEqual(spoken('16 to 18.', { lastRef: p }), ['Proverbs 6:16-18']);
+  // Without "verse" at the end, a number starting the next line is not a verse.
+  assert.deepEqual(spoken('17 people came', { lastRef: pendingContext('turn to Proverbs 6.', { counts }) }), []);
+});

@@ -202,13 +202,14 @@ function joinSplitChapter(text, mode, counts) {
 export function pendingContext(text, opts = {}) {
   const { lookup, alternation } = TABLES.transcript;
   const normalized = wordsToDigits(text).toLowerCase().replace(/[’']/g, "'");
-  const m = normalized.match(new RegExp(`(?<![a-z])(${alternation})\\.?(?:\\s*,?\\s*(?:chapter\\s*(?:number\\s*)?)?${NUM})?\\s*[.,!?:;]*\\s*$`, 'i'));
+  const m = normalized.match(new RegExp(`(?<![a-z])(${alternation})\\.?(?:\\s*,?\\s*(?:chapter\\s*(?:number\\s*)?)?${NUM}(\\s*[,.]?\\s*verses?(?:\\s*number|\\s*no\\.?)?)?)?\\s*[.,!?:;]*\\s*$`, 'i'));
   if (!m) return null;
   const bookIndex = lookup.get(m[1].replace(/\s+/g, ' ').toLowerCase());
   if (bookIndex === undefined) return null;
   const chapter = m[2] ? +m[2] : null;
   if (chapter && opts.counts && chapter > (opts.counts[bookIndex]?.length || 0)) return null;
-  return { bookIndex, chapter };
+  // "Proverbs chapter six verse number" … pause … "17": the next line starts with the verse.
+  return m[3] ? { bookIndex, chapter, awaitingVerse: true } : { bookIndex, chapter };
 }
 
 // ---------- spelling mistakes in typed book names ----------
@@ -283,6 +284,16 @@ function findExact(text, opts = {}) {
     if (verseStart === null && m[6]) { verseEnd = null; } // "Psalm 23 and 24": treat as chapter only
     const ref = validate({ bookIndex, chapter, verseStart, verseEnd, confidence, kind: verseStart ? 'verse' : 'chapter', match: m[0], index: m.index }, opts.counts);
     if (ref) { results.push(ref); taken.push([m.index, m.index + m[0].length]); }
+  }
+
+  // The verse number on its own, after a line that ended "… chapter six verse number".
+  if (mode === 'transcript' && opts.lastRef?.awaitingVerse && opts.lastRef.chapter) {
+    const m = normalized.match(new RegExp(`^\\s*(?:number\\s*)?${NUM}${RANGE}(?![\\d:])`, 'i'));
+    if (m && !taken.some(([a]) => a < m[0].length)) {
+      const v = +m[1];
+      const ref = validate({ bookIndex: opts.lastRef.bookIndex, chapter: opts.lastRef.chapter, verseStart: v, verseEnd: m[2] ? +m[2] : v, confidence: 95, kind: 'verse', match: m[0].trim(), index: m[0].search(/\d/) }, opts.counts);
+      if (ref) { results.unshift(ref); taken.push([0, m[0].length]); }
+    }
   }
 
   if (mode === 'transcript' && (opts.lastRef || results.length)) {

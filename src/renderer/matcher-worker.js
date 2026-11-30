@@ -23,7 +23,8 @@ self.onmessage = ({ data }) => {
     // so a phrase like "shall not want" doesn't add weak extra verses.
     const matches = [...best.values()]
       .sort((a, b) => b.confidence - a.confidence)
-      .filter((m, i) => i === 0 || m.confidence >= 60)
+      // In the chapter just named everything scores high, so there a runner-up must be about as good as the best.
+      .filter((m, i, all) => i === 0 || (m.confidence >= 60 && (!m.focus || m.confidence >= all[0].confidence - 2)))
       .slice(0, 3);
     self.postMessage({ type: 'matches', seq: data.seq, matches });
   }

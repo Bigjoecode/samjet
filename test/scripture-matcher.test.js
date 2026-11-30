@@ -65,9 +65,24 @@ test('common church phrases are not mistaken for quotes (from a real sermon)', (
 test('after "Luke chapter four", the verse he reads from it is found from a few words', () => {
   const said = 'he said the spirit of the Lord God is upon me';
   assert.equal(top(said), null); // on its own these words are in too many verses
-  const [m] = matchScripture(index, said, { focus: { bookIndex: 41, chapter: 4 } });
+  const [m] = matchScripture(index, said, { focus: { bookIndex: 41, chapter: 4, anyVerse: true } });
   assert.equal(formatReference(m), 'Luke 4:18');
   assert.ok(m.confidence >= 65 && m.focus); // above the 60% Auto level for quotes
   // Verses elsewhere still need their rare words.
   assert.equal(matchScripture(index, 'This is the year of prosperity God has given us a word.', { focus: { bookIndex: 41, chapter: 4 } })[0], undefined);
+});
+
+test('in the chapter just named, one everyday pair is not a quote (John 8 after "John 8:44")', () => {
+  const john8 = { focus: { bookIndex: 42, chapter: 8 } };
+  const label = (t) => matchScripture(index, t, john8).map((m) => `${m.chapter}:${m.verseStart}`);
+  assert.deepEqual(label('Man of God, sat down, told that my daughter is gonna get married to her.'), []);
+  assert.deepEqual(label('all loving, hating some people.'), []);
+  assert.equal(label('Then what is the lust of your father? He was a murderer from the beginning')[0], '8:44');
+});
+
+test('a verse named earlier, or a chapter named minutes ago, needs a rare pair', () => {
+  const said = 'Man of God, sat down, told that my daughter is gonna get married';
+  assert.equal(matchScripture(index, said, { focus: { bookIndex: 42, chapter: 8, anyVerse: true } })[0]?.verseStart, 2);
+  assert.equal(matchScripture(index, said, { focus: { bookIndex: 42, chapter: 8 } })[0], undefined);
+  assert.equal(matchScripture(index, 'He say a proud look.', { focus: { bookIndex: 19, chapter: 6 } })[0]?.verseStart, 17);
 });

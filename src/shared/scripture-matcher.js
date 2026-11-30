@@ -129,8 +129,9 @@ export function buildIndex(bible) {
  * leaves these for the operator unless its threshold is lowered.
  */
 export function matchScripture(index, text, { limit = 3, minConfidence = 35, focus = null } = {}) {
-  // focus: the chapter the preacher just named ("Luke chapter four"). Its verses need
-  // fewer matching words and score higher, so the verse is found as soon as he reads it.
+  // focus: the chapter the preacher just named ("Luke chapter four"), with anyVerse
+  // when he named it without a verse moments ago. Its verses need fewer matching
+  // words and score higher, so the verse is found as soon as he reads it.
   const query = pairs(tokens(text), index.vocab, false);
   if (query.size < (focus ? 1 : 2)) return [];
   const score = new Map();
@@ -159,7 +160,11 @@ export function matchScripture(index, text, { limit = 3, minConfidence = 35, foc
     const m = hits.get(id);
     const [fb, fc] = index.refs[id];
     const inFocus = !!focus && focus.bookIndex === fb && focus.chapter === fc;
-    if (m < (inFocus ? 1 : 2)) continue; // in the chapter just named, one matching pair is enough
+    // In the chapter just named, one matching pair is enough: any pair right after a
+    // chapter named on its own ("Luke chapter four … the spirit of the Lord"), and later,
+    // or after a verse was named, only a rare one ("proud look", not "sat down").
+    if (m < (inFocus ? 1 : 2)) continue;
+    if (inFocus && m < 2 && !focus.anyVerse && !(rare.get(id) || 0)) continue;
     // At least two rare pairs, or one very rare pair with more words around it.
     const r = rare.get(id) || 0;
     if (!inFocus && r < 2 && !((veryRare.get(id) || 0) >= 1 && m >= 3)) continue;
