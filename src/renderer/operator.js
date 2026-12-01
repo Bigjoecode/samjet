@@ -646,7 +646,10 @@ function handleSpeech({ text, isFinal }) {
     const next = pendingContext(text, { counts: state.counts });
     // "Galatians chapter four, reading from Galatians chapter three," — two chapters: "verse four" next is a guess.
     const named = new Set(refs.filter((r) => r.verseStart == null).map((r) => `${r.bookIndex}:${r.chapter}`));
-    state.pending = next ? { ...next, at: Date.now(), ambiguous: named.size > 1 } : refs.length ? null : pending;
+    // A chapter mentioned in passing at the end of a line ("…not in Genesis one.") while he is
+    // reading verse by verse elsewhere is not where "verse seven" on the next line is from.
+    const keep = next && !(next.bare && readingVerses());
+    state.pending = keep ? { ...next, at: Date.now(), ambiguous: named.size > 1 } : refs.length ? null : pending;
   }
   // While the preacher is still speaking: finished references go up at once, and
   // quoted verses are looked for in the words so far (the final line is checked again).
@@ -718,9 +721,13 @@ function runVoiceCommands(text) {
 // because Deepgram often splits a verse across two pieces of text.
 // The chapter the preacher has just named ("Luke chapter four"): the verse he reads
 // from it is looked for there first, from only a few words.
+const readingVerses = () => state.lastRef?.verseStart != null && !state.lastRef.fromQuote && Date.now() - (state.lastSpokenAt || 0) < 120000;
 function noteChapter(refs) {
   const r = refs.filter((x) => x.bookIndex != null && x.chapter).at(-1);
   if (!r) return;
+  // "Now these are not stories in Genesis one" while reading Job 38 verse by verse: a chapter
+  // mentioned without "chapter" doesn't take him away from the verses he is reading.
+  if (r.confidence <= 50 && r.verseStart == null && readingVerses()) return;
   state.focus = { bookIndex: r.bookIndex, chapter: r.chapter, verse: r.verseStart ?? null, at: Date.now() };
   // "Romans chapter eight … verse six": the verse follows on from the chapter just named.
   // Two chapters at once ("Galatians chapter four, reading from Galatians chapter three"): which one "verse four" is from isn't sure.
@@ -846,6 +853,13 @@ function onDetected(ref) {
   const quote = ref.kind === 'quote' || ref.kind === 'story';
   // A weak quote from a few words waits for more of them (unless it is from the chapter just named).
   if (ref.kind === 'quote' && !ref.focus && ref.confidence < (ref.interim ? 57 : 54)) return;
+  // Reading a chapter verse by verse (Revelation 5:7, 5:8 …): a quote from far ahead or behind in
+  // that chapter ("24 elders" is in 5:8 and 5:14) needs to be strong; the next few verses don't.
+  if (ref.kind === 'quote' && state.lastRef?.verseStart != null && !state.lastRef.fromQuote) {
+    const l = state.lastRef;
+    const near = passage.verseStart >= l.verseStart - 1 && passage.verseStart <= (l.verseEnd ?? l.verseStart) + 3;
+    if (l.bookIndex === passage.bookIndex && l.chapter === passage.chapter && !near && ref.confidence < 76) return;
+  }
   // The preacher just gave the reference and is reading it: other verses with the
   // same words (Matthew 4:4 read aloud also matches Luke 4:4 and Deuteronomy 8:3) are left out.
   if (ref.kind === 'quote') {
