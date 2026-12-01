@@ -456,9 +456,13 @@ function goLive(slide, { quiet = false, keepOnline = false } = {}) {
   slide = withSecond(splitForScreen(slide));
   if (slide.online && slide.fumsToken && !quiet) api.apiBible.viewed(slide.fumsToken);
   if (slide.kind !== 'black') state.beforeBlack = null;
+  const prev = state.live;
   state.live = slide;
   if (slide.kind === 'verse') {
-    if (!(state.lastRef?.fromQuote && state.lastRef.reference === slide.reference)) state.lastRef = slide;
+    // The same verse shown again (in another translation: "Isaiah 53 … reading from the message
+    // translation" while Isaiah 49:16 is up) doesn't take him back from the chapter he just named.
+    const again = prev?.kind === 'verse' && prev.bookIndex === slide.bookIndex && prev.chapter === slide.chapter && prev.verseStart === slide.verseStart && prev.verseEnd === slide.verseEnd;
+    if (!again && !(state.lastRef?.fromQuote && state.lastRef.reference === slide.reference)) state.lastRef = slide;
     if (!state.chapter || state.chapter.bookIndex !== slide.bookIndex || state.chapter.chapter !== slide.chapter) {
       if (document.activeElement !== $('search')) showChapter(slide.bookIndex, slide.chapter);
     }
