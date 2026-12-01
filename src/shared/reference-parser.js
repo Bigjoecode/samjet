@@ -213,7 +213,9 @@ export function pendingContext(text, opts = {}) {
   if (chapter && opts.counts && chapter > (opts.counts[bookIndex]?.length || 0)) return null;
   // "Proverbs chapter six verse number" … pause … "17": the next line starts with the verse.
   if (!chapter) return /chapter|number/.test(m[0]) ? { bookIndex, chapter: null, awaitingChapter: true } : { bookIndex, chapter: null };
-  return m[3] ? { bookIndex, chapter, awaitingVerse: true } : { bookIndex, chapter };
+  if (m[3]) return { bookIndex, chapter, awaitingVerse: true };
+  // "…not in Genesis one." without "chapter": a mention, maybe not where he is reading (bare).
+  return /chapter|number/.test(m[0]) ? { bookIndex, chapter } : { bookIndex, chapter, bare: true };
 }
 
 // ---------- spelling mistakes in typed book names ----------
@@ -281,7 +283,10 @@ function findExact(text, opts = {}) {
     let confidence;
     if (m[3]) confidence = 98;
     else if (m[4]) confidence = 95;
-    else if (m[5]) confidence = 90; // "John 3 16": the chapter and verse are checked against the Bible below
+    // "John 3 16": the chapter and verse are checked against the Bible below. But "Job ten eight
+    // verse number one" ("thirty-eight" misheard) is not 10:8: with "verse" after the two numbers,
+    // neither number is sure, so it waits for the operator.
+    else if (m[5]) confidence = mode === 'transcript' && /^\s*[,.]?\s*(?:verses?\b|vv?\.)/i.test(normalized.slice(m.index + m[0].length)) ? 60 : 90;
     else if (mode === 'search') confidence = 75;
     else if (/chapter/.test(m[0]) || BOOKS[bookIndex].name === 'Psalms') confidence = 60;
     // "Isaiah 53" in speech, without "chapter": asked for (opts.bareChapters) as the chapter a
@@ -330,8 +335,10 @@ function findExact(text, opts = {}) {
       // And when another book is named just before it ("the book of Romans about eight verse
       // number 14", where "about eight" wasn't caught), it is not from the earlier chapter.
       const otherBook = [...normalized.slice(0, m.index).matchAll(BOOK_WORD[mode])].some((b) => lookup.get(b[1].replace(/\s+/g, ' ').toLowerCase()) !== base.bookIndex);
-      const sure = !m[1] && !base.fromQuote && !base.ambiguous;
-      const ref = validate({ bookIndex: base.bookIndex, chapter, verseStart, verseEnd, confidence: otherBook ? 60 : sure ? 90 : 75, kind: 'follow-on', match: m[0], index: m.index }, opts.counts, true);
+      // From a verse that was itself a guess ("Job ten eight verse number one"), it is a guess too.
+      const guessed = base.verseStart != null && base.confidence < 85;
+      const sure = !m[1] && !base.fromQuote && !base.ambiguous && !guessed;
+      const ref = validate({ bookIndex: base.bookIndex, chapter, verseStart, verseEnd, confidence: otherBook || guessed ? 60 : sure ? 90 : 75, kind: 'follow-on', match: m[0], index: m.index }, opts.counts, true);
       if (ref) results.push(ref);
     }
     results.sort((a, b) => a.index - b.index);

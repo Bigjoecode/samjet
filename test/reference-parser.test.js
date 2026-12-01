@@ -217,3 +217,10 @@ test('Faith on His Love: "Corinthian 10 verse 13", "Isaiah 53 … from verse sev
   // After two chapters at once, too.
   assert.deepEqual(after('to verse four', { bookIndex: 47, chapter: 3, verseStart: null, verseEnd: null, ambiguous: true }), [['Galatians 3:4', 75]]);
 });
+
+test('Dimensions of Vision: "Job ten eight verse number one" is not sure enough for Auto', () => {
+  const found = findReferences('spoke to Job in Job ten eight verse number one.', { counts, mode: 'transcript' });
+  assert.ok(found.every((r) => r.confidence <= 60), JSON.stringify(found.map((r) => [r.label, r.confidence])));
+  // Two numbers with no "verse" after them are still chapter and verse.
+  assert.equal(findReferences('John 3 16 for God so loved', { counts, mode: 'transcript' })[0].confidence, 90);
+});
