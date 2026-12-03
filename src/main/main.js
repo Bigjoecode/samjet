@@ -7,7 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { createHub, publicSettings } from './hub.js';
-import { checkBackup, makeBackup, restoreBackup, writeAuto } from './backup.js';
+import { checkBackup, makeBackup, makeSetup, readSetup, restoreBackup, writeAuto } from './backup.js';
 import { buildSite } from '../shared/site-export.js';
 import { generate as studioGenerate, cancel as studioCancel, findVerses, translateLive, findAllusions } from './studio.js';
 import { createApiBible } from './api-bible.js';
@@ -480,7 +480,26 @@ ipcMain.handle('backup:restore', () => {
   app.relaunch();
   app.exit(0);
 });
-ipcMain.handle('backup:folder', () => path.join(app.getPath('userData'), 'backups'));
+// Church setup file: the keys (and online Bibles) for a new install, sent privately to the team.
+ipcMain.handle('setup:save', async () => {
+  const setup = makeSetup(readSettings());
+  if (!setup.settings.deepgramKey) throw new Error('Add the Deepgram key first: there is nothing to share yet.');
+  const res = await dialog.showSaveDialog(operatorWin, { title: 'Save the church setup file', defaultPath: 'SAM Jet church setup.json', filters: [{ name: 'SAM Jet church setup', extensions: ['json'] }] });
+  if (res.canceled || !res.filePath) return null;
+  fs.writeFileSync(res.filePath, JSON.stringify(setup, null, 2));
+  return { file: path.basename(res.filePath), keys: Object.keys(setup.settings) };
+});
+ipcMain.handle('setup:import', async () => {
+  const res = await dialog.showOpenDialog(operatorWin, { title: 'Open the church setup file', properties: ['openFile'], filters: [{ name: 'SAM Jet church setup', extensions: ['json'] }] });
+  if (res.canceled || !res.filePaths[0]) return null;
+  let file;
+  try { file = JSON.parse(fs.readFileSync(res.filePaths[0], 'utf8')); } catch { throw new Error('This is not a SAM Jet church setup file.'); }
+  const patch = readSetup(file);
+  writeSettings(patch);
+  hub.settingsChanged();
+  return { keys: Object.keys(patch) };
+});
+ipcMain.handle('backup:folder',() => path.join(app.getPath('userData'), 'backups'));
 ipcMain.handle('backup:pickFolder', async () => {
   const res = await dialog.showOpenDialog(operatorWin, { title: 'Where should the daily backup also go?', properties: ['openDirectory', 'createDirectory'] });
   if (res.canceled || !res.filePaths[0]) return null;

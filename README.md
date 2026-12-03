@@ -224,6 +224,8 @@ Press **Report** (top bar) after the service. SAM Jet makes the report by itself
 
 1. Install SAM Jet. Get the Windows `.exe` or Mac `.dmg` from the GitHub Actions "Build installers" run.
 2. Create a Deepgram account at <https://console.deepgram.com>, make an API key, and paste it into **Settings**.
+
+   **Church setup file (new installs).** The keys are never in the public download. On the computer that already has them, go to **Settings → Make a church setup file…** and send that file **privately**, for example on WhatsApp, to your media team. Never post it. On a new install, go to **Settings → Open church setup file…** to add the Deepgram key, plus the Anthropic and API.Bible keys and the online Bibles if you have them. Nothing else changes: songs, decks and themes stay as they are.
 3. In **Settings**, choose the microphone. For the best accuracy, use a feed from the sound desk rather than a laptop mic.
 4. Connect the projector, pick it under **Screen**, then click **Open output**.
 5. Click **Start listening**. You can also type a sentence into the test box to try detection without a microphone.

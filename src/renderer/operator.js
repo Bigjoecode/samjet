@@ -1017,7 +1017,7 @@ $('listenBtn').onclick = async () => {
     return;
   }
   if (!state.settings.deepgramKey) {
-    toast('Add your Deepgram API key in Settings to start listening.');
+    toast('Add the Deepgram key in Settings (or open the church setup file) to start listening.');
     openSettings();
     return;
   }
@@ -1379,7 +1379,7 @@ api.on('output:state', (st) => { outputStatus = st; if ($('startDialog').open) r
 const STEPS = [
   { id: 'screen', title: 'Connect the projector and open it', how: 'Outputs → choose the screen → Open. SAM Jet opens it again by itself next time.', done: () => outputStatus.open.length > 0, go: () => $('outputsBtn').click() },
   { id: 'look', title: 'Choose how the words look', how: 'Themes: pick or design a theme, then use it on the projector.', done: () => !!state.settings.outputs?.length || !!(state.settings.themes || []).length, go: () => $('themesBtn').click() },
-  { id: 'listen', title: 'Add the Deepgram key for live listening', how: 'Settings → Deepgram API key. Then press Start listening during the sermon.', done: () => !!state.settings.deepgramKey, go: () => $('settingsBtn').click() },
+  { id: 'listen', title: 'Add the Deepgram key for live listening', how: 'Settings → Open church setup file (from your media lead), or paste the Deepgram API key. Then press Start listening during the sermon.', done: () => !!state.settings.deepgramKey, go: () => $('settingsBtn').click() },
   { id: 'songs', title: 'Bring your songs in', how: 'Songs → + Add songs: EasyWorship, SongSelect, ProPresenter, OpenSong, Word, PowerPoint…', done: () => (songs?.list() || []).some((s) => !s.draft), go: () => showTab('songs') },
   { id: 'plan', title: 'Build Sunday’s plan', how: 'Plan → add songs, scriptures, slides and parts; save it as “Sunday service”.', done: () => !!(state.settings.plan || []).length, go: () => $('planBtn').click() },
   { id: 'phones', title: 'Let phones connect', how: 'Outputs → Allow other computers on the church network → Apply. Then members, ushers, the band and the prayer team scan their QR codes.', done: () => !!state.settings.server?.network, go: () => $('outputsBtn').click() },
@@ -1627,6 +1627,30 @@ const describe = (b) => `${b.songs} songs, ${b.decks} decks, ${b.themes} themes,
 $('backupSave').onclick = async () => {
   const b = await api.backup.save($('backupKeys').checked);
   if (b) $('backupStatus').textContent = `Saved a backup with ${describe(b)}.`;
+};
+// Church setup file: the keys for a new install, without touching songs or anything else.
+const setupErr = (err) => String(err.message || err).replace(/^Error invoking remote method '[^']+': (?:Error: )?/, '');
+$('setupSave').onclick = async () => {
+  try {
+    const r = await api.setup.save();
+    if (r) $('setupStatus').textContent = `Saved ${r.file}. Send it privately (e.g. WhatsApp to your media team), never post it: it holds the church's keys.`;
+  } catch (err) { $('setupStatus').textContent = setupErr(err); }
+};
+$('setupImport').onclick = async () => {
+  try {
+    const r = await api.setup.import();
+    if (!r) return;
+    state.settings = await api.getSettings();
+    $('dgKey').value = state.settings.deepgramKey || '';
+    $('anthropicKey').value = state.settings.anthropicKey || '';
+    $('apiBibleKey').value = state.settings.apiBibleKey || '';
+    apiBibleChosen = new Map((state.settings.onlineBibles || []).map((b) => [b.id, b]));
+    apiBibleAll = null;
+    drawApiBibles();
+    await fillTranslations();
+    const names = { deepgramKey: 'Deepgram key', anthropicKey: 'Anthropic key', apiBibleKey: 'API.Bible key', onlineBibles: 'online Bibles' };
+    $('setupStatus').textContent = `Added: ${r.keys.filter((k) => names[k]).map((k) => names[k]).join(', ')}. You're ready to listen.`;
+  } catch (err) { $('setupStatus').textContent = setupErr(err); }
 };
 $('backupPick').onclick = async () => {
   try {

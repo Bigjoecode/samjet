@@ -21,6 +21,29 @@ export function makeBackup(userData, { includeKeys = false } = {}) {
   return { samjetBackup: 1, createdAt: new Date().toISOString(), files: data };
 }
 
+// A church setup file: the keys and online Bibles only, to send privately to the media team so a
+// new install is ready at once. The keys are never in the public download.
+const SETUP_KEYS = [...SECRET_KEYS, 'onlineBibles', 'onlineTranslation'];
+
+export function makeSetup(settings) {
+  const s = {};
+  for (const k of SETUP_KEYS) if (settings[k] != null && settings[k] !== '' && !(Array.isArray(settings[k]) && !settings[k].length)) s[k] = settings[k];
+  return { samjetSetup: 1, createdAt: new Date().toISOString(), settings: s };
+}
+
+/** The settings to merge from a church setup file (only the known ones, only filled in). */
+export function readSetup(file) {
+  if (!file || file.samjetSetup !== 1 || typeof file.settings !== 'object' || !file.settings) throw new Error('This is not a SAM Jet church setup file.');
+  const patch = {};
+  for (const k of SECRET_KEYS) if (typeof file.settings[k] === 'string' && file.settings[k].trim()) patch[k] = file.settings[k].trim();
+  if (Array.isArray(file.settings.onlineBibles)) {
+    patch.onlineBibles = file.settings.onlineBibles.filter((b) => b && typeof b.id === 'string').map((b) => ({ id: b.id, abbr: String(b.abbr || ''), name: String(b.name || '') }));
+    if (typeof file.settings.onlineTranslation === 'string') patch.onlineTranslation = file.settings.onlineTranslation;
+  }
+  if (!Object.keys(patch).length) throw new Error('This setup file has no keys in it.');
+  return patch;
+}
+
 /** Checks a backup file before anything is overwritten. Returns a short summary. */
 export function checkBackup(backup) {
   if (!backup || backup.samjetBackup !== 1 || typeof backup.files !== 'object') throw new Error('This is not a SAM Jet backup file.');

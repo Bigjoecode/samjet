@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { checkBackup, makeBackup, restoreBackup, writeAuto } from '../src/main/backup.js';
+import { checkBackup, makeBackup, makeSetup, readSetup, restoreBackup, writeAuto } from '../src/main/backup.js';
 
 function tempDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'samjet-backup-'));
@@ -42,4 +42,18 @@ test('automatic backups: one a day, newest 14 kept', () => {
   const files = fs.readdirSync(path.join(dir, 'backups')).sort();
   assert.equal(files.length, 14);
   assert.equal(files[0], 'samjet-2026-11-03.json');
+});
+
+test('church setup file carries only the keys and online Bibles', () => {
+  const file = JSON.parse(JSON.stringify(makeSetup({
+    deepgramKey: 'dg', anthropicKey: '', apiBibleKey: 'ab',
+    onlineBibles: [{ id: 'x', abbr: 'AMP', name: 'Amplified' }], onlineTranslation: 'x', theme: 't', autoMode: true,
+  })));
+  assert.deepEqual(Object.keys(file.settings), ['deepgramKey', 'apiBibleKey', 'onlineBibles', 'onlineTranslation']);
+  assert.deepEqual(readSetup(file), { deepgramKey: 'dg', apiBibleKey: 'ab', onlineBibles: [{ id: 'x', abbr: 'AMP', name: 'Amplified' }], onlineTranslation: 'x' });
+});
+
+test('church setup file: other files and empty ones are refused', () => {
+  assert.throws(() => readSetup({ samjetBackup: 1, files: {} }), /not a SAM Jet church setup/);
+  assert.throws(() => readSetup({ samjetSetup: 1, settings: { theme: 'x', deepgramKey: '  ' } }), /no keys/);
 });
