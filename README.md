@@ -54,6 +54,7 @@ The first time SAM Jet opens, a **Getting started** checklist shows the steps be
 - **A translation the preacher names:** "John 3 verse 16 in the Amplified version" switches to AMP if it is in SAM Jet. Copyrighted translations (AMP, NKJV, NIV…) can't come with SAM Jet: import the church's copy in Settings → *Your own Bibles*.
 - **Spoken commands:** "next verse" and "go back a verse" move the verse on screen. "Read that in the Basic English" switches translation (the 7 bundled Bibles; others show a message).
 - **Settings → Clear a verse automatically after** a number of seconds.
+- **Find a story:** type a story the way people say it, such as *Jesus at the well in Samaria*, *prodigal son* or *David and Goliath*, in the search box (Ref or Words). SAM Jet switches to Words and puts the passage first: John 4:5-26, Luke 15:11-32, 1 Samuel 17:32-51. It knows about 140 well-known stories by name. For anything else it finds the places where the important words come together in a few verses. It works offline, with no key.
 - **Passages on a topic (AI):** in **Words** search, type a topic such as *faith in hard times* and press **Find passages on this topic with AI**. Claude (with the Anthropic key from Settings) suggests passages and why each fits; SAM Jet shows only those that exist in your chosen Bible, in its own words, ready to preview and show.
 - **Long passages in parts:** a passage of more than about 80 words (Psalm 23:1-6, say) goes on screen in parts split between verses, so the words stay big. Press `→` for the next part. Change the length, or turn it off with 0, in Settings.
 
@@ -138,6 +139,10 @@ Give each sermon a title. **Search every sermon** finds words across all the tra
 - **Screens come back by themselves:** SAM Jet remembers which screens were open. If it is restarted, or closes unexpectedly, they open again when it starts (Settings → *On Sunday* can turn this off).
 - **No sleeping:** while a screen is open, the computer and projector are kept awake (no screen saver or sleep in the middle of the sermon).
 - **Backups somewhere safe:** Settings → Backup → **Also keep the daily backup in a folder…** copies each day's backup to a folder you choose, such as a USB stick or a OneDrive or Google Drive folder. Backups never contain the API keys.
+- **When listening won't start:** if Deepgram can't be reached, SAM Jet checks why and says so under **Start listening**:
+  - **the key was refused:** open the church setup file again;
+  - **the account is out of credit:** add credit at console.deepgram.com;
+  - **something on the computer is blocking SAM Jet:** an antivirus such as 360 Total Security, a firewall or a proxy. Allow SAM Jet in it, and check the computer's date and time.
 - Press **?** for every keyboard key.
 
 ## Backup

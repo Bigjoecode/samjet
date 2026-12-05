@@ -480,6 +480,17 @@ ipcMain.handle('backup:restore', () => {
   app.relaunch();
   app.exit(0);
 });
+// Why the live connection to Deepgram fails: the same key checked over plain HTTPS.
+ipcMain.handle('deepgram:check', async (_e, key) => {
+  const k = String(key || readSettings().deepgramKey || '').trim();
+  if (!k) return { status: 401 };
+  try {
+    const res = await net.fetch('https://api.deepgram.com/v1/projects', { headers: { Authorization: `Token ${k}` }, signal: AbortSignal.timeout(10000) });
+    return { status: res.status };
+  } catch (err) {
+    return { error: err.message };
+  }
+});
 // Church setup file: the keys (and online Bibles) for a new install, sent privately to the team.
 ipcMain.handle('setup:save', async () => {
   const setup = makeSetup(readSettings());
