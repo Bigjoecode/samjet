@@ -676,9 +676,17 @@ ipcMain.on('output:quick', (_e, q) => hub.quick(Array.isArray(q) ? q.slice(0, 40
 const RELEASES = 'https://github.com/Bigjoecode/samjet/releases';
 ipcMain.handle('update:check', async () => {
   const current = app.getVersion();
+  // The release's own file first: GitHub's API allows only 60 checks an hour per internet
+  // connection, and many churches share one with other people ("GitHub answered 403").
+  try {
+    const res = await net.fetch(`${RELEASES}/latest/download/latest.yml`, { signal: AbortSignal.timeout(15000) });
+    const latest = res.ok ? (await res.text()).match(/^version:\s*['"]?([\d.]+)/m)?.[1] : null;
+    if (latest) return { current, latest, newer: isNewer(latest, current), url: `${RELEASES}/tag/v${latest}`, notes: '' };
+  } catch { /* try the API below */ }
   try {
     const res = await net.fetch('https://api.github.com/repos/Bigjoecode/samjet/releases/latest', { headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'SAM-Jet-update-check' } });
     if (res.status === 404) return { current, latest: null, newer: false };
+    if (res.status === 403 || res.status === 429) return { current, error: 'GitHub is busy for this internet connection. Try again in an hour.' };
     if (!res.ok) return { current, error: `GitHub answered ${res.status}` };
     const r = await res.json();
     const latest = String(r.tag_name || '').replace(/^v/, '');

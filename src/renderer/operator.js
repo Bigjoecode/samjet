@@ -1664,6 +1664,8 @@ $('setupImport').onclick = async () => {
     apiBibleAll = null;
     drawApiBibles();
     await fillTranslations();
+    // The online Bible the church uses is ready at once, without restarting SAM Jet.
+    if (state.settings.onlineTranslation) useOnline(state.settings.onlineTranslation);
     const names = { deepgramKey: 'Deepgram key', anthropicKey: 'Anthropic key', apiBibleKey: 'API.Bible key', onlineBibles: 'online Bibles' };
     $('setupStatus').textContent = `Added: ${r.keys.filter((k) => names[k]).map((k) => names[k]).join(', ')}. You're ready to listen.`;
   } catch (err) { $('setupStatus').textContent = setupErr(err); }
