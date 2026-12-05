@@ -93,6 +93,7 @@ contextBridge.exposeInMainWorld('samjet', {
     folder: () => ipcRenderer.invoke('backup:folder'),
     pickFolder: () => ipcRenderer.invoke('backup:pickFolder'),
   },
+  deepgramCheck: (key) => ipcRenderer.invoke('deepgram:check', key),
   setup: {
     save: () => ipcRenderer.invoke('setup:save'),
     import: () => ipcRenderer.invoke('setup:import'),

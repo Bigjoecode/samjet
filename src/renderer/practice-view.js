@@ -38,7 +38,7 @@ export function initPractice(ctx) {
     audio.playbackRate = +$('prSpeed').value || 1;
     audio.ontimeupdate = () => { $('prTime').textContent = `${fmt(audio.currentTime)} / ${Number.isFinite(audio.duration) ? fmt(audio.duration) : '–:––'}`; };
     audio.onended = () => setTimeout(() => stop(true), 3000); // let the last words come back
-    state.transcriber = new Transcriber({ apiKey: state.settings.deepgramKey, stream: dest.stream, keyterms: state.settings.listenWords || [], onText: ctx.onText, onStatus: ctx.onStatus });
+    state.transcriber = new Transcriber({ apiKey: state.settings.deepgramKey, stream: dest.stream, keyterms: state.settings.listenWords || [], onText: ctx.onText, onStatus: ctx.onStatus, check: api.deepgramCheck });
     try {
       await state.transcriber.start();
       await audio.play();

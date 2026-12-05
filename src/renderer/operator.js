@@ -1,4 +1,4 @@
-import { search, getPassage, stepPassage, splitPassage, verseCounts, chapterPassage, BOOKS } from '../shared/bible.js';
+import { search, storySearch, getPassage, stepPassage, splitPassage, verseCounts, chapterPassage, BOOKS } from '../shared/bible.js';
 import { findReferences, pendingContext, settledReferences } from '../shared/reference-parser.js';
 import { tokens as quoteTokens } from '../shared/scripture-matcher.js';
 import { voiceCommands, findTranslation } from '../shared/voice-commands.js';
@@ -97,6 +97,9 @@ async function loadBible(id) {
 async function useTranslation(id) {
   state.bible = await loadBible(id);
   state.counts = verseCounts(state.bible);
+  // Build the story-search index while nothing is happening, so the first story search is instant.
+  const bible = state.bible;
+  (window.requestIdleCallback || setTimeout)(() => storySearch(bible, 'grace'), { timeout: 5000 });
   $('translation').value = id;
   await api.setSettings({ translation: id });
   indexForMatching(id).then(() => indexForMatching('KJV'));
@@ -265,7 +268,7 @@ function setMode(mode) {
   state.mode = mode;
   $('modeRef').classList.toggle('active', mode === 'ref');
   $('modeWords').classList.toggle('active', mode === 'words');
-  $('search').placeholder = mode === 'ref' ? 'John 3:16, ps 23, 1 cor 13:4-7' : 'Words, e.g. “shepherd” or “love is patient”';
+  $('search').placeholder = mode === 'ref' ? 'John 3:16, ps 23, 1 cor 13:4-7' : 'Words or a story, e.g. “love is patient” or “Jesus at the well in Samaria”';
   $('chapter').hidden = $('chapterHead').hidden = mode === 'words';
   $('results').hidden = mode === 'ref';
   state.enterArmed = null;
@@ -296,6 +299,16 @@ function switchTranslation(name) {
   return null;
 }
 
+// Words: well-known stories by name first ("prodigal son", "woman at the well"), then the verses
+// with every word, then places where the important words come together in a few verses.
+function wordResults(q) {
+  const exact = search(state.bible, q);
+  if (exact.length && exact[0].verseStart != null && findReferences(q, { mode: 'search', counts: state.counts }).length) return exact;
+  const stories = storySearch(state.bible, q, 15);
+  const seen = new Set();
+  return [...stories.filter((p) => p.story), ...exact, ...stories.filter((p) => !p.story)]
+    .filter((p) => !seen.has(p.reference) && seen.add(p.reference)).slice(0, 60);
+}
 function runSearch() {
   let q = $('search').value.trim();
   if (state.mode === 'ref') {
@@ -304,6 +317,8 @@ function runSearch() {
     if (tr && switchTranslation(tr[2])) q = tr[1];
     if (!q) return;
     const ref = findReferences(q, { mode: 'search', counts: state.counts })[0];
+    // Not a reference but a story or some words ("Jesus at the well in Samaria"): search for it.
+    if (!ref && !/\d/.test(q) && q.split(/\s+/).length >= 2) return setMode('words');
     if (!ref) return;
     const select = ref.verseStart ? { start: ref.verseStart, end: ref.verseEnd ?? ref.verseStart } : null;
     showChapter(ref.bookIndex, ref.chapter, select);
@@ -312,7 +327,7 @@ function runSearch() {
   }
   if (state.aiTopic && state.aiTopic === q) return renderResults(); // keep the AI's passages
   state.aiTopic = null;
-  state.results = q ? search(state.bible, q) : [];
+  state.results = q ? wordResults(q) : [];
   state.selected = state.results.length ? 0 : -1;
   renderResults();
 }
@@ -1027,6 +1042,7 @@ $('listenBtn').onclick = async () => {
     keyterms: state.settings.listenWords || [],
     onText: handleSpeech,
     onStatus: setListenStatus,
+    check: api.deepgramCheck,
   });
   try {
     await state.transcriber.start();
